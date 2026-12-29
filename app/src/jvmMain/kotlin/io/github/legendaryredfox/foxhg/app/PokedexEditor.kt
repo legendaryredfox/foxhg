@@ -56,7 +56,7 @@ fun SavePokedexScreen(model: SaveEditorModel, names: GameNames?, modifier: Modif
         var query by remember { mutableStateOf("") }
         val q = query.trim()
         val shown = (1..PokedexData.SPECIES).filter { q.isEmpty() || speciesNames.getOrElse(it) { "" }.contains(q, ignoreCase = true) || it == q.toIntOrNull() }
-        SectionCard(stringResource(Res.string.evolution_species), subtitle = "${shown.size} match${if (shown.size > SHOWN) ", the first $SHOWN shown" else ""}") {
+        SectionCard(stringResource(Res.string.evolution_species), subtitle = matchCount(shown.size, SHOWN)) {
             LabeledText(stringResource(Res.string.pokedex_number_or_name), query) { query = it }
             shown.take(SHOWN).forEach { n ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -79,7 +79,7 @@ class ScriptLabels(project: RomProject) {
         val l = levelScriptUsers(file)
         val name = when {
             s.isNotEmpty() -> mapName(s.first()) + if (s.size > 1) " +${s.size - 1}" else ""
-            l.isNotEmpty() -> mapName(l.first()) + " (level script)"
+            l.isNotEmpty() -> tr(Res.string.script_x_level_script, mapName(l.first()))
             else -> tr(Res.string.script_not_used_by_a_map)
         }
         return "%03d  %s".format(file, name)
@@ -140,7 +140,7 @@ class ScriptEditorModel(project: RomProject, private val labels: ScriptLabels, o
 fun ScriptEditor(model: ScriptEditorModel, labels: ScriptLabels, modifier: Modifier = Modifier) {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val highlight = remember(dark) { ScriptHighlight(dark) }
-    RecordListDetail(model.files, modifier, onSelect = model::select, rowDetail = { labels.scriptUsers(it).firstOrNull()?.let { h -> "hdr $h" } }) { entry ->
+    RecordListDetail(model.files, modifier, onSelect = model::select, rowDetail = { labels.scriptUsers(it).firstOrNull()?.let { h -> tr(Res.string.components_hdr_x, h) } }) { entry ->
         val index = model.files.selectedIndex
         EditorHeader(index.toString(), nameOf(model.files.label(index)))
         val scriptUsers = labels.scriptUsers(index)
@@ -234,7 +234,7 @@ internal class ScriptHighlight(dark: Boolean) : VisualTransformation {
 
 @Composable
 private fun LevelScriptForm(file: LevelScript, scriptFiles: List<Int>, set: (LevelScript) -> Unit) {
-    val targets = if (scriptFiles.isEmpty()) tr(Res.string.script_no_map_uses_this_level_script) else "The script numbers are scripts of script file " + scriptFiles.joinToString(", ")
+    val targets = if (scriptFiles.isEmpty()) tr(Res.string.script_no_map_uses_this_level_script) else tr(Res.string.script_numbers_are_of_script_file_x, scriptFiles.joinToString(", "))
     SectionCard(stringResource(Res.string.map_header_level_script), subtitle = targets) {
         Text(stringResource(Res.string.script_runs_when_the_map_is_entered_map_c), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

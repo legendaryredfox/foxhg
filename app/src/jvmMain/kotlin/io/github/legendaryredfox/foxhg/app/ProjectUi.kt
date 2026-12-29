@@ -354,7 +354,7 @@ private fun NewSaveDialog(model: AppModel) {
                     PickerField(stringResource(Res.string.new_save_facing), direction, directionNames(), { direction = it }, Modifier.width(140.dp), tag = "Facing")
                 }
                 PRESETS.forEach { p ->
-                    OutlinedButton(onClick = { map = p.place.map; x = p.place.x; y = p.place.y; direction = p.place.direction }) { Text(p.label) }
+                    OutlinedButton(onClick = { map = p.place.map; x = p.place.x; y = p.place.y; direction = p.place.direction }) { Text(stringResource(p.label)) }
                 }
                 problem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }

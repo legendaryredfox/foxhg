@@ -83,7 +83,7 @@ fun RoamerEditor(model: RoamerEditorModel, modifier: Modifier = Modifier) {
                 for (slot in 0 until Roamers.COUNT) {
                     androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         PokemonFront(roamers.roamers[slot].species, 72.dp)
-                        SpeciesPicker(Roamers.NAMES[slot] + " (roamer $slot)", roamers.roamers[slot].species, species, { v -> if (v in 1..Roamers.MAX_SPECIES) model.setSpecies(slot, v) }, Modifier.width(210.dp))
+                        SpeciesPicker(stringResource(Res.string.roamer_x_roamer_x, Roamers.NAMES[slot], slot), roamers.roamers[slot].species, species, { v -> if (v in 1..Roamers.MAX_SPECIES) model.setSpecies(slot, v) }, Modifier.width(210.dp))
                         NumberField(stringResource(Res.string.learnset_level), roamers.roamers[slot].level, 1..100, { v -> model.setLevel(slot, v) }, Modifier.width(100.dp), tag = "${Roamers.NAMES[slot]} level")
                     }
                 }

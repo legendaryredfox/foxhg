@@ -123,8 +123,10 @@ fun OverlayEditor(model: OverlayEditorModel, appModel: AppModel, modifier: Modif
             EditorHeader(entry.id.toString(), tr(Res.string.overlay_overlay_x, entry.id), trailing = { if (model.isEdited(entry.id)) Chip(stringResource(Res.string.map_edited), emphasis = true) })
             SectionCard(stringResource(Res.string.overlay_table_entry), subtitle = stringResource(Res.string.overlay_from_the_overlay_table_y9_bin_of_t)) {
                 Text(
-                    "RAM address 0x%08X  ·  code 0x%X bytes  ·  BSS 0x%X bytes\nStatic initialisers 0x%08X to 0x%08X\nFile %d  ·  flags 0x%02X".format(
-                        entry.ramAddress, entry.ramSize, entry.bssSize, entry.staticInitStart, entry.staticInitEnd, entry.fileId, entry.flags,
+                    stringResource(
+                        Res.string.overlay_table_details,
+                        "0x%08X".format(entry.ramAddress), "0x%X".format(entry.ramSize), "0x%X".format(entry.bssSize),
+                        "0x%08X".format(entry.staticInitStart), "0x%08X".format(entry.staticInitEnd), entry.fileId, "0x%02X".format(entry.flags),
                     ),
                     style = Fox.mono,
                 )
@@ -135,7 +137,7 @@ fun OverlayEditor(model: OverlayEditorModel, appModel: AppModel, modifier: Modif
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
-            SectionCard(stringResource(Res.string.overlay_image), subtitle = "The decompressed overlay. A replacement must be exactly ${image?.size ?: "?"} bytes: the table and the code after it depend on the size.") {
+            SectionCard(stringResource(Res.string.overlay_image), subtitle = stringResource(Res.string.overlay_replacement_must_be_x, image?.size ?: "?")) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = {
                         pickFile(tr(Res.string.overlay_export_overlay_x, entry.id), FileDialog.SAVE, "")?.let { target ->

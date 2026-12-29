@@ -150,10 +150,10 @@ fun Map3dView(model: MapEditorModel, map: Int) {
             if (events != null) drawMarkers(markers, events, model.selectedEvent, scale)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = { model.camera = Camera3d() }, modifier = Modifier.testTag("reset-view")) { Text("Reset view") }
-            ToggleChip("Collision", model.show3dCollision, { model.show3dCollision = it }, Modifier.testTag("chip:3D collision"))
-            ToggleChip("Walking surface", model.show3dSurface, { model.show3dSurface = it }, Modifier.testTag("chip:3D surface"))
-            ToggleChip("Events", model.show3dEvents, { model.show3dEvents = it }, Modifier.testTag("chip:3D events"))
+            OutlinedButton(onClick = { model.camera = Camera3d() }, modifier = Modifier.testTag("reset-view")) { Text(stringResource(Res.string.map3d_view_reset_view)) }
+            ToggleChip(stringResource(Res.string.map3d_view_collision), model.show3dCollision, { model.show3dCollision = it }, Modifier.testTag("chip:3D collision"))
+            ToggleChip(stringResource(Res.string.map3d_view_walking_surface), model.show3dSurface, { model.show3dSurface = it }, Modifier.testTag("chip:3D surface"))
+            ToggleChip(stringResource(Res.string.map3d_view_events), model.show3dEvents, { model.show3dEvents = it }, Modifier.testTag("chip:3D events"))
             val hint = if (model.moveBuildings) tr(Res.string.map3d_view_move_here_is_on_click_the_ground_t) else tr(Res.string.map3d_view_click_a_building_to_select_it)
             Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

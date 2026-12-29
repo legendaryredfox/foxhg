@@ -72,8 +72,7 @@ fun ShinyRatesEditor(model: ShinyRatesEditorModel, modifier: Modifier = Modifier
     DetailPane(modifier) {
         Text(stringResource(Res.string.editor_shiny_rates), style = MaterialTheme.typography.headlineSmall)
         Text(
-            "The game makes a Pokémon shiny only by chance, 8 in 65536. This screen sets the chance for four kinds of Pokémon, each on its own: wild encounters, static battles (the fixed battles of the Static Pokémon screen), gifts and eggs, and trainers. " +
-                "Fields are in hundredths of a percent: 1000 is 10 %, 10000 is 100 %, 0 leaves the game as it is.",
+            stringResource(Res.string.shiny_rates_intro),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         model.message?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("shiny-message")) }

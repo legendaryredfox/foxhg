@@ -101,8 +101,11 @@ fun PickupEditor(model: PickupEditorModel, modifier: Modifier = Modifier) {
         SectionCard(stringResource(Res.string.pickup_by_level), subtitle = stringResource(Res.string.pickup_what_each_level_range_can_give_slo)) {
             for (bracket in 0 until PickupTable.BRACKETS) {
                 Text(
-                    "Level ${PickupTable.levelRange(bracket)}: " + (0 until PickupTable.SLOTS).joinToString(", ") { name(table.commonItem(bracket, it)) } +
-                        ". Rare: " + (0 until 2).joinToString(", ") { name(table.rareItem(bracket, it)) },
+                    stringResource(
+                        Res.string.pickup_level_x_x_rare_x, PickupTable.levelRange(bracket),
+                        (0 until PickupTable.SLOTS).joinToString(", ") { name(table.commonItem(bracket, it)) },
+                        (0 until 2).joinToString(", ") { name(table.rareItem(bracket, it)) },
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }

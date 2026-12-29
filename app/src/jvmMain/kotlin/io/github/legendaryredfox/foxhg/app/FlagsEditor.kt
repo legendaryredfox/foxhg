@@ -53,7 +53,7 @@ fun SaveFlagsScreen(model: SaveEditorModel, modifier: Modifier = Modifier) {
             }
         }
         val flags = (1 until SaveVarsFlags.FLAG_COUNT).filter { matches(query, it, ScriptSymbols.flagName(it)) && (!onlySet || SaveVarsFlags.isSet(chunk, it)) }
-        SectionCard(stringResource(Res.string.move_flags), subtitle = "${SaveVarsFlags.setFlags(chunk).size} of ${SaveVarsFlags.FLAG_COUNT - 1} set; ${flags.size} match${if (flags.size > SHOWN) ", the first $SHOWN shown" else ""}") {
+        SectionCard(stringResource(Res.string.move_flags), subtitle = stringResource(Res.string.flags_x_of_x_set_x, SaveVarsFlags.setFlags(chunk).size, SaveVarsFlags.FLAG_COUNT - 1, matchCount(flags.size, SHOWN))) {
             @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
             androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 flags.take(SHOWN).forEach { id ->
@@ -62,7 +62,7 @@ fun SaveFlagsScreen(model: SaveEditorModel, modifier: Modifier = Modifier) {
             }
         }
         val variables = (0 until SaveVarsFlags.VARS).filter { matches(query, it, ScriptSymbols.variableName(ScriptSymbols.FIRST_VARIABLE + it)) && (!onlySet || SaveVarsFlags.variable(chunk, it) != 0) }
-        SectionCard(stringResource(Res.string.flags_variables), subtitle = "${SaveVarsFlags.usedVariables(chunk).size} of ${SaveVarsFlags.VARS} not 0; ${variables.size} match${if (variables.size > SHOWN) ", the first $SHOWN shown" else ""}") {
+        SectionCard(stringResource(Res.string.flags_variables), subtitle = stringResource(Res.string.flags_x_of_x_not_0_x, SaveVarsFlags.usedVariables(chunk).size, SaveVarsFlags.VARS, matchCount(variables.size, SHOWN))) {
             variables.take(SHOWN).forEach { n ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     NumberField(stringResource(Res.string.battle_rule_value), SaveVarsFlags.variable(chunk, n), 0..65535, { v -> model.updateFlags { SaveVarsFlags.withVariable(it, n, v) } }, Modifier.width(110.dp), tag = "Variable $n")

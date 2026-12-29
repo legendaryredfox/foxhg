@@ -41,7 +41,7 @@ fun MapHeaderEditor(model: MapHeaderEditorModel, modifier: Modifier = Modifier, 
             label = model::label,
             onSelect = model::select,
             isEdited = model::isEdited,
-            detail = { i -> model.all.getOrNull(i)?.let { "matrix ${it.matrix}" } },
+            detail = { i -> model.all.getOrNull(i)?.let { tr(Res.string.map_header_matrix_x, it.matrix) } },
             leading = { i -> AsyncMapPicture(i) { model.pictures.ofHeader(i) } },
         )
         model.selected?.let { h -> DetailPane { Detail(model, h, onOpen) } }

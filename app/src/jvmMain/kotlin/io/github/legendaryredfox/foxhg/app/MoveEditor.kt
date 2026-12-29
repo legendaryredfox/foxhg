@@ -23,7 +23,9 @@ private fun flagNames() = listOf(
     tr(Res.string.move_keep_hp_bar), tr(Res.string.move_hide_shadow),
 )
 
-private val CONTEST_TYPES = listOf("Cool", "Beauty", "Cute", "Smart", "Tough")
+private fun contestTypes() = listOf(
+    tr(Res.string.move_contest_cool), tr(Res.string.move_contest_beauty), tr(Res.string.move_contest_cute), tr(Res.string.move_contest_smart), tr(Res.string.move_contest_tough),
+)
 
 /** Who a move hits, from its range value (one flag bit, or 0). */
 private fun rangeName(range: Int): String = when (range) {
@@ -60,7 +62,7 @@ fun MoveEditor(model: RecordEditorModel<MoveData>, modifier: Modifier = Modifier
         SectionCard(stringResource(Res.string.move_effect)) {
             FieldFlow {
                 NumberField(stringResource(Res.string.move_effect_sequence), m.effect, 0..65535, { v -> model.update { it.copy(effect = v) } }, Modifier.width(140.dp))
-                NumberField("Effect chance %", m.effectChance, 0..255, { v -> model.update { it.copy(effectChance = v) } }, Modifier.width(140.dp))
+                NumberField(stringResource(Res.string.move_effect_chance), m.effectChance, 0..255, { v -> model.update { it.copy(effectChance = v) } }, Modifier.width(140.dp))
                 NumberField(stringResource(Res.string.move_range), m.range, 0..65535, { v -> model.update { it.copy(range = v) } })
                 Text(rangeName(m.range), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
             }
@@ -74,7 +76,7 @@ fun MoveEditor(model: RecordEditorModel<MoveData>, modifier: Modifier = Modifier
         }
         SectionCard(stringResource(Res.string.move_contest_data), subtitle = stringResource(Res.string.move_super_contest_condition_and_appeal)) {
             FieldFlow {
-                PickerField(stringResource(Res.string.move_contest_condition), m.contestType, CONTEST_TYPES, { v -> model.update { it.copy(contestType = v) } }, Modifier.width(180.dp))
+                PickerField(stringResource(Res.string.move_contest_condition), m.contestType, contestTypes(), { v -> model.update { it.copy(contestType = v) } }, Modifier.width(180.dp))
                 NumberField(stringResource(Res.string.move_contest_appeal), m.contestEffect, 0..255, { v -> model.update { it.copy(contestEffect = v) } }, Modifier.width(130.dp))
             }
         }

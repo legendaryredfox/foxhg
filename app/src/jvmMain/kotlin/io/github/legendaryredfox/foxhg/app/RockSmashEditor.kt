@@ -70,11 +70,11 @@ fun RockSmashEditor(model: RockSmashEditorModel, modifier: Modifier = Modifier) 
             subtitle = stringResource(Res.string.rock_smash_only_rolled_when_smashing_a_rock_d),
         ) {
             FieldFlow {
-                NumberField("Drop chance %", site.odds, 0..100, { v -> model.sites.update { it.copy(odds = v) } }, Modifier.width(130.dp), tag = "Odds")
+                NumberField(stringResource(Res.string.rock_smash_drop_chance), site.odds, 0..100, { v -> model.sites.update { it.copy(odds = v) } }, Modifier.width(130.dp), tag = "Odds")
                 PickerField(stringResource(Res.string.rock_smash_item_table), site.type, RockSmashSite.TABLE_NAMES, { v -> model.sites.update { it.copy(type = v) } }, Modifier.width(200.dp))
             }
             Text(
-                "0 turns drops off for this map. +5% with Suction Cups, Magnet Pull or Keen Eye in the lead, +5% with a follower that used Rock Smash.",
+                stringResource(Res.string.rock_smash_0_turns_drops_off),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -91,7 +91,7 @@ fun RockSmashEditor(model: RockSmashEditorModel, modifier: Modifier = Modifier) 
                 ) {
                     FieldFlow {
                         for (slot in 0 until RockSmashItems.SLOTS) {
-                            ItemPicker("Slot ${slot + 1} (${RockSmashItems.SLOT_CHANCE[slot]}%)", tables.tables[t][slot], names, { v -> model.setItem(t, slot, v) }, Modifier.width(210.dp))
+                            ItemPicker(stringResource(Res.string.rock_smash_slot_x_x, slot + 1, "${RockSmashItems.SLOT_CHANCE[slot]}%"), tables.tables[t][slot], names, { v -> model.setItem(t, slot, v) }, Modifier.width(210.dp))
                         }
                     }
                 }

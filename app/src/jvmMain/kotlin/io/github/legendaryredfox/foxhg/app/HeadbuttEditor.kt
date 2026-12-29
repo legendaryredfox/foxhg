@@ -73,8 +73,8 @@ fun HeadbuttEditor(model: HeadbuttEditorModel, modifier: Modifier = Modifier) {
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        TableCard(stringResource(Res.string.headbutt_common_a), stringResource(Res.string.headbutt_most_normal_trees_use_this_table), "Common", file.common, species) { slot, change -> model.setNormal(slot, change) }
-        TableCard(stringResource(Res.string.headbutt_rare_b), stringResource(Res.string.headbutt_some_normal_trees_use_this_one_ins), "Rare", file.rare, species) { slot, change ->
+        TableCard(stringResource(Res.string.headbutt_common_a), stringResource(Res.string.headbutt_most_normal_trees_use_this_table), tr(Res.string.headbutt_common), file.common, species) { slot, change -> model.setNormal(slot, change) }
+        TableCard(stringResource(Res.string.headbutt_rare_b), stringResource(Res.string.headbutt_some_normal_trees_use_this_one_ins), tr(Res.string.headbutt_rare), file.rare, species) { slot, change ->
             model.setNormal(HeadbuttFile.TABLE_SLOTS + slot, change)
         }
         TableCard(stringResource(Res.string.headbutt_special_c), stringResource(Res.string.headbutt_trees_in_the_special_groups_always), tr(Res.string.headbutt_special), file.special, species) { slot, change -> model.setSpecial(slot, change) }

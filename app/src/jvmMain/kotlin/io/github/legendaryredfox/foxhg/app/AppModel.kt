@@ -84,7 +84,7 @@ class AppModel(
             try {
                 work { f -> if (f - last >= 0.005 || f >= 1.0) { last = f; task = Task(title, f.coerceIn(0.0, 1.0)) } }
             } catch (e: Throwable) {
-                fail("$title failed: ${e.message ?: e::class.simpleName}")
+                fail(tr(Res.string.app_x_failed_x, title, e.message ?: e::class.simpleName))
             } finally {
                 task = null
             }

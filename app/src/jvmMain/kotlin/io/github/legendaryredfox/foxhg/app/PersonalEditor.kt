@@ -116,8 +116,8 @@ private fun Form(model: PersonalEditorModel, p: PersonalData) {
 
     SectionCard(stringResource(Res.string.personal_held_items_in_the_wild)) {
         FieldFlow {
-            ItemPicker("Common (50%)", p.heldItemCommon, items, { v -> model.update { it.copy(heldItemCommon = v) } }, Modifier.width(240.dp))
-            ItemPicker("Rare (5%)", p.heldItemRare, items, { v -> model.update { it.copy(heldItemRare = v) } }, Modifier.width(240.dp))
+            ItemPicker(stringResource(Res.string.personal_common_50), p.heldItemCommon, items, { v -> model.update { it.copy(heldItemCommon = v) } }, Modifier.width(240.dp))
+            ItemPicker(stringResource(Res.string.personal_rare_5), p.heldItemRare, items, { v -> model.update { it.copy(heldItemRare = v) } }, Modifier.width(240.dp))
         }
     }
 

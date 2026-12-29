@@ -1,5 +1,7 @@
 package io.github.legendaryredfox.foxhg.app
 
+import io.github.legendaryredfox.foxhg.app.resources.Res
+import io.github.legendaryredfox.foxhg.app.resources.emulator_could_not_start_x
 import java.io.File
 import java.io.IOException
 import java.nio.file.Path
@@ -13,7 +15,7 @@ object Emulator {
         ProcessBuilder(command).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
         null
     } catch (e: IOException) {
-        e.message ?: "could not start ${command.firstOrNull()}"
+        e.message ?: tr(Res.string.emulator_could_not_start_x, command.firstOrNull())
     }
 
     /**

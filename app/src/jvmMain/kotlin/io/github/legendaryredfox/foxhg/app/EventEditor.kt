@@ -61,7 +61,7 @@ class EventLabels(project: RomProject) {
 
     fun label(file: Int): String {
         val users = usedBy(file)
-        val name = if (users.isEmpty()) "(unused)" else mapName(users.first()) + if (users.size > 1) " +${users.size - 1}" else ""
+        val name = if (users.isEmpty()) tr(Res.string.event_unused) else mapName(users.first()) + if (users.size > 1) " +${users.size - 1}" else ""
         return "%03d  %s".format(file, name)
     }
 }
@@ -70,13 +70,13 @@ class EventLabels(project: RomProject) {
 fun EventEditor(model: RecordEditorModel<EventFile>, labels: EventLabels, modifier: Modifier = Modifier) {
     RecordListDetail(model, modifier, rowDetail = { i ->
         val count = model.records.getOrNull(i)?.count?.takeIf { n -> n > 0 }?.toString()
-        listOfNotNull(labels.usedBy(i).firstOrNull()?.let { "hdr $it" }, count).joinToString(" · ").ifEmpty { null }
+        listOfNotNull(labels.usedBy(i).firstOrNull()?.let { tr(Res.string.components_hdr_x, it) }, count).joinToString(" · ").ifEmpty { null }
     }) { file ->
         val users = labels.usedBy(model.selectedIndex)
         EditorHeader(model.selectedIndex.toString(), nameOf(model.label(model.selectedIndex)), trailing = { ExportAllEvents(model.records, labels) })
         if (users.isNotEmpty()) {
             Text(
-                "Loaded by map header " + summarize(users.map { "$it (${labels.mapName(it)})" }),
+                stringResource(Res.string.event_loaded_by_map_header_x, summarize(users.map { "$it (${labels.mapName(it)})" })),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -92,11 +92,11 @@ fun EventEditor(model: RecordEditorModel<EventFile>, labels: EventLabels, modifi
                 create = { file.warps.lastOrNull() ?: Warp(0, 0, 0, 0, 0) },
             ) { w, set -> WarpForm(w, labels, set) }
             EventSection(tr(Res.string.script_triggers), tr(Res.string.event_scripts_that_run_when_the_player_s), file.triggers, { model.update { f -> f.copy(triggers = it) } }, csv = Trigger.CSV,
-                summary = { tr(Res.string.event_script_x, it.script) + if (it.variable != 0) " when var ${it.variable} is ${it.expectedValue}" else "" },
+                summary = { if (it.variable != 0) tr(Res.string.event_script_x_when_var_x_is_x, it.script, it.variable, it.expectedValue) else tr(Res.string.event_script_x, it.script) },
                 create = { file.triggers.lastOrNull() ?: Trigger(0, 0, 0, 1, 1, 0, 0, 0) },
             ) { t, set -> TriggerForm(t, set) }
             EventSection(tr(Res.string.event_signs_boards_and_hidden_items), null, file.spawnables, { model.update { f -> f.copy(spawnables = it) } }, csv = Spawnable.CSV,
-                summary = { sp -> "${Spawnable.TYPES.getOrElse(sp.type) { n -> "Type $n" }}, script ${sp.script}" },
+                summary = { sp -> tr(Res.string.event_x_script_x, Spawnable.TYPES.getOrElse(sp.type) { n -> tr(Res.string.event_type_x, n) }, sp.script) },
                 create = { file.spawnables.lastOrNull() ?: Spawnable(0, 0, 0, 0, 0, 0, 0, 0, 0) },
             ) { s, set -> SpawnableForm(s, set) }
         }
@@ -169,7 +169,7 @@ internal fun OverworldForm(o: OverworldEvent, set: (OverworldEvent) -> Unit) = F
     NumberField(stringResource(Res.string.event_sprite_entry), o.spriteEntry, 0..65535, { set(o.copy(spriteEntry = it)) })
     NumberField(stringResource(Res.string.event_script_65535_alias), o.script, 0..65535, { set(o.copy(script = it)) }, Modifier.width(170.dp))
     NumberField(stringResource(Res.string.move_type), o.type, 0..65535, { set(o.copy(type = it)) })
-    Chip(OverworldEvent.TYPES[o.type] ?: "Other")
+    Chip(OverworldEvent.TYPES[o.type] ?: stringResource(Res.string.event_other))
     NumberField(stringResource(Res.string.trainer_flag_bulk_flag), o.flag, 0..65535, { set(o.copy(flag = it)) })
     NumberField(stringResource(Res.string.event_movement), o.movement, 0..65535, { set(o.copy(movement = it)) })
     NumberField(stringResource(Res.string.new_save_facing), o.orientation, 0..65535, { set(o.copy(orientation = it)) })

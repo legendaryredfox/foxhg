@@ -9,10 +9,10 @@ import kotlin.test.assertTrue
 
 class UxHelpersTest {
     @Test
-    fun pluralAddsAnSOnlyUnlessThereIsExactlyOne() {
-        assertEquals("1 file", plural(1, "file"))
-        assertEquals("0 files", plural(0, "file"))
-        assertEquals("2 areas", plural(2, "area"))
+    fun aMatchCountSaysWhenOnlyTheFirstRowsAreShown() {
+        assertEquals("1 match", matchCount(1, 100))
+        assertEquals("100 matches", matchCount(100, 100))
+        assertEquals("300 matches, the first 100 shown", matchCount(300, 100))
     }
 
     @Test

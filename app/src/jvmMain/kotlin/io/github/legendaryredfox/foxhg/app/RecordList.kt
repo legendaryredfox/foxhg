@@ -44,12 +44,13 @@ import io.github.legendaryredfox.foxhg.app.ui.SearchBox
 /** "025  PIKACHU" -> "PIKACHU". Labels are built as an id, two spaces, a name. */
 internal fun nameOf(label: String): String = label.substringAfter("  ", label).trim()
 
-/** "1 file", "2 files": [word] with an "s" unless [n] is 1. */
-internal fun plural(n: Int, word: String): String = "$n ${if (n == 1) word else word + "s"}"
-
 /** "a, b, c and 2 more": a long list of names cut to [limit] entries so it does not fill the screen. */
 internal fun summarize(items: List<String>, limit: Int = 4): String =
-    if (items.size <= limit) items.joinToString(", ") else items.take(limit).joinToString(", ") + " and ${items.size - limit} more"
+    if (items.size <= limit) items.joinToString(", ") else tr(Res.string.components_x_and_x_more, items.take(limit).joinToString(", "), items.size - limit)
+
+/** "12 matches", or "300 matches, the first 100 shown" when a list shows only its first [limit] rows. */
+internal fun matchCount(n: Int, limit: Int): String =
+    trPlural(Res.plurals.components_x_matches, n, n).let { if (n > limit) tr(Res.string.components_x_the_first_x_shown, it, limit) else it }
 
 /** The search box of the list on screen: what Ctrl+F focuses when no ROM is open. Set by [ListPane], used by [Actions.findUses]. */
 object SearchFocus {

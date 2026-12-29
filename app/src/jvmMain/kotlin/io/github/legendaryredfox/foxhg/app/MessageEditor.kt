@@ -153,7 +153,7 @@ fun MessageEditor(model: MessageEditorModel, modifier: Modifier = Modifier) {
             label = model.banks::label,
             onSelect = model::selectBank,
             isEdited = model::isBankEdited,
-            detail = { b -> model.banks.records.getOrNull(b)?.entries?.size?.let { "$it msg" } },
+            detail = { b -> model.banks.records.getOrNull(b)?.entries?.size?.let { tr(Res.string.message_x_msg, it) } },
             width = 250.dp,
         )
         val archive = model.archive ?: return@Row

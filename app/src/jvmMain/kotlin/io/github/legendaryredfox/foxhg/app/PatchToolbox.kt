@@ -116,9 +116,8 @@ fun PatchToolbox(model: PatchToolboxModel, modifier: Modifier = Modifier) {
     asking?.let { patch ->
         ConfirmDialog(
             tr(Res.string.patch_toolbox_apply_x, patch.title),
-            "These changes go into the project (Ctrl+Z undoes them):\n\n" + model.changes(patch).joinToString("\n") { "- $it" } +
-                "\n\nIf you do not know what they do, do not apply them: a wrong code patch can stop the game from starting.",
-            "Apply",
+            tr(Res.string.patch_toolbox_confirm_x, model.changes(patch).joinToString("\n") { "- $it" }),
+            tr(Res.string.patch_toolbox_apply),
             onConfirm = { asking = null; model.apply(patch) },
             onDismiss = { asking = null },
         )

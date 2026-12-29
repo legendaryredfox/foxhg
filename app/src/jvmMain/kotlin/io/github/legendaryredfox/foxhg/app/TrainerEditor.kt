@@ -143,7 +143,7 @@ private fun ReplaceSpeciesCard(model: TrainerEditorModel) {
         val n = model.countSpecies(from)
         ConfirmDialog(
             tr(Res.string.trainer_replace_x_with_x, fromName, toName),
-            if (n == 0) tr(Res.string.trainer_no_trainer_uses_x_so_nothing_would, fromName) else "${plural(n, "Pokémon")} in trainer parties will become $toName. Levels and moves stay. Ctrl+Z undoes it.",
+            if (n == 0) tr(Res.string.trainer_no_trainer_uses_x_so_nothing_would, fromName) else trPlural(Res.plurals.trainer_pokemon_will_become, n, n, toName),
             tr(Res.string.trainer_replace),
             onConfirm = {
                 asking = false

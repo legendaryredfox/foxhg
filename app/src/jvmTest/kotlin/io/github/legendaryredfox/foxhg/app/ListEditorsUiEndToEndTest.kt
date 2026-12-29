@@ -77,7 +77,7 @@ class ListEditorsUiEndToEndTest {
         // the card starts on Pidgey -> Rattata
         tap(onNodeWithTag("replace-toggle"), inScrollPane = false)
         tap(onNodeWithTag("replace-open"), inScrollPane = false)
-        onNodeWithText("${plural(users, "Pokémon")} in trainer parties will become RATTATA. Levels and moves stay. Ctrl+Z undoes it.").assertIsDisplayed()
+        onNodeWithText("$users Pokémon in trainer parties will become RATTATA. Levels and moves stay. Ctrl+Z undoes it.").assertIsDisplayed()
         tap(onNodeWithTag("confirm"), inScrollPane = false)
         onNodeWithText("Replaced $users Pokémon").assertIsDisplayed()
         assertTrue(trainers().none { t -> t.party.any { it.species == pidgey } })

@@ -1,5 +1,6 @@
 package io.github.legendaryredfox.foxhg.app
 
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import io.github.legendaryredfox.foxhg.app.resources.*
 import androidx.compose.foundation.layout.Arrangement
@@ -304,11 +305,11 @@ fun SavePlayerScreen(model: SaveEditorModel, modifier: Modifier = Modifier) {
 }
 
 /** A place the save was moved to and the game followed (in the emulator): the standing tile next to a Poke Mart clerk. */
-internal class Preset(val label: String, val place: Location)
+internal class Preset(val label: StringResource, val place: Location)
 
 internal val PRESETS = listOf(
-    Preset("Cherrygrove Poké Mart, badge clerk", Location(68, -1, 3, 6, 2)),
-    Preset("Viridian Poké Mart, special clerk (mart 26)", Location(500, -1, 3, 4, 2)),
+    Preset(Res.string.save_preset_cherrygrove, Location(68, -1, 3, 6, 2)),
+    Preset(Res.string.save_preset_viridian, Location(500, -1, 3, 4, 2)),
 )
 
 /** Where the player is, and moving the save so Continue starts somewhere else. [mapName] names a map number when a ROM is open. */
@@ -347,7 +348,7 @@ fun SavePositionScreen(model: SaveEditorModel, mapName: (Int) -> String?, modifi
             Button(onClick = { model.moveTo(Location(map, -1, x, y, direction)) }, modifier = Modifier.testTag("save-move")) { Text(stringResource(Res.string.save_move_the_player_here)) }
             Text(stringResource(Res.string.save_places_the_game_was_seen_to_contin), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             PRESETS.forEach { p ->
-                OutlinedButton(onClick = { map = p.place.map; x = p.place.x; y = p.place.y; direction = p.place.direction }, modifier = Modifier.testTag("preset:${p.place.map}")) { Text(p.label) }
+                OutlinedButton(onClick = { map = p.place.map; x = p.place.x; y = p.place.y; direction = p.place.direction }, modifier = Modifier.testTag("preset:${p.place.map}")) { Text(stringResource(p.label)) }
             }
         }
     }

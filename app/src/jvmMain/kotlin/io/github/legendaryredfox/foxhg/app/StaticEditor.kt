@@ -76,7 +76,7 @@ fun StaticEditor(model: StaticEditorModel, modifier: Modifier = Modifier) {
         for (kind in StaticKind.entries) {
             val rows = model.encounters.filter { it.kind == kind }
             SectionCard(
-                when (kind) { StaticKind.BATTLE -> tr(Res.string.static_scripted_battles); StaticKind.GIFT -> tr(Res.string.static_gift_pok_mon); StaticKind.EGG -> "Eggs" },
+                when (kind) { StaticKind.BATTLE -> tr(Res.string.static_scripted_battles); StaticKind.GIFT -> tr(Res.string.static_gift_pok_mon); StaticKind.EGG -> tr(Res.string.static_eggs) },
                 subtitle = stringResource(Res.string.static_x_in_the_scripts, rows.size),
             ) {
                 rows.forEach { e ->

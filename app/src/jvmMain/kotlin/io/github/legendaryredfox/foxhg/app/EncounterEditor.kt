@@ -55,10 +55,15 @@ fun EncounterEditor(model: EncounterEditorModel, modifier: Modifier = Modifier) 
 /** "land 8 morning" as "Grass slot 8, morning"; the core names changes the way the file is laid out. */
 internal fun friendlyChange(what: String): String {
     Regex("""land (\d+) (level|morning|day|night)""").matchEntire(what)?.let { m ->
-        val part = m.groupValues[2]
-        return "Grass slot ${m.groupValues[1]}, " + if (part == "level") "level" else "$part species"
+        val text = when (m.groupValues[2]) {
+            "level" -> Res.string.encounter_grass_slot_x_level
+            "morning" -> Res.string.encounter_grass_slot_x_morning
+            "day" -> Res.string.encounter_grass_slot_x_day
+            else -> Res.string.encounter_grass_slot_x_night
+        }
+        return tr(text, m.groupValues[1])
     }
-    Regex("""rate (.+)""").matchEntire(what)?.let { return "Rate, ${it.groupValues[1]}" }
+    Regex("""rate (.+)""").matchEntire(what)?.let { return tr(Res.string.encounter_rate_x, it.groupValues[1]) }
     return what.replaceFirstChar { it.uppercase() }
 }
 
@@ -69,7 +74,7 @@ private fun VersionCard(model: EncounterEditorModel) {
     val differing = model.differingAreas()
     SectionCard(
         stringResource(Res.string.encounter_compare_with_x, model.otherName),
-        subtitle = if (differing > 0) "${plural(differing, "area")} ${if (differing == 1) "has" else "have"} different wild Pokémon. Areas marked \"differs\" in the list are the ones." else stringResource(Res.string.encounter_every_area_matches_x, model.otherName),
+        subtitle = if (differing > 0) pluralStringResource(Res.plurals.encounter_areas_differ, differing, differing, stringResource(Res.string.components_differs)) else stringResource(Res.string.encounter_every_area_matches_x, model.otherName),
         actions = {
             message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary) }
             OutlinedButton(onClick = { asking = true }, enabled = differing > 0, modifier = Modifier.testTag("copy-all-open")) { Text(stringResource(Res.string.encounter_make_every_area_match_x, model.otherName)) }
@@ -95,7 +100,7 @@ private fun Detail(model: EncounterEditorModel, d: EncounterData) {
     val maps = model.areas.maps(editor.selectedIndex)
     EditorHeader(editor.selectedIndex.toString(), nameOf(editor.label(editor.selectedIndex)), trailing = {
         JsonExportButton(tr(Res.string.encounter_wild_pokemon_json_name)) { model.exportJson() }
-        Chip(plural(maps.size, "map"))
+        Chip(trPlural(Res.plurals.plural_map, maps.size, maps.size))
     })
 
     val changes = model.changesFromOther()

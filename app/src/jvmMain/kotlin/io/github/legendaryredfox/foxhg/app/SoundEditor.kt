@@ -68,8 +68,8 @@ fun SoundEditor(modifier: Modifier = Modifier) {
 
 private fun describe(name: String): String = when {
     name.startsWith("SEQ_SE_") -> tr(Res.string.sound_sound_effect)
-    name.startsWith("SEQ_GS_") -> "Music"
-    name.startsWith("SEQ_ME_") -> "Jingle"
+    name.startsWith("SEQ_GS_") -> tr(Res.string.sound_music)
+    name.startsWith("SEQ_ME_") -> tr(Res.string.sound_jingle)
     name.startsWith("SEQ_PV") -> tr(Res.string.sound_pok_mon_cry_template_played_with_e)
-    else -> "Sound"
+    else -> tr(Res.string.sound_sound)
 }

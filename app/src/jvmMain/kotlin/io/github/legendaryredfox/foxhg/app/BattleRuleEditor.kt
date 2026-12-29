@@ -1,5 +1,6 @@
 package io.github.legendaryredfox.foxhg.app
 
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import io.github.legendaryredfox.foxhg.app.resources.*
 import androidx.compose.foundation.layout.Row
@@ -93,7 +94,7 @@ fun BattleRuleEditor(model: BattleRuleEditorModel, modifier: Modifier = Modifier
                 }
                 model.disagreement(index)?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 Text(
-                    "${rule.sites.size} ${if (rule.sites.size == 1) "place" else "places"} in the game's code or battle scripts hold this number; all are written together. Edits are not checked in game unless noted in the plan.",
+                    pluralStringResource(Res.plurals.battle_rule_x_places_hold_this_number, rule.sites.size, rule.sites.size),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 OutlinedButton(onClick = { model.set(index, rule.vanilla) }, modifier = Modifier.testTag("battle-rule-restore")) { Text(stringResource(Res.string.battle_rule_restore_the_game_s_value)) }
