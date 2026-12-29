@@ -40,7 +40,7 @@ class BugContestEditorModel(private val project: RomProject, private val onChang
     init {
         when (val loaded = BugContestTable.load(project)) {
             is FoxResult.Ok -> table = loaded.value
-            is FoxResult.Err -> error = loaded.message
+            is FoxResult.Err -> error = loaded.text()
         }
     }
 
@@ -49,7 +49,7 @@ class BugContestEditorModel(private val project: RomProject, private val onChang
         val updated = current.with(set, slot, change(current.sets[set][slot]))
         when (val saved = updated.save(project)) {
             is FoxResult.Ok -> { table = updated; onChanged() }
-            is FoxResult.Err -> error = saved.message
+            is FoxResult.Err -> error = saved.text()
         }
     }
 }

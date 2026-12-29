@@ -80,7 +80,7 @@ class SaveEditorModel(val path: Path, file: SaveFile) {
         val current = flags ?: return
         when (val r = file.withFlagsChunk(change(current))) {
             is FoxResult.Ok -> { file = r.value; error = null }
-            is FoxResult.Err -> error = r.message
+            is FoxResult.Err -> error = r.text()
         }
     }
 
@@ -91,7 +91,7 @@ class SaveEditorModel(val path: Path, file: SaveFile) {
         val current = pokedex ?: return
         when (val r = file.withPokedex(change(current))) {
             is FoxResult.Ok -> { file = r.value; error = null }
-            is FoxResult.Err -> error = r.message
+            is FoxResult.Err -> error = r.text()
         }
     }
 
@@ -106,7 +106,7 @@ class SaveEditorModel(val path: Path, file: SaveFile) {
         }
         when (changed) {
             is FoxResult.Ok -> { file = changed.value; error = null }
-            is FoxResult.Err -> error = changed.message
+            is FoxResult.Err -> error = changed.text()
         }
     }
 
@@ -121,7 +121,7 @@ class SaveEditorModel(val path: Path, file: SaveFile) {
         }
         when (changed) {
             is FoxResult.Ok -> { file = changed.value; error = null }
-            is FoxResult.Err -> error = changed.message
+            is FoxResult.Err -> error = changed.text()
         }
     }
 
@@ -135,7 +135,7 @@ class SaveEditorModel(val path: Path, file: SaveFile) {
         val placed = pc.placing(box, pc.firstEmpty(box)!!, mon)
         when (val r = file.withParty(party.without(slot)).let { f -> (f as? FoxResult.Ok)?.value?.withPcStorage(placed) ?: f }) {
             is FoxResult.Ok -> { file = r.value; error = null }
-            is FoxResult.Err -> error = r.message
+            is FoxResult.Err -> error = r.text()
         }
     }
 
@@ -150,7 +150,7 @@ class SaveEditorModel(val path: Path, file: SaveFile) {
         val ready = mon.withLevel(level).settled(rules)
         when (val r = file.withParty(party.with(party.count, ready)).let { f -> (f as? FoxResult.Ok)?.value?.withPcStorage(pc.clearing(box, slot)) ?: f }) {
             is FoxResult.Ok -> { file = r.value; error = null }
-            is FoxResult.Err -> error = r.message
+            is FoxResult.Err -> error = r.text()
         }
     }
 
@@ -159,7 +159,7 @@ class SaveEditorModel(val path: Path, file: SaveFile) {
         val current = party ?: return
         when (val r = file.withParty(change(current))) {
             is FoxResult.Ok -> { file = r.value; error = null }
-            is FoxResult.Err -> error = r.message
+            is FoxResult.Err -> error = r.text()
         }
     }
 
@@ -167,7 +167,7 @@ class SaveEditorModel(val path: Path, file: SaveFile) {
     fun moveTo(place: Location) {
         when (val r = file.movedTo(place)) {
             is FoxResult.Ok -> { file = r.value; error = null }
-            is FoxResult.Err -> error = r.message
+            is FoxResult.Err -> error = r.text()
         }
     }
 
@@ -176,7 +176,7 @@ class SaveEditorModel(val path: Path, file: SaveFile) {
         val current = player ?: return
         when (val r = file.withPlayer(change(current))) {
             is FoxResult.Ok -> { file = r.value; error = null }
-            is FoxResult.Err -> error = r.message
+            is FoxResult.Err -> error = r.text()
         }
     }
 

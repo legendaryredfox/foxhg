@@ -1,6 +1,8 @@
 package io.github.legendaryredfox.foxhg.core.project
 
+import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.foxErr
 import io.github.legendaryredfox.foxhg.core.game.GameLayout
 import io.github.legendaryredfox.foxhg.core.game.GameLayouts
 import io.github.legendaryredfox.foxhg.core.game.HgssEnglishLayout
@@ -233,7 +235,7 @@ class RomProject(
     private fun overlayEntry(id: Int) = rom.arm9Overlays.firstOrNull { it.id == id }
 
     private fun originalOverlay(id: Int): FoxResult<ByteArray> = originalOverlays.getOrPut(id) {
-        val entry = overlayEntry(id) ?: return@getOrPut FoxResult.Err("The ROM has no overlay $id")
+        val entry = overlayEntry(id) ?: return@getOrPut foxErr(FoxErrorCode.ROM_NO_OVERLAY, id)
         val stored = rom.readOverlay(entry) ?: return@getOrPut FoxResult.Err("Overlay $id has no file in the ROM")
         if (entry.isCompressed) Blz.decompress(stored) else FoxResult.Ok(stored)
     }
@@ -252,7 +254,7 @@ class RomProject(
             is FoxResult.Ok -> o.value
             is FoxResult.Err -> return o
         }
-        if (plain.size != original.size) return FoxResult.Err("Overlay $id must stay ${original.size} bytes, got ${plain.size}")
+        if (plain.size != original.size) return foxErr(FoxErrorCode.OVERLAY_SIZE, id, original.size, plain.size)
         val before = overlayEdits[id]
         if (plain.contentEquals(original)) overlayEdits.remove(id) else overlayEdits[id] = plain.copyOf()
         record(EditTarget.Overlay(id), before)
@@ -305,7 +307,7 @@ class RomProject(
     @kotlin.jvm.Synchronized
     fun write(path: String, bytes: ByteArray): FoxResult<Unit> {
         val key = path.trim('/')
-        val file = rom.file(key) ?: return FoxResult.Err("The ROM has no file '$key'")
+        val file = rom.file(key) ?: return foxErr(FoxErrorCode.ROM_NO_FILE, key)
         val before = edits[key]
         if (bytes.contentEquals(rom.read(file))) edits.remove(key) else edits[key] = bytes.copyOf()
         messagesChanged(key)

@@ -44,7 +44,7 @@ class StaticEditorModel(private val project: RomProject, private val onChanged: 
     private fun reload() {
         when (val r = StaticEncounters.find(project)) {
             is FoxResult.Ok -> { encounters = r.value; error = null }
-            is FoxResult.Err -> error = r.message
+            is FoxResult.Err -> error = r.text()
         }
     }
 
@@ -58,7 +58,7 @@ class StaticEditorModel(private val project: RomProject, private val onChanged: 
     fun change(e: StaticEncounter, species: Int, level: Int?) {
         when (val r = StaticEncounters.change(project, e, species, level)) {
             is FoxResult.Ok -> { reload(); onChanged() }
-            is FoxResult.Err -> error = r.message
+            is FoxResult.Err -> error = r.text()
         }
     }
 }

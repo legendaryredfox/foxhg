@@ -42,14 +42,14 @@ class RoamerEditorModel(private val project: RomProject, private val onChanged: 
     init {
         when (val loaded = Roamers.load(project)) {
             is FoxResult.Ok -> roamers = loaded.value
-            is FoxResult.Err -> error = loaded.message
+            is FoxResult.Err -> error = loaded.text()
         }
     }
 
     private fun apply(new: Roamers) {
         when (val r = Roamers.save(project, new)) {
             is FoxResult.Ok -> { roamers = new; message = null; onChanged() }
-            is FoxResult.Err -> message = r.message
+            is FoxResult.Err -> message = r.text()
         }
     }
 

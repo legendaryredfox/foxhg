@@ -52,7 +52,7 @@ class HiddenItemEditorModel(private val project: RomProject, private val onChang
     init {
         when (val loaded = HiddenItems.load(project)) {
             is FoxResult.Ok -> table = loaded.value
-            is FoxResult.Err -> error = loaded.message
+            is FoxResult.Err -> error = loaded.text()
         }
     }
 
@@ -78,7 +78,7 @@ class HiddenItemEditorModel(private val project: RomProject, private val onChang
     private fun apply(updated: HiddenItems) {
         when (val saved = HiddenItems.save(project, updated)) {
             is FoxResult.Ok -> { table = updated; onChanged() }
-            is FoxResult.Err -> error = saved.message
+            is FoxResult.Err -> error = saved.text()
         }
     }
 

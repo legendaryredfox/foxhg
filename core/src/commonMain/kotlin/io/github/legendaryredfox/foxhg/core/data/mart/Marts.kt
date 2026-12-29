@@ -1,7 +1,9 @@
 package io.github.legendaryredfox.foxhg.core.data.mart
 
 import io.github.legendaryredfox.foxhg.core.game.GameLayout
+import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.foxErr
 import io.github.legendaryredfox.foxhg.core.patch.PatchStatus
 import io.github.legendaryredfox.foxhg.core.patch.PatchTarget
 import io.github.legendaryredfox.foxhg.core.patch.dspre.DsprePatches
@@ -102,7 +104,7 @@ data class Marts(val specials: List<List<Int>>, val badge: List<BadgeMartEntry>,
             is FoxResult.Err -> return a
         }
         val synth = (PatchTarget.SyntheticOverlay.read(project) as? FoxResult.Ok)?.value?.takeIf { it.size >= layout.syntheticOverlaySize }
-        if (synth == null && specials.indices.any { isMoved(it) }) return FoxResult.Err("A mart is longer than its place in the ARM9: apply the ARM9 expansion patch in the ROM toolbox first")
+        if (synth == null && specials.indices.any { isMoved(it) }) return foxErr(FoxErrorCode.MART_NEEDS_EXPANSION)
         val (newArm9, newSynth) = applyTo(arm9, synth)
         return project.atomically {
             val wroteArm9 = project.writeArm9(newArm9)

@@ -1,6 +1,8 @@
 package io.github.legendaryredfox.foxhg.core.data.event
 
+import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.foxErr
 import io.github.legendaryredfox.foxhg.core.project.RomProject
 import io.github.legendaryredfox.foxhg.core.u16
 import io.github.legendaryredfox.foxhg.core.u32
@@ -19,7 +21,7 @@ class OverworldSprites(val entries: Map<Int, Entry>) {
         private const val END = 0xFFFF
 
         fun load(project: RomProject): FoxResult<OverworldSprites> {
-            val entry = project.rom.arm9Overlays.firstOrNull { it.id == OVERLAY } ?: return FoxResult.Err("The ROM has no overlay $OVERLAY")
+            val entry = project.rom.arm9Overlays.firstOrNull { it.id == OVERLAY } ?: return foxErr(FoxErrorCode.ROM_NO_OVERLAY, OVERLAY)
             val image = when (val r = project.readOverlay(OVERLAY)) {
                 is FoxResult.Ok -> r.value
                 is FoxResult.Err -> return r

@@ -1,6 +1,8 @@
 package io.github.legendaryredfox.foxhg.core.nds
 
+import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.foxErr
 import io.github.legendaryredfox.foxhg.core.project.RomProject
 import java.io.IOException
 import java.nio.file.Files
@@ -14,13 +16,13 @@ import java.nio.file.Path
  */
 fun exportDspreFolder(project: RomProject, folder: Path, progress: (Double) -> Unit = {}): FoxResult<Unit> {
     val target = folder.toAbsolutePath()
-    val parent = target.parent ?: return FoxResult.Err("Cannot write the folder $folder")
+    val parent = target.parent ?: return foxErr(FoxErrorCode.FOLDER_CANNOT_WRITE, folder)
     val name = target.fileName.toString()
     val part = parent.resolve("$name.part")
     val temp = parent.resolve("$name.rom.part")
     try {
         if (Files.exists(target) && !(Files.isDirectory(target) && Files.list(target).use { !it.findAny().isPresent })) {
-            return FoxResult.Err("$target already exists and is not empty")
+            return foxErr(FoxErrorCode.FOLDER_NOT_EMPTY, target)
         }
         Files.createDirectories(parent)
         deleteTree(part)
@@ -50,7 +52,7 @@ fun exportDspreFolder(project: RomProject, folder: Path, progress: (Double) -> U
         Files.move(part, target)
         return FoxResult.Ok(Unit)
     } catch (e: IOException) {
-        return FoxResult.Err("Cannot write $target: ${e.message}")
+        return foxErr(FoxErrorCode.FILE_CANNOT_WRITE, target, e.message)
     } finally {
         runCatching { Files.deleteIfExists(temp) }
         runCatching { deleteTree(part) }

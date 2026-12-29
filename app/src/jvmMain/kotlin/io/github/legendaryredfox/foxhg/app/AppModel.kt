@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
 import io.github.legendaryredfox.foxhg.core.nds.DspreFolder
 import io.github.legendaryredfox.foxhg.core.nds.FileRomSink
@@ -174,7 +175,7 @@ class AppModel(
                 status = tr(Res.string.app_opened_save_x, path.fileName)
                 true
             }
-            is FoxResult.Err -> { fail(opened.message); false }
+            is FoxResult.Err -> { fail(opened.text()); false }
         }
     }
 
@@ -185,7 +186,7 @@ class AppModel(
     fun createSave(path: Path, name: String, gender: Int, place: io.github.legendaryredfox.foxhg.core.save.Location): Boolean {
         val made = when (val r = io.github.legendaryredfox.foxhg.core.save.NewSave.create(name, gender, place)) {
             is FoxResult.Ok -> r.value
-            is FoxResult.Err -> { fail(r.message); return false }
+            is FoxResult.Err -> { fail(r.text()); return false }
         }
         try {
             val backup = path.resolveSibling(path.fileName.toString() + ".bak")
@@ -224,7 +225,7 @@ class AppModel(
         if (task != null) return // a build is reading the open ROM
         val headerResult = readNdsHeader(path)
         if (headerResult is FoxResult.Err) {
-            fail(headerResult.message)
+            fail(headerResult.text())
             return
         }
         val romHeader = (headerResult as FoxResult.Ok).value
@@ -242,7 +243,7 @@ class AppModel(
             }
             is FoxResult.Err -> {
                 newSource.close()
-                fail(opened.message)
+                fail(opened.text())
             }
         }
     }
@@ -251,7 +252,7 @@ class AppModel(
     fun newProject(rom: Path, directory: Path): Boolean {
         unsupported(rom)?.let { fail(it); return false }
         when (val created = ProjectStore.create(directory, rom)) {
-            is FoxResult.Err -> { fail(created.message); return false }
+            is FoxResult.Err -> { fail(created.text()); return false }
             is FoxResult.Ok -> {}
         }
         return openProject(directory)
@@ -262,10 +263,10 @@ class AppModel(
         if (task != null) return false
         when (val loaded = ProjectStore.load(directory)) {
             is FoxResult.Err -> {
-                if (loaded.message.contains("no longer exists")) {
-                    dialog = AppDialog.RelinkRom(directory, loaded.message)
+                if (loaded.error?.code == FoxErrorCode.PROJECT_ROM_GONE) {
+                    dialog = AppDialog.RelinkRom(directory, loaded.text())
                 } else {
-                    fail(loaded.message)
+                    fail(loaded.text())
                 }
                 return false
             }
@@ -283,7 +284,7 @@ class AppModel(
     fun relinkRom(directory: Path, rom: Path): Boolean {
         unsupported(rom)?.let { fail(it); return false }
         when (val r = ProjectStore.relink(directory, rom)) {
-            is FoxResult.Err -> { fail(r.message); return false }
+            is FoxResult.Err -> { fail(r.text()); return false }
             is FoxResult.Ok -> {}
         }
         dialog = null
@@ -295,7 +296,7 @@ class AppModel(
         if (projectDir != null && (hasUnsavedWork || project?.historyDirty == true)) saveProject() else true
 
     /** Why [rom] cannot be opened at all (not a ROM), or null. A game foxhg has no layout for opens read-only instead ([readOnly]). */
-    private fun unsupported(rom: Path): String? = (readNdsHeader(rom) as? FoxResult.Err)?.message
+    private fun unsupported(rom: Path): String? = (readNdsHeader(rom) as? FoxResult.Err)?.text()
 
     /** Makes [newProject] the open one. False, with the reason in [error], when the work of the current project cannot be saved first. */
     private fun attach(newProject: RomProject, newSource: FileRomSource, rom: Path, projectDir: Path?): Boolean {
@@ -368,7 +369,7 @@ class AppModel(
                 status = tr(Res.string.app_saved)
                 true
             }
-            is FoxResult.Err -> { fail(r.message); false }
+            is FoxResult.Err -> { fail(r.text()); false }
         }
     }
 
@@ -378,7 +379,7 @@ class AppModel(
         val rom = romPath ?: return false
         if (!ProjectStore.isProject(directory)) {
             when (val created = ProjectStore.create(directory, rom)) {
-                is FoxResult.Err -> { fail(created.message); return false }
+                is FoxResult.Err -> { fail(created.text()); return false }
                 is FoxResult.Ok -> {}
             }
         }
@@ -392,7 +393,7 @@ class AppModel(
                 recent = recents.add(RecentKind.PROJECT, directory)
                 true
             }
-            is FoxResult.Err -> { fail(r.message); false }
+            is FoxResult.Err -> { fail(r.text()); false }
         }
     }
 
@@ -473,7 +474,7 @@ class AppModel(
             val result = FileRomSink(part).use { sink -> project.build(sink, report) }
             if (result is FoxResult.Err) {
                 Files.deleteIfExists(part)
-                fail(result.message)
+                fail(result.text())
                 return
             }
             val kept = keepBackup && Files.exists(target)
@@ -501,7 +502,7 @@ class AppModel(
         val folder = parent.resolve(DspreFolder.folderName((projectDir ?: romPath)?.fileName?.toString() ?: "foxhg"))
         startTask(tr(Res.string.app_exporting_x, folder.fileName)) { report ->
             when (val result = io.github.legendaryredfox.foxhg.core.nds.exportDspreFolder(project, folder, report)) {
-                is FoxResult.Err -> fail(result.message)
+                is FoxResult.Err -> fail(result.text())
                 is FoxResult.Ok -> { error = null; status = tr(Res.string.app_exported_dspre_x, folder) }
             }
         }

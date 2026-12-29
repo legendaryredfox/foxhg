@@ -1,6 +1,8 @@
 package io.github.legendaryredfox.foxhg.core.save
 
+import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.foxErr
 import io.github.legendaryredfox.foxhg.core.putU16
 import io.github.legendaryredfox.foxhg.core.putU32
 import io.github.legendaryredfox.foxhg.core.u16
@@ -76,7 +78,7 @@ data class LocalFieldData(
         }
 
         fun read(save: SaveFile): FoxResult<LocalFieldData> {
-            val block = save.current(BlockKind.GENERAL) ?: return FoxResult.Err("The save has no sound general block")
+            val block = save.current(BlockKind.GENERAL) ?: return foxErr(FoxErrorCode.SAVE_NO_GENERAL_BLOCK)
             return parse(save.chunk(block, SaveChunks.byId(SaveChunks.LOCAL_FIELD_DATA)))
         }
     }
@@ -97,13 +99,13 @@ fun SaveFile.movedTo(place: Location): FoxResult<SaveFile> {
         is FoxResult.Ok -> r.value
         is FoxResult.Err -> return r
     }
-    val block = placed.current(BlockKind.GENERAL) ?: return FoxResult.Err("The save has no sound general block")
+    val block = placed.current(BlockKind.GENERAL) ?: return foxErr(FoxErrorCode.SAVE_NO_GENERAL_BLOCK)
     val flags = SaveChunks.byId(SaveChunks.FLAGS)
     return FoxResult.Ok(placed.withChunk(block, flags, SaveVarsFlags.with(placed.chunk(block, flags), SaveVarsFlags.CONTINUE_AT_DYNAMIC_WARP, true)))
 }
 
 /** A copy of the save with [field] written into the current general block (its checksums recomputed). */
 fun SaveFile.withLocalFieldData(field: LocalFieldData): FoxResult<SaveFile> {
-    val block = current(BlockKind.GENERAL) ?: return FoxResult.Err("The save has no sound general block")
+    val block = current(BlockKind.GENERAL) ?: return foxErr(FoxErrorCode.SAVE_NO_GENERAL_BLOCK)
     return FoxResult.Ok(withChunk(block, SaveChunks.byId(SaveChunks.LOCAL_FIELD_DATA), field.toBytes()))
 }

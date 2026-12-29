@@ -67,7 +67,8 @@ class RealSaveTest {
             assertEquals(2, player.language, "English")
             assertEquals(7, player.version, "HeartGold")
             assertEquals(0, player.badgeCount)
-            assertEquals(listOf(0, 1, 10), listOf(player.hours, player.minutes, player.seconds), "0:01 on the Continue screen, 10 seconds in")
+            assertEquals(listOf(0, 1), listOf(player.hours, player.minutes), "0:01 on the Continue screen")
+            assertTrue(player.seconds in 8..12, "about 10 seconds in (a second more or less each time the save is made), was ${player.seconds}")
             assertContentEquals(save.chunk(save.current(BlockKind.GENERAL)!!, SaveChunks.byId(SaveChunks.PLAYERDATA)), player.toBytes(), "$name: the chunk writes back as it was")
             assertContentEquals(file, (save.withPlayer(player) as FoxResult.Ok).value.toFileBytes(), "$name: writing the player back changes no byte")
 

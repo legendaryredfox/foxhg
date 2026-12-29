@@ -51,7 +51,7 @@ class TmHmBulkEditorModel(private val project: RomProject, private val onChanged
     init {
         when (val loaded = PersonalTable.load(project)) {
             is FoxResult.Ok -> table = loaded.value
-            is FoxResult.Err -> error = loaded.message
+            is FoxResult.Err -> error = loaded.text()
         }
         (EvolutionData.load(project) as? FoxResult.Ok)?.let { families = TmHmBulk.families(it.value.records) }
     }
@@ -91,7 +91,7 @@ class TmHmBulkEditorModel(private val project: RomProject, private val onChanged
         if (updated.records == current.records) return
         when (val saved = updated.save(project)) {
             is FoxResult.Ok -> { table = updated; version++; onChanged() }
-            is FoxResult.Err -> error = saved.message
+            is FoxResult.Err -> error = saved.text()
         }
     }
 

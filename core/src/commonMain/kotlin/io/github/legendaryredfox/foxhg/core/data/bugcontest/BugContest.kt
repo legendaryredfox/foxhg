@@ -1,6 +1,8 @@
 package io.github.legendaryredfox.foxhg.core.data.bugcontest
 
+import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.foxErr
 import io.github.legendaryredfox.foxhg.core.project.RomProject
 import io.github.legendaryredfox.foxhg.core.putU16
 import io.github.legendaryredfox.foxhg.core.u16
@@ -86,6 +88,6 @@ data class BugContestTable(val sets: List<List<BugContestEncounter>>) {
         }
 
         fun load(project: RomProject): FoxResult<BugContestTable> =
-            project.read(project.layout.bugContest)?.let(::parse) ?: FoxResult.Err("The ROM has no ${project.layout.bugContest}")
+            project.read(project.layout.bugContest)?.let(::parse) ?: foxErr(FoxErrorCode.ROM_HAS_NO, project.layout.bugContest)
     }
 }

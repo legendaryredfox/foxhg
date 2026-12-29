@@ -32,7 +32,7 @@ class PersonalEditorModel(private val project: RomProject, private val onChanged
     init {
         when (val loaded = PersonalTable.load(project)) {
             is FoxResult.Ok -> table = loaded.value
-            is FoxResult.Err -> loadError = loaded.message
+            is FoxResult.Err -> loadError = loaded.text()
         }
     }
 
@@ -66,7 +66,7 @@ class PersonalEditorModel(private val project: RomProject, private val onChanged
         val updated = current.withAll(new)
         when (val saved = updated.save(project)) {
             is FoxResult.Ok -> { table = updated; version++; onChanged() }
-            is FoxResult.Err -> loadError = saved.message
+            is FoxResult.Err -> loadError = saved.text()
         }
     }
 
@@ -83,7 +83,7 @@ class PersonalEditorModel(private val project: RomProject, private val onChanged
                 version++
                 onChanged()
             }
-            is FoxResult.Err -> loadError = saved.message
+            is FoxResult.Err -> loadError = saved.text()
         }
     }
 

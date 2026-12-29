@@ -1,6 +1,8 @@
 package io.github.legendaryredfox.foxhg.core.data.trainerclass
 
+import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.foxErr
 import io.github.legendaryredfox.foxhg.core.patch.PatchTarget
 import io.github.legendaryredfox.foxhg.core.project.RomProject
 import io.github.legendaryredfox.foxhg.core.putU16
@@ -60,7 +62,7 @@ data class TrainerEncounterMusic(val rows: List<EncounterMusicRow>) {
             if (vanilla && rows.size == project.layout.encounterMusicVanillaRows) {
                 return project.writeArm9(arm9.copyOf().also { put(it, project.layout.encounterMusicVanillaAddress - project.layout.arm9Base) })
             }
-            val synth = TrainerClassTables.syntheticOverlay(project) ?: return FoxResult.Err("A table with another row count needs the synthetic overlay: apply the ARM9 expansion patch in the ROM toolbox first")
+            val synth = TrainerClassTables.syntheticOverlay(project) ?: return foxErr(FoxErrorCode.MUSIC_NEEDS_EXPANSION)
             val area = project.layout.encounterMusicArea
             if (vanilla && (area until area + project.layout.encounterMusicAreaSize).any { synth[it] != 0.toByte() }) {
                 return FoxResult.Err("The synthetic overlay is not empty at 0x${area.toString(16)}: something else is there")

@@ -1,6 +1,8 @@
 package io.github.legendaryredfox.foxhg.core.data.starter
 
+import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.foxErr
 import io.github.legendaryredfox.foxhg.core.data.personal.PersonalTable
 import io.github.legendaryredfox.foxhg.core.narc.Narc
 import io.github.legendaryredfox.foxhg.core.project.RomProject
@@ -62,9 +64,9 @@ data class Starters(val species: List<Int>, val heldItem: Int?, val level: Int?)
          * best effort and the [Report] says what was reached.
          */
         fun change(project: RomProject, new: Starters): FoxResult<Report> {
-            if (new.species.any { it !in 1..MAX_SPECIES }) return FoxResult.Err("Starter species must be 1 to $MAX_SPECIES")
-            if (new.level != null && new.level !in 1..100) return FoxResult.Err("The starter level must be 1 to 100")
-            if (new.heldItem != null && new.heldItem !in 0..255) return FoxResult.Err("The starter held item must be an item of 0 to 255 (the game stores one byte)")
+            if (new.species.any { it !in 1..MAX_SPECIES }) return foxErr(FoxErrorCode.STARTER_SPECIES_RANGE, MAX_SPECIES)
+            if (new.level != null && new.level !in 1..100) return foxErr(FoxErrorCode.STARTER_LEVEL_RANGE)
+            if (new.heldItem != null && new.heldItem !in 0..255) return foxErr(FoxErrorCode.STARTER_ITEM_RANGE)
             val arm9 = when (val a = project.readArm9()) { is FoxResult.Ok -> a.value; is FoxResult.Err -> return a }
             val old = when (val o = parse(arm9)) { is FoxResult.Ok -> o.value; is FoxResult.Err -> return o }
             val patched = new.applyToArm9(arm9) ?: return FoxResult.Err("The starter table was not found in the ARM9")

@@ -1,6 +1,8 @@
 package io.github.legendaryredfox.foxhg.core.save
 
+import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.foxErr
 import io.github.legendaryredfox.foxhg.core.putU16
 import io.github.legendaryredfox.foxhg.core.putU32
 import io.github.legendaryredfox.foxhg.core.text.Charmap
@@ -56,15 +58,15 @@ data class PcStorageData(
             is FoxResult.Ok -> r.value
             is FoxResult.Err -> return r
         }
-        if (codes.isEmpty()) return FoxResult.Err("A box name cannot be empty")
-        if (codes.size > MAX_NAME) return FoxResult.Err("A box name has at most $MAX_NAME characters")
+        if (codes.isEmpty()) return foxErr(FoxErrorCode.SAVE_BOX_NAME_EMPTY)
+        if (codes.size > MAX_NAME) return foxErr(FoxErrorCode.SAVE_BOX_NAME_LENGTH, MAX_NAME)
         val row = List(NAME_SLOTS) { if (it < codes.size) codes[it] else if (it == codes.size) END else 0 }
         return FoxResult.Ok(copy(nameCodes = nameCodes.mapIndexed { b, old -> if (b == box) row else old }))
     }
 
     /** A copy with [wallpaper] (one of [WALLPAPERS]'s ids) on [box]. */
     fun withWallpaper(box: Int, wallpaper: Int): FoxResult<PcStorageData> {
-        if (wallpaper !in WALLPAPERS) return FoxResult.Err("Wallpaper $wallpaper does not exist")
+        if (wallpaper !in WALLPAPERS) return foxErr(FoxErrorCode.WALLPAPER_MISSING, wallpaper)
         return FoxResult.Ok(copy(wallpapers = wallpapers.mapIndexed { b, old -> if (b == box) wallpaper else old }))
     }
 
@@ -113,7 +115,7 @@ data class PcStorageData(
                     val at = box * BOX_STRIDE + slot * Pokemon.BOX_SIZE
                     when (val m = Pokemon.parseBox(bytes.copyOfRange(at, at + Pokemon.BOX_SIZE))) {
                         is FoxResult.Ok -> list += m.value
-                        is FoxResult.Err -> return FoxResult.Err("Box ${box + 1}, slot ${slot + 1}: ${m.message}")
+                        is FoxResult.Err -> return foxErr(FoxErrorCode.SAVE_BOX_SLOT, box + 1, slot + 1, m)
                     }
                 }
                 boxes += list
@@ -133,7 +135,7 @@ data class PcStorageData(
         }
 
         fun read(save: SaveFile): FoxResult<PcStorageData> {
-            val block = save.current(BlockKind.STORAGE) ?: return FoxResult.Err("The save has no sound storage block")
+            val block = save.current(BlockKind.STORAGE) ?: return foxErr(FoxErrorCode.SAVE_NO_STORAGE_BLOCK)
             return parse(save.chunk(block, SaveChunks.byId(SaveChunks.PCSTORAGE)))
         }
     }
@@ -141,6 +143,6 @@ data class PcStorageData(
 
 /** A copy of the save with [pc] written into the current storage block (checksum recomputed). */
 fun SaveFile.withPcStorage(pc: PcStorageData): FoxResult<SaveFile> {
-    val block = current(BlockKind.STORAGE) ?: return FoxResult.Err("The save has no sound storage block")
+    val block = current(BlockKind.STORAGE) ?: return foxErr(FoxErrorCode.SAVE_NO_STORAGE_BLOCK)
     return FoxResult.Ok(withChunk(block, SaveChunks.byId(SaveChunks.PCSTORAGE), pc.toBytes()))
 }

@@ -40,7 +40,7 @@ class RockSmashEditorModel(private val project: RomProject, private val onChange
     init {
         when (val loaded = RockSmashItems.load(project)) {
             is FoxResult.Ok -> items = loaded.value
-            is FoxResult.Err -> itemsError = loaded.message
+            is FoxResult.Err -> itemsError = loaded.text()
         }
     }
 
@@ -48,7 +48,7 @@ class RockSmashEditorModel(private val project: RomProject, private val onChange
         val updated = (items ?: return).with(table, slot, item)
         when (val saved = RockSmashItems.save(project, updated)) {
             is FoxResult.Ok -> { items = updated; onChanged() }
-            is FoxResult.Err -> itemsError = saved.message
+            is FoxResult.Err -> itemsError = saved.text()
         }
     }
 

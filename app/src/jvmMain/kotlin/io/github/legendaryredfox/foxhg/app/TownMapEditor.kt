@@ -35,7 +35,7 @@ class TownMapEditorModel(private val project: RomProject, private val onChanged:
     private val original: TownMap? = (TownMap.load(project) as? FoxResult.Ok)?.value
     var table: TownMap? by mutableStateOf(original)
         private set
-    var error: String? by mutableStateOf(if (original == null) (TownMap.load(project) as? FoxResult.Err)?.message else null)
+    var error: String? by mutableStateOf(if (original == null) (TownMap.load(project) as? FoxResult.Err)?.text() else null)
         private set
     var search: String by mutableStateOf("")
     var selectedIndex: Int by mutableIntStateOf(0)
@@ -74,7 +74,7 @@ class TownMapEditorModel(private val project: RomProject, private val onChanged:
     private fun apply(updated: TownMap) {
         when (val saved = TownMap.save(project, updated)) {
             is FoxResult.Ok -> { table = updated; error = null; onChanged() }
-            is FoxResult.Err -> error = saved.message
+            is FoxResult.Err -> error = saved.text()
         }
     }
 

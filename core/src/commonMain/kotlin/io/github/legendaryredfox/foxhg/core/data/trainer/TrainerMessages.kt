@@ -1,6 +1,8 @@
 package io.github.legendaryredfox.foxhg.core.data.trainer
 
+import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.foxErr
 import io.github.legendaryredfox.foxhg.core.data.csv.Csv
 import io.github.legendaryredfox.foxhg.core.narc.Narc
 import io.github.legendaryredfox.foxhg.core.project.RomProject
@@ -70,8 +72,8 @@ class TrainerMessages(
      */
     fun replaceAll(messages: List<TrainerMessage>): FoxResult<TrainerMessages> {
         for ((i, m) in messages.withIndex()) {
-            if (m.trainer !in offsets.indices) return FoxResult.Err("Message $i: trainer ${m.trainer} is outside 0..${offsets.lastIndex}")
-            if (m.trigger !in 0..0xFFFF) return FoxResult.Err("Message $i: trigger ${m.trigger} is outside 0..65535")
+            if (m.trainer !in offsets.indices) return foxErr(FoxErrorCode.MESSAGE_OUTSIDE, i, "trainer", m.trainer, 0, offsets.lastIndex)
+            if (m.trigger !in 0..0xFFFF) return foxErr(FoxErrorCode.MESSAGE_OUTSIDE, i, "trigger", m.trigger, 0, 65535)
         }
         val grouped = messages.groupBy { it.trainer }.values.flatten()
         val newOffsets = IntArray(offsets.size)
@@ -90,7 +92,7 @@ class TrainerMessages(
             entries += current[m] ?: run {
                 val chars = when (val r = MessageText.encode(m.text)) {
                     is FoxResult.Ok -> r.value
-                    is FoxResult.Err -> return FoxResult.Err("Message of trainer ${m.trainer}: ${r.message}")
+                    is FoxResult.Err -> return foxErr(FoxErrorCode.MESSAGE_OF_TRAINER, m.trainer, r)
                 }
                 TextEntry(chars)
             }
@@ -107,7 +109,7 @@ class TrainerMessages(
     /** Writes the table, the offsets and the messages as one step; an error leaves the project as it was. */
     fun save(project: RomProject): FoxResult<Unit> = project.atomically {
         fun narcOf(path: String, bytes: ByteArray): FoxResult<ByteArray> {
-            val old = project.read(path) ?: return FoxResult.Err("The ROM has no $path")
+            val old = project.read(path) ?: return foxErr(FoxErrorCode.ROM_HAS_NO, path)
             val narc = when (val n = Narc.parse(old)) {
                 is FoxResult.Ok -> n.value
                 is FoxResult.Err -> return FoxResult.Err("$path: ${n.message}")
@@ -138,16 +140,16 @@ class TrainerMessages(
             is FoxResult.Ok -> parsed.value
             is FoxResult.Err -> return parsed
         }
-        val header = rows.firstOrNull() ?: return FoxResult.Err("The CSV file is empty")
-        val trainerCol = header.indexOf("trainer").also { if (it < 0) return FoxResult.Err("The CSV header has no 'trainer' column") }
-        val triggerCol = header.indexOf("trigger").also { if (it < 0) return FoxResult.Err("The CSV header has no 'trigger' column") }
-        val textCol = header.indexOf("text").also { if (it < 0) return FoxResult.Err("The CSV header has no 'text' column") }
+        val header = rows.firstOrNull() ?: return foxErr(FoxErrorCode.CSV_EMPTY)
+        val trainerCol = header.indexOf("trainer").also { if (it < 0) return foxErr(FoxErrorCode.CSV_NO_COLUMN, "trainer") }
+        val triggerCol = header.indexOf("trigger").also { if (it < 0) return foxErr(FoxErrorCode.CSV_NO_COLUMN, "trigger") }
+        val textCol = header.indexOf("text").also { if (it < 0) return foxErr(FoxErrorCode.CSV_NO_COLUMN, "text") }
         val messages = ArrayList<TrainerMessage>(rows.size - 1)
         for ((n, row) in rows.drop(1).withIndex()) {
             val line = n + 2
-            if (row.size != header.size) return FoxResult.Err("Line $line has ${row.size} fields, expected ${header.size}")
-            val trainer = row[trainerCol].trim().toIntOrNull() ?: return FoxResult.Err("Line $line: bad trainer '${row[trainerCol]}'")
-            val trigger = row[triggerCol].trim().toIntOrNull() ?: return FoxResult.Err("Line $line: bad trigger '${row[triggerCol]}'")
+            if (row.size != header.size) return foxErr(FoxErrorCode.CSV_FIELD_COUNT, line, row.size, header.size)
+            val trainer = row[trainerCol].trim().toIntOrNull() ?: return foxErr(FoxErrorCode.CSV_BAD_VALUE, line, "trainer", row[trainerCol])
+            val trigger = row[triggerCol].trim().toIntOrNull() ?: return foxErr(FoxErrorCode.CSV_BAD_VALUE, line, "trigger", row[triggerCol])
             messages += TrainerMessage(trainer, trigger, row[textCol])
         }
         return replaceAll(messages)
@@ -169,7 +171,7 @@ class TrainerMessages(
 
         fun load(project: RomProject): FoxResult<TrainerMessages> {
             fun file0(path: String): FoxResult<ByteArray> {
-                val bytes = project.read(path) ?: return FoxResult.Err("The ROM has no $path")
+                val bytes = project.read(path) ?: return foxErr(FoxErrorCode.ROM_HAS_NO, path)
                 return when (val n = Narc.parse(bytes)) {
                     is FoxResult.Ok -> n.value.files.firstOrNull()?.let { FoxResult.Ok(it) } ?: FoxResult.Err("$path has no files")
                     is FoxResult.Err -> FoxResult.Err("$path: ${n.message}")

@@ -46,7 +46,7 @@ class ResearchEditorModel(private val project: RomProject) {
     fun search() {
         when (val r = Usages.find(project, kind, id)) {
             is FoxResult.Ok -> { results = r.value; error = null; searched = "${kind.label} $id${nameOf(kind, id)?.let { " ($it)" } ?: ""}" }
-            is FoxResult.Err -> { results = null; error = r.message }
+            is FoxResult.Err -> { results = null; error = r.text() }
         }
     }
 

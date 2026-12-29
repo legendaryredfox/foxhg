@@ -1,6 +1,8 @@
 package io.github.legendaryredfox.foxhg.core.data.personal
 
+import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.foxErr
 import io.github.legendaryredfox.foxhg.core.narc.Narc
 import io.github.legendaryredfox.foxhg.core.project.RomProject
 
@@ -19,7 +21,7 @@ class PersonalTable(val records: List<PersonalData>, private val nameTable: Byte
 
     companion object {
         fun load(project: RomProject): FoxResult<PersonalTable> {
-            val bytes = project.read(project.layout.personal) ?: return FoxResult.Err("The ROM has no ${project.layout.personal}")
+            val bytes = project.read(project.layout.personal) ?: return foxErr(FoxErrorCode.ROM_HAS_NO, project.layout.personal)
             val narc = when (val n = Narc.parse(bytes)) {
                 is FoxResult.Ok -> n.value
                 is FoxResult.Err -> return FoxResult.Err("${project.layout.personal}: ${n.message}")

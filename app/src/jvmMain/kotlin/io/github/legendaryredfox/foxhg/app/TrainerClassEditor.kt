@@ -51,11 +51,11 @@ class TrainerClassEditorModel(private val project: RomProject, private val onCha
     init {
         when (val loaded = TrainerClassGenders.load(project)) {
             is FoxResult.Ok -> table = loaded.value
-            is FoxResult.Err -> error = loaded.message
+            is FoxResult.Err -> error = loaded.text()
         }
         when (val loaded = TrainerClassPrizes.load(project)) {
             is FoxResult.Ok -> prizes = loaded.value
-            is FoxResult.Err -> error = loaded.message
+            is FoxResult.Err -> error = loaded.text()
         }
         music = (TrainerEncounterMusic.load(project) as? FoxResult.Ok)?.value
     }
@@ -65,7 +65,7 @@ class TrainerClassEditorModel(private val project: RomProject, private val onCha
         val updated = (music ?: return "No music table").with(row)
         return when (val saved = TrainerEncounterMusic.save(project, updated)) {
             is FoxResult.Ok -> { music = updated; onChanged(); null }
-            is FoxResult.Err -> saved.message
+            is FoxResult.Err -> saved.text()
         }
     }
 
@@ -73,7 +73,7 @@ class TrainerClassEditorModel(private val project: RomProject, private val onCha
         val updated = (prizes ?: return).withEntry(row, multiplier)
         when (val saved = TrainerClassPrizes.save(project, updated)) {
             is FoxResult.Ok -> { prizes = updated; onChanged() }
-            is FoxResult.Err -> error = saved.message
+            is FoxResult.Err -> error = saved.text()
         }
     }
 
@@ -81,15 +81,15 @@ class TrainerClassEditorModel(private val project: RomProject, private val onCha
     fun addClass(name: String, template: Int, gender: Int, multiplier: Int, eyeMusic: Int = 0): String? {
         val id = when (val r = NewTrainerClass.add(project, name.trim(), template, gender, multiplier, eyeMusic)) {
             is FoxResult.Ok -> r.value
-            is FoxResult.Err -> return r.message
+            is FoxResult.Err -> return r.text()
         }
         when (val loaded = TrainerClassGenders.load(project)) {
             is FoxResult.Ok -> table = loaded.value
-            is FoxResult.Err -> return loaded.message
+            is FoxResult.Err -> return loaded.text()
         }
         when (val loaded = TrainerClassPrizes.load(project)) {
             is FoxResult.Ok -> prizes = loaded.value
-            is FoxResult.Err -> return loaded.message
+            is FoxResult.Err -> return loaded.text()
         }
         names = project.names
         music = (TrainerEncounterMusic.load(project) as? FoxResult.Ok)?.value
@@ -107,7 +107,7 @@ class TrainerClassEditorModel(private val project: RomProject, private val onCha
         val updated = (table ?: return).with(index, gender)
         when (val saved = TrainerClassGenders.save(project, updated)) {
             is FoxResult.Ok -> { table = updated; onChanged() }
-            is FoxResult.Err -> error = saved.message
+            is FoxResult.Err -> error = saved.text()
         }
     }
 }

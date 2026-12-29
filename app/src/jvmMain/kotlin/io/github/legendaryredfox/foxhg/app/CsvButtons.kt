@@ -37,7 +37,7 @@ fun <T> CsvButtons(csv: RecordCsv<T>, fileName: String, records: () -> List<T>, 
         val text = runCatching { Files.readString(path) }.getOrElse { return@OutlinedButton report(tr(Res.string.csv_buttons_import_failed_x, it.message), true) }
         when (val result = csv.import(text, records())) {
             is FoxResult.Ok -> { replaceAll { result.value }; report(tr(Res.string.csv_buttons_imported_x, path.fileName), false) }
-            is FoxResult.Err -> report(tr(Res.string.csv_buttons_import_rejected_x, result.message), true)
+            is FoxResult.Err -> report(tr(Res.string.csv_buttons_import_rejected_x, result.text()), true)
         }
     }) { Text(stringResource(Res.string.learnset_import_csv)) }
     message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }

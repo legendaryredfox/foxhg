@@ -1,6 +1,8 @@
 package io.github.legendaryredfox.foxhg.core.data.battlerule
 
+import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.foxErr
 import io.github.legendaryredfox.foxhg.core.narc.Narc
 import io.github.legendaryredfox.foxhg.core.project.RomProject
 
@@ -170,7 +172,7 @@ object BattleRules {
                 is FoxResult.Err -> return o
             }
             is BattleSite.NarcFile -> {
-                val narc = when (val n = Narc.parse(project.read(site.narc) ?: return FoxResult.Err("The ROM has no ${site.narc}"))) {
+                val narc = when (val n = Narc.parse(project.read(site.narc) ?: return foxErr(FoxErrorCode.ROM_HAS_NO, site.narc))) {
                     is FoxResult.Ok -> n.value
                     is FoxResult.Err -> return n
                 }
@@ -185,7 +187,7 @@ object BattleRules {
     /** The value of [rule]: what every site holds. An error says when the sites disagree (another tool changed one of them). */
     fun read(project: RomProject, rule: BattleRule): FoxResult<Int> {
         val values = rule.sites.map { when (val v = readSite(project, it)) { is FoxResult.Ok -> v.value; is FoxResult.Err -> return v } }
-        if (values.distinct().size != 1) return FoxResult.Err("${rule.name}: the places hold different values $values; set one value to make them agree")
+        if (values.distinct().size != 1) return foxErr(FoxErrorCode.RULE_DISAGREES, rule.name, values)
         return FoxResult.Ok(values[0])
     }
 
@@ -202,7 +204,7 @@ object BattleRules {
 
     /** Writes [value] into every site of [rule]. */
     fun write(project: RomProject, rule: BattleRule, value: Int): FoxResult<Unit> {
-        if (value !in rule.range) return FoxResult.Err("${rule.name} is ${rule.range.first} to ${rule.range.last}")
+        if (value !in rule.range) return foxErr(FoxErrorCode.RULE_RANGE, rule.name, rule.range.first, rule.range.last)
         for (site in rule.sites) readSite(project, site).let { if (it is FoxResult.Err) return it }
         flailTableError(project, rule, value)?.let { return FoxResult.Err(it) }
         // overlays one by one, each NARC once with all its files

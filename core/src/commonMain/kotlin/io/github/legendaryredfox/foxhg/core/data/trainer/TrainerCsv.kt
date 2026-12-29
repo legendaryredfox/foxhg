@@ -1,6 +1,8 @@
 package io.github.legendaryredfox.foxhg.core.data.trainer
 
+import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.foxErr
 import io.github.legendaryredfox.foxhg.core.data.csv.Csv
 
 /**
@@ -30,14 +32,14 @@ object TrainerCsv {
             is FoxResult.Ok -> r.value
             is FoxResult.Err -> return r
         }
-        if ("id" !in header) return FoxResult.Err("The CSV header has no 'id' column")
+        if ("id" !in header) return foxErr(FoxErrorCode.CSV_NO_COLUMN, "id")
         val out = trainers.toMutableList()
         val seen = HashSet<Int>()
         try {
             for ((n, row) in rows.withIndex()) {
                 val line = n + 2
                 val id = integer(row, header, "id", line, 0L..(trainers.size - 1).toLong())!!.toInt()
-                if (!seen.add(id)) return FoxResult.Err("Line $line: trainer $id appears twice")
+                if (!seen.add(id)) return foxErr(FoxErrorCode.CSV_TRAINER_TWICE, line, id)
                 var h = out[id].header
                 fun value(column: String, range: LongRange) = integer(row, header, column, line, range)
                 value("class", 0L..255L)?.let { h = h.copy(trainerClass = it.toInt()) }
@@ -50,7 +52,7 @@ object TrainerCsv {
                 out[id] = out[id].withHeader(h)
             }
         } catch (e: IllegalArgumentException) {
-            return FoxResult.Err(e.message ?: "bad value")
+            return (e as? BadCell)?.error ?: FoxResult.Err(e.message ?: "bad value")
         }
         return FoxResult.Ok(out)
     }
@@ -80,16 +82,16 @@ object TrainerCsv {
             is FoxResult.Ok -> r.value
             is FoxResult.Err -> return r
         }
-        for (required in listOf("trainer", "slot", "species", "level")) if (required !in header) return FoxResult.Err("The CSV header has no '$required' column")
+        for (required in listOf("trainer", "slot", "species", "level")) if (required !in header) return foxErr(FoxErrorCode.CSV_NO_COLUMN, required)
         val bySlot = LinkedHashMap<Int, MutableMap<Int, TrainerMon>>()
         for ((n, row) in rows.withIndex()) {
             val line = n + 2
             fun num(column: String, range: LongRange): Int? = integer(row, header, column, line, range)?.toInt()
             try {
-                val id = num("trainer", 0L..(trainers.size - 1).toLong()) ?: return FoxResult.Err("Line $line: no trainer")
-                val slot = num("slot", 1L..Trainer.MAX_PARTY.toLong()) ?: return FoxResult.Err("Line $line: no slot")
+                val id = num("trainer", 0L..(trainers.size - 1).toLong()) ?: return foxErr(FoxErrorCode.CSV_MISSING, line, "trainer")
+                val slot = num("slot", 1L..Trainer.MAX_PARTY.toLong()) ?: return foxErr(FoxErrorCode.CSV_MISSING, line, "slot")
                 val old = trainers[id].party.getOrNull(slot - 1)
-                val species = num("species", 0L..1023L) ?: old?.species ?: return FoxResult.Err("Line $line: no species")
+                val species = num("species", 0L..1023L) ?: old?.species ?: return foxErr(FoxErrorCode.CSV_MISSING, line, "species")
                 val form = num("form", 0L..63L) ?: old?.form ?: 0
                 val gender = num("gender", 0L..2L) ?: ((old?.genderAbility ?: 0) and 0xF)
                 val ability = num("ability", 0L..2L) ?: ((old?.genderAbility ?: 0) ushr 4)
@@ -97,20 +99,20 @@ object TrainerCsv {
                 val mon = TrainerMon(
                     difficulty = num("difficulty", 0L..255L) ?: old?.difficulty ?: 0,
                     genderAbility = (ability shl 4) or gender,
-                    level = num("level", 1L..100L) ?: old?.level ?: return FoxResult.Err("Line $line: no level"),
+                    level = num("level", 1L..100L) ?: old?.level ?: return foxErr(FoxErrorCode.CSV_MISSING, line, "level"),
                     speciesAndForm = (form shl 10) or species,
                     item = num("item", 0L..65535L) ?: old?.item ?: 0,
                     moves = moves,
                     capsule = num("capsule", 0L..65535L) ?: old?.capsule ?: 0,
                 )
-                if (bySlot.getOrPut(id) { HashMap() }.put(slot, mon) != null) return FoxResult.Err("Line $line: slot $slot of trainer $id appears twice")
+                if (bySlot.getOrPut(id) { HashMap() }.put(slot, mon) != null) return foxErr(FoxErrorCode.CSV_SLOT_TWICE, line, slot, id)
             } catch (e: IllegalArgumentException) {
-                return FoxResult.Err(e.message ?: "Line $line: bad value")
+                return (e as? BadCell)?.error ?: FoxResult.Err(e.message ?: "Line $line: bad value")
             }
         }
         val out = trainers.toMutableList()
         for ((id, slots) in bySlot) {
-            if (slots.keys.sorted() != (1..slots.size).toList()) return FoxResult.Err("Trainer $id: the slots must be 1 to ${slots.size} with none missing, got ${slots.keys.sorted()}")
+            if (slots.keys.sorted() != (1..slots.size).toList()) return foxErr(FoxErrorCode.CSV_SLOT_GAP, id, slots.size, slots.keys.sorted())
             val party = (1..slots.size).map { slots.getValue(it) }
             val t = out[id]
             val header = t.header.withFlags(customMoves = t.header.hasCustomMoves || party.any { m -> m.moves.any { it != 0 } }, heldItems = t.header.hasHeldItems || party.any { it.item != 0 })
@@ -130,19 +132,22 @@ object TrainerCsv {
             is FoxResult.Ok -> parsed.value
             is FoxResult.Err -> return parsed
         }
-        val header = rows.firstOrNull()?.map { it.trim() } ?: return FoxResult.Err("The CSV file is empty")
-        header.firstOrNull { it !in known }?.let { return FoxResult.Err("Unknown column '$it'") }
-        if (header.toSet().size != header.size) return FoxResult.Err("The CSV header repeats a column")
-        for ((n, row) in rows.drop(1).withIndex()) if (row.size != header.size) return FoxResult.Err("Line ${n + 2} has ${row.size} fields, expected ${header.size}")
+        val header = rows.firstOrNull()?.map { it.trim() } ?: return foxErr(FoxErrorCode.CSV_EMPTY)
+        header.firstOrNull { it !in known }?.let { return foxErr(FoxErrorCode.CSV_UNKNOWN_COLUMN, it) }
+        if (header.toSet().size != header.size) return foxErr(FoxErrorCode.CSV_REPEATED_COLUMN)
+        for ((n, row) in rows.drop(1).withIndex()) if (row.size != header.size) return foxErr(FoxErrorCode.CSV_FIELD_COUNT, n + 2, row.size, header.size)
         return FoxResult.Ok(Table(header, rows.drop(1)))
     }
+
+    /** A cell [integer] refuses; [error] is what the import reports. */
+    private class BadCell(val error: FoxResult.Err) : IllegalArgumentException(error.message)
 
     /** The integer of [column] in [row], null when the file has no such column; throws with the reason when it is not a number in [range]. */
     private fun integer(row: List<String>, header: List<String>, column: String, line: Int, range: LongRange): Long? {
         val at = header.indexOf(column)
         if (at < 0) return null
-        val v = row[at].trim().toLongOrNull() ?: throw IllegalArgumentException("Line $line: '$column' is not a whole number ('${row[at]}')")
-        if (v !in range) throw IllegalArgumentException("Line $line: '$column' is $v, outside ${range.first}..${range.last}")
+        val v = row[at].trim().toLongOrNull() ?: throw BadCell(foxErr(FoxErrorCode.CSV_COLUMN_NOT_NUMBER, line, column, row[at]))
+        if (v !in range) throw BadCell(foxErr(FoxErrorCode.CSV_COLUMN_OUTSIDE, line, column, v, range.first, range.last))
         return v
     }
 }

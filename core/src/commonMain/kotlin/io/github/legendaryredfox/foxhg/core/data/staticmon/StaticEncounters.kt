@@ -1,6 +1,8 @@
 package io.github.legendaryredfox.foxhg.core.data.staticmon
 
+import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.foxErr
 import io.github.legendaryredfox.foxhg.core.project.RomProject
 import io.github.legendaryredfox.foxhg.core.script.LabelRef
 import io.github.legendaryredfox.foxhg.core.script.ScriptCommand
@@ -140,32 +142,32 @@ object StaticEncounters {
 
     /** Sets the species (and the level, for kinds that have one and unless it comes from a variable no script sets with a number) of [encounter] in its script. */
     fun change(project: RomProject, encounter: StaticEncounter, species: Int, level: Int?): FoxResult<Unit> {
-        if (encounter.speciesIsVariable) return FoxResult.Err("This script takes the species from a variable; edit the script instead")
-        if (species !in 1..MAX_SPECIES) return FoxResult.Err("Species $species does not exist (1 to $MAX_SPECIES)")
-        if (level != null && level !in 1..100) return FoxResult.Err("A level is 1 to 100")
+        if (encounter.speciesIsVariable) return foxErr(FoxErrorCode.STATIC_SPECIES_FROM_VARIABLE)
+        if (species !in 1..MAX_SPECIES) return foxErr(FoxErrorCode.SPECIES_MISSING, species, MAX_SPECIES)
+        if (level != null && level !in 1..100) return foxErr(FoxErrorCode.LEVEL_RANGE)
         val records = when (val r = ScriptEntry.load(project)) {
             is FoxResult.Ok -> r.value
             is FoxResult.Err -> return r
         }
-        val entry = records.records.getOrNull(encounter.file) as? ScriptEntry.Script ?: return FoxResult.Err("Script file ${encounter.file} is not a script")
+        val entry = records.records.getOrNull(encounter.file) as? ScriptEntry.Script ?: return foxErr(FoxErrorCode.SCRIPT_FILE_NOT_SCRIPT, encounter.file)
         val items = entry.file.items.toMutableList()
-        val command = items.getOrNull(encounter.commandIndex) as? ScriptItem.Instruction ?: return FoxResult.Err("The script changed: the command is gone")
+        val command = items.getOrNull(encounter.commandIndex) as? ScriptItem.Instruction ?: return foxErr(FoxErrorCode.STATIC_COMMAND_GONE)
         if (command.command.id != encounter.kind.commandId) return FoxResult.Err("The script changed: the command is not a ${encounter.kind.label.lowercase()} any more")
         fun put(index: Int, args: List<Long>) {
             val old = (items[index] as ScriptItem.Instruction).command
             items[index] = ScriptItem.Instruction(ScriptCommand(old.id, args, old.target))
         }
         if (encounter.viaVariable) {
-            val assignment = items.getOrNull(encounter.index) as? ScriptItem.Instruction ?: return FoxResult.Err("The script changed: the assignment is gone")
-            if (assignment.command.id != SET_VAR && assignment.command.id != SET_OR_COPY_VAR) return FoxResult.Err("The script changed: the assignment is gone")
+            val assignment = items.getOrNull(encounter.index) as? ScriptItem.Instruction ?: return foxErr(FoxErrorCode.STATIC_ASSIGNMENT_GONE)
+            if (assignment.command.id != SET_VAR && assignment.command.id != SET_OR_COPY_VAR) return foxErr(FoxErrorCode.STATIC_ASSIGNMENT_GONE)
             put(encounter.index, assignment.command.args.toMutableList().also { it[1] = species.toLong() })
         } else {
             put(encounter.commandIndex, command.command.args.toMutableList().also { it[0] = species.toLong() })
         }
         if (encounter.kind.hasLevel && level != null && !encounter.levelIsVariable) {
-            val levelItem = items.getOrNull(encounter.levelIndex) as? ScriptItem.Instruction ?: return FoxResult.Err("The script changed: the level is gone")
+            val levelItem = items.getOrNull(encounter.levelIndex) as? ScriptItem.Instruction ?: return foxErr(FoxErrorCode.STATIC_LEVEL_GONE)
             if (encounter.levelViaVariable) {
-                if (levelItem.command.id != SET_VAR && levelItem.command.id != SET_OR_COPY_VAR) return FoxResult.Err("The script changed: the level assignment is gone")
+                if (levelItem.command.id != SET_VAR && levelItem.command.id != SET_OR_COPY_VAR) return foxErr(FoxErrorCode.STATIC_LEVEL_ASSIGNMENT_GONE)
                 put(encounter.levelIndex, levelItem.command.args.toMutableList().also { it[1] = level.toLong() })
             } else {
                 put(encounter.commandIndex, levelItem.command.args.toMutableList().also { it[1] = level.toLong() })

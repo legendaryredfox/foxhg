@@ -1,6 +1,8 @@
 package io.github.legendaryredfox.foxhg.core.data
 
+import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.foxErr
 import io.github.legendaryredfox.foxhg.core.narc.Narc
 import io.github.legendaryredfox.foxhg.core.game.GameLayout
 import io.github.legendaryredfox.foxhg.core.project.RomProject
@@ -44,7 +46,7 @@ class NarcRecords<T>(
             parse: (ByteArray) -> FoxResult<T>,
             serialize: (T) -> ByteArray,
         ): FoxResult<NarcRecords<T>> {
-            val bytes = project.read(path) ?: return FoxResult.Err("The ROM has no $path")
+            val bytes = project.read(path) ?: return foxErr(FoxErrorCode.ROM_HAS_NO, path)
             val narc = when (val n = Narc.parse(bytes)) {
                 is FoxResult.Ok -> n.value
                 is FoxResult.Err -> return FoxResult.Err("$path: ${n.message}")

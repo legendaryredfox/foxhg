@@ -51,7 +51,7 @@ class TrainerMessageEditorModel(private val project: RomProject, private val onC
     init {
         when (val r = TrainerMessages.load(project)) {
             is FoxResult.Ok -> messages = r.value
-            is FoxResult.Err -> error = r.message
+            is FoxResult.Err -> error = r.text()
         }
     }
 
@@ -76,11 +76,11 @@ class TrainerMessageEditorModel(private val project: RomProject, private val onC
     private fun commit(result: FoxResult<TrainerMessages>): String? {
         val updated = when (result) {
             is FoxResult.Ok -> result.value
-            is FoxResult.Err -> return result.message
+            is FoxResult.Err -> return result.text()
         }
         return when (val saved = updated.save(project)) {
             is FoxResult.Ok -> { messages = updated; error = null; onChanged(); null }
-            is FoxResult.Err -> saved.message
+            is FoxResult.Err -> saved.text()
         }
     }
 

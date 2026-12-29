@@ -31,7 +31,7 @@ class TrainerEditorModel(private val project: RomProject, private val onChanged:
     init {
         when (val loaded = TrainerTable.load(project)) {
             is FoxResult.Ok -> table = loaded.value
-            is FoxResult.Err -> loadError = loaded.message
+            is FoxResult.Err -> loadError = loaded.text()
         }
     }
 
@@ -101,11 +101,11 @@ class TrainerEditorModel(private val project: RomProject, private val onChanged:
     fun addTrainer(name: String): String? {
         val added = when (val r = NewTrainer.add(project, name.trim(), selectedIndex)) {
             is FoxResult.Ok -> r.value
-            is FoxResult.Err -> return r.message
+            is FoxResult.Err -> return r.text()
         }
         when (val loaded = TrainerTable.load(project)) {
             is FoxResult.Ok -> table = loaded.value
-            is FoxResult.Err -> return loaded.message
+            is FoxResult.Err -> return loaded.text()
         }
         selectedIndex = added
         version++
@@ -126,7 +126,7 @@ class TrainerEditorModel(private val project: RomProject, private val onChanged:
     private fun commitCsv(result: FoxResult<List<Trainer>>): String? {
         val current = table ?: return loadError
         return when (result) {
-            is FoxResult.Err -> result.message
+            is FoxResult.Err -> result.text()
             is FoxResult.Ok -> { if (result.value != current.trainers) replace(current.withAll(result.value)); loadError }
         }
     }
@@ -138,7 +138,7 @@ class TrainerEditorModel(private val project: RomProject, private val onChanged:
                 version++
                 onChanged()
             }
-            is FoxResult.Err -> loadError = saved.message
+            is FoxResult.Err -> loadError = saved.text()
         }
     }
 

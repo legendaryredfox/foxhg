@@ -44,7 +44,7 @@ class StarterEditorModel(private val project: RomProject, private val onChanged:
     init {
         when (val loaded = Starters.load(project)) {
             is FoxResult.Ok -> starters = loaded.value
-            is FoxResult.Err -> error = loaded.message
+            is FoxResult.Err -> error = loaded.text()
         }
     }
 
@@ -55,7 +55,7 @@ class StarterEditorModel(private val project: RomProject, private val onChanged:
                 message = describe(r.value)
                 onChanged()
             }
-            is FoxResult.Err -> message = r.message
+            is FoxResult.Err -> message = r.text()
         }
     }
 

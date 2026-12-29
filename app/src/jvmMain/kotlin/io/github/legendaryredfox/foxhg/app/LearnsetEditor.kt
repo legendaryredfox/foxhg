@@ -110,7 +110,7 @@ private fun BulkTools(model: RecordEditorModel<Learnset>) {
                 val text = runCatching { Files.readString(path) }.getOrElse { failed = true; message = tr(Res.string.csv_buttons_import_failed_x, it.message); return@OutlinedButton }
                 when (val result = LearnsetBulk.import(text, model.records)) {
                     is FoxResult.Ok -> { model.updateAll { result.value }; failed = false; message = tr(Res.string.learnset_imported_x_the_species_in_the_file, path.fileName) }
-                    is FoxResult.Err -> { failed = true; message = tr(Res.string.csv_buttons_import_rejected_x, result.message) }
+                    is FoxResult.Err -> { failed = true; message = tr(Res.string.csv_buttons_import_rejected_x, result.text()) }
                 }
             }) { Text(stringResource(Res.string.learnset_import_csv)) }
         }

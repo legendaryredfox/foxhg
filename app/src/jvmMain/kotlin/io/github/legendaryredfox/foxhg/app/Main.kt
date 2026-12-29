@@ -22,7 +22,12 @@ import java.nio.file.Path
  * Shortcuts: Ctrl+N new project, Ctrl+O open project, Ctrl+Shift+O open a ROM only, Ctrl+S save, Ctrl+B build ROM, Ctrl+Z undo, Ctrl+Shift+Z or Ctrl+Y redo, Ctrl+F open the Research tab; Up/Down/PageUp/PageDown move through a list.
  */
 fun main(args: Array<String>) = application {
-    val model = remember(args) { AppModel().also { applyLaunchArguments(it, args) } }
+    val model = remember(args) {
+        AppModel().also {
+            it.settings.language.apply() // before the first message: opening a file from the command line already writes to the status bar
+            applyLaunchArguments(it, args)
+        }
+    }
     val title = buildString {
         append("foxhg")
         model.projectName?.let { append(" - ").append(it) }

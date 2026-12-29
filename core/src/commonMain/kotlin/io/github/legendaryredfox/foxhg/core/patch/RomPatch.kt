@@ -1,6 +1,8 @@
 package io.github.legendaryredfox.foxhg.core.patch
 
+import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.foxErr
 import io.github.legendaryredfox.foxhg.core.project.RomProject
 
 /** Whether a patch can be applied to the open ROM. */
@@ -35,5 +37,5 @@ interface RomPatch {
     fun apply(project: RomProject): FoxResult<Unit>
 
     /** Turns an applied [reversible] patch off; journaled like [apply]. */
-    fun revert(project: RomProject): FoxResult<Unit> = FoxResult.Err("\"$title\" can not be turned off")
+    fun revert(project: RomProject): FoxResult<Unit> = foxErr(FoxErrorCode.PATCH_CANNOT_TURN_OFF, title)
 }

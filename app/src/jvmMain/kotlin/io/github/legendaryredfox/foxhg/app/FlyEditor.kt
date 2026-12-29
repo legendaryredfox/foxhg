@@ -33,7 +33,7 @@ class FlyEditorModel(private val project: RomProject, private val onChanged: () 
     private val original: FlyTable? = (FlyTable.load(project) as? FoxResult.Ok)?.value
     var table: FlyTable? by mutableStateOf(original)
         private set
-    var error: String? by mutableStateOf(if (original == null) (FlyTable.load(project) as? FoxResult.Err)?.message else null)
+    var error: String? by mutableStateOf(if (original == null) (FlyTable.load(project) as? FoxResult.Err)?.text() else null)
         private set
     var search: String by mutableStateOf("")
     var selectedIndex: Int by mutableIntStateOf(0)
@@ -72,7 +72,7 @@ class FlyEditorModel(private val project: RomProject, private val onChanged: () 
         val updated = t.with(selectedIndex, change(current))
         when (val saved = FlyTable.save(project, updated)) {
             is FoxResult.Ok -> { table = updated; onChanged() }
-            is FoxResult.Err -> error = saved.message
+            is FoxResult.Err -> error = saved.text()
         }
     }
 }

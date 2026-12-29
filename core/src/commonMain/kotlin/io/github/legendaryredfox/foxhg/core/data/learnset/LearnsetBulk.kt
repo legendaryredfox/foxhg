@@ -1,6 +1,8 @@
 package io.github.legendaryredfox.foxhg.core.data.learnset
 
+import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.foxErr
 import io.github.legendaryredfox.foxhg.core.data.csv.Csv
 
 /** What a bulk change did: the new [records], how many species it [changed] and how many it left alone ([skipped]: the move was already there, or the list is full). */
@@ -61,19 +63,19 @@ object LearnsetBulk {
             is FoxResult.Ok -> parsed.value
             is FoxResult.Err -> return parsed
         }
-        val header = rows.firstOrNull() ?: return FoxResult.Err("The CSV file is empty")
-        val columns = listOf("species", "level", "move").map { name -> header.indexOf(name).also { if (it < 0) return FoxResult.Err("The CSV header has no '$name' column") } }
+        val header = rows.firstOrNull() ?: return foxErr(FoxErrorCode.CSV_EMPTY)
+        val columns = listOf("species", "level", "move").map { name -> header.indexOf(name).also { if (it < 0) return foxErr(FoxErrorCode.CSV_NO_COLUMN, name) } }
         val (speciesCol, levelCol, moveCol) = columns
         val entries = LinkedHashMap<Int, MutableList<LearnsetEntry>>()
         for ((n, row) in rows.drop(1).withIndex()) {
             val line = n + 2
-            if (row.size != header.size) return FoxResult.Err("Line $line has ${row.size} fields, expected ${header.size}")
-            val species = row[speciesCol].trim().toIntOrNull() ?: return FoxResult.Err("Line $line: '${row[speciesCol]}' is not a whole number for species")
-            val level = row[levelCol].trim().toIntOrNull() ?: return FoxResult.Err("Line $line: '${row[levelCol]}' is not a whole number for level")
-            val move = row[moveCol].trim().toIntOrNull() ?: return FoxResult.Err("Line $line: '${row[moveCol]}' is not a whole number for move")
-            if (species !in records.indices) return FoxResult.Err("Line $line: species $species is outside 0..${records.lastIndex}")
-            if (level !in LEVELS) return FoxResult.Err("Line $line: level $level is outside ${LEVELS.first}..${LEVELS.last}")
-            if (move !in 0..MAX_MOVE) return FoxResult.Err("Line $line: move $move is outside 0..$MAX_MOVE")
+            if (row.size != header.size) return foxErr(FoxErrorCode.CSV_FIELD_COUNT, line, row.size, header.size)
+            val species = row[speciesCol].trim().toIntOrNull() ?: return foxErr(FoxErrorCode.CSV_NOT_NUMBER_FOR, line, row[speciesCol], "species")
+            val level = row[levelCol].trim().toIntOrNull() ?: return foxErr(FoxErrorCode.CSV_NOT_NUMBER_FOR, line, row[levelCol], "level")
+            val move = row[moveCol].trim().toIntOrNull() ?: return foxErr(FoxErrorCode.CSV_NOT_NUMBER_FOR, line, row[moveCol], "move")
+            if (species !in records.indices) return foxErr(FoxErrorCode.CSV_OUTSIDE, line, "species", species, 0, records.lastIndex)
+            if (level !in LEVELS) return foxErr(FoxErrorCode.CSV_OUTSIDE, line, "level", level, LEVELS.first, LEVELS.last)
+            if (move !in 0..MAX_MOVE) return foxErr(FoxErrorCode.CSV_OUTSIDE, line, "move", move, 0, MAX_MOVE)
             entries.getOrPut(species) { ArrayList() } += LearnsetEntry(move, level)
         }
         val out = records.toMutableList()

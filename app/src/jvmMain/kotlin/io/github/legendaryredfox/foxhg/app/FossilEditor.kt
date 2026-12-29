@@ -37,14 +37,14 @@ class FossilEditorModel(private val project: RomProject, private val onChanged: 
     init {
         when (val loaded = Fossils.load(project)) {
             is FoxResult.Ok -> fossils = loaded.value
-            is FoxResult.Err -> error = loaded.message
+            is FoxResult.Err -> error = loaded.text()
         }
     }
 
     private fun apply(new: Fossils) {
         when (val r = Fossils.save(project, new)) {
             is FoxResult.Ok -> { fossils = new; error = null; onChanged() }
-            is FoxResult.Err -> error = r.message
+            is FoxResult.Err -> error = r.text()
         }
     }
 

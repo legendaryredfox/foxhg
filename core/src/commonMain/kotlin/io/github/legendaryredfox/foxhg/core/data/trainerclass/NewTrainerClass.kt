@@ -1,6 +1,8 @@
 package io.github.legendaryredfox.foxhg.core.data.trainerclass
 
+import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.foxErr
 import io.github.legendaryredfox.foxhg.core.data.NarcRecords
 import io.github.legendaryredfox.foxhg.core.patch.PatchTarget
 import io.github.legendaryredfox.foxhg.core.project.RomProject
@@ -27,18 +29,18 @@ import io.github.legendaryredfox.foxhg.core.u8
  */
 object NewTrainerClass {
     fun add(project: RomProject, name: String, template: Int, gender: Int, prizeMultiplier: Int, eyeMusic: Int = 0): FoxResult<Int> = project.atomically {
-        if (gender !in 0..2) return@atomically FoxResult.Err("Gender is 0 male, 1 female or 2 neither")
-        if (prizeMultiplier !in 0..0xFFFF) return@atomically FoxResult.Err("The prize multiplier is a 16 bit number")
-        if (eyeMusic !in 0..0xFFFF) return@atomically FoxResult.Err("The eye-contact music is a sequence number of 16 bits")
-        val chars = when (val c = MessageText.encode(name)) { is FoxResult.Ok -> c.value; is FoxResult.Err -> return@atomically FoxResult.Err("Name: ${c.message}") }
+        if (gender !in 0..2) return@atomically foxErr(FoxErrorCode.CLASS_GENDER)
+        if (prizeMultiplier !in 0..0xFFFF) return@atomically foxErr(FoxErrorCode.CLASS_PRIZE)
+        if (eyeMusic !in 0..0xFFFF) return@atomically foxErr(FoxErrorCode.CLASS_MUSIC)
+        val chars = when (val c = MessageText.encode(name)) { is FoxResult.Ok -> c.value; is FoxResult.Err -> return@atomically foxErr(FoxErrorCode.NAME_ERROR, c) }
         val synth = TrainerClassTables.syntheticOverlay(project)
-            ?: return@atomically FoxResult.Err("A new class needs the synthetic overlay: apply the ARM9 expansion patch in the ROM toolbox first")
+            ?: return@atomically foxErr(FoxErrorCode.CLASS_NEEDS_EXPANSION)
 
         val banks = when (val b = TextArchive.load(project)) { is FoxResult.Ok -> b.value; is FoxResult.Err -> return@atomically b }
         val names = banks.records.getOrNull(project.layout.textBanks.trainerClasses) ?: return@atomically FoxResult.Err("The ROM has no trainer class name bank ${project.layout.textBanks.trainerClasses}")
         val count = names.entries.size
-        if (count >= project.layout.maxTrainerClasses) return@atomically FoxResult.Err("The game keeps the class in a byte and the prize rows in a counter of 8 bits: the most classes are ${project.layout.maxTrainerClasses}")
-        if (template !in 0 until count) return@atomically FoxResult.Err("There is no class $template to copy (0 to ${count - 1})")
+        if (count >= project.layout.maxTrainerClasses) return@atomically foxErr(FoxErrorCode.CLASS_MOST, project.layout.maxTrainerClasses)
+        if (template !in 0 until count) return@atomically foxErr(FoxErrorCode.CLASS_NONE_TO_COPY, template, count - 1)
 
         val pictures = when (val p = NarcRecords.load(project, project.layout.trainerFrontSprites, { FoxResult.Ok(it) }, { it })) { is FoxResult.Ok -> p.value; is FoxResult.Err -> return@atomically p }
         val per = project.layout.filesPerTrainerClassPicture

@@ -1,6 +1,8 @@
 package io.github.legendaryredfox.foxhg.core.save
 
+import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.foxErr
 import io.github.legendaryredfox.foxhg.core.putU16
 import io.github.legendaryredfox.foxhg.core.putU32
 import io.github.legendaryredfox.foxhg.core.text.Charmap
@@ -119,7 +121,7 @@ class Pokemon private constructor(val personality: Long, val flags: Int, val blo
             is FoxResult.Ok -> r.value
             is FoxResult.Err -> return r
         }
-        if (codes.size > 10) return FoxResult.Err("A nickname has at most 10 characters")
+        if (codes.size > 10) return foxErr(FoxErrorCode.SAVE_NICKNAME_LENGTH)
         return FoxResult.Ok(
             withBlocks { b ->
                 for (i in 0 until 11) b.putU16(0x40 + 2 * i, if (i < codes.size) codes[i] else if (i == codes.size) 0xFFFF else 0xFFFF)
@@ -209,7 +211,7 @@ class Pokemon private constructor(val personality: Long, val flags: Int, val blo
             val order = SHUFFLE[shuffleIndex(personality)]
             val blocks = ByteArray(BLOCKS_SIZE)
             for (position in 0 until 4) stored.copyInto(blocks, order[position] * BLOCK, position * BLOCK, position * BLOCK + BLOCK)
-            if (checksumOf(blocks) != checksum) return FoxResult.Err("The checksum of this Pokémon does not fit its data")
+            if (checksumOf(blocks) != checksum) return foxErr(FoxErrorCode.SAVE_POKEMON_CHECKSUM)
             return FoxResult.Ok(Pokemon(personality, flags, blocks, partyOf(personality)))
         }
     }

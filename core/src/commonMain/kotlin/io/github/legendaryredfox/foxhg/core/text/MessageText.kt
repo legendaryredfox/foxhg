@@ -1,6 +1,8 @@
 package io.github.legendaryredfox.foxhg.core.text
 
+import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.foxErr
 
 /**
  * Message codes as readable text. Plain characters come from the [Charmap]. A command is the code 0xFFFE, a command
@@ -58,7 +60,7 @@ object MessageText {
         while (i < text.length) {
             if (text[i] == '{') {
                 val close = text.indexOf('}', i)
-                if (close < 0) return FoxResult.Err("A '{' at position $i is never closed")
+                if (close < 0) return foxErr(FoxErrorCode.TEXT_OPEN_BRACE, i)
                 when (val r = command(text.substring(i + 1, close), i)) {
                     is FoxResult.Ok -> out += r.value
                     is FoxResult.Err -> return r
@@ -80,20 +82,20 @@ object MessageText {
         val name = body.trim().substringBefore(' ')
         val numbers = body.trim().removePrefix(name).split(',').map { it.trim() }.filter { it.isNotEmpty() }
         fun number(s: String): Int? = (if (s.startsWith("0x") || s.startsWith("0X")) s.substring(2).toIntOrNull(16) else s.toIntOrNull())?.takeIf { it in 0..0xFFFF }
-        val values = numbers.map { number(it) ?: return FoxResult.Err("'{$body}' at position $at: '$it' is not a number from 0 to 65535") }
+        val values = numbers.map { number(it) ?: return foxErr(FoxErrorCode.TEXT_NOT_NUMBER, body, at, it) }
         val exact = namedByName[name]
         val variable = variablesByName[name]
         return when {
             exact != null -> FoxResult.Ok(listOf(COMMAND, exact, values.size) + values)
             variable != null -> {
-                val low = values.firstOrNull()?.takeIf { it <= 0xFF } ?: return FoxResult.Err("'{$body}' at position $at: {$name} needs a first value from 0 to 255")
+                val low = values.firstOrNull()?.takeIf { it <= 0xFF } ?: return foxErr(FoxErrorCode.TEXT_FIRST_VALUE, body, at, name)
                 FoxResult.Ok(listOf(COMMAND, (variable shl 8) or low, values.size - 1) + values.drop(1))
             }
             name == "CMD" -> {
-                val word = values.firstOrNull() ?: return FoxResult.Err("'{$body}' at position $at: {CMD} needs the command word first")
+                val word = values.firstOrNull() ?: return foxErr(FoxErrorCode.TEXT_COMMAND_WORD, body, at)
                 FoxResult.Ok(listOf(COMMAND, word, values.size - 1) + values.drop(1))
             }
-            else -> FoxResult.Err("'{$body}' at position $at: unknown command '$name'")
+            else -> foxErr(FoxErrorCode.TEXT_UNKNOWN_COMMAND, body, at, name)
         }
     }
 }

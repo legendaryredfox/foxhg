@@ -42,7 +42,7 @@ class BattleDisplayEditorModel(private val project: RomProject, private val onCh
     init {
         when (val loaded = BattleDisplayTable.load(project)) {
             is FoxResult.Ok -> table = loaded.value
-            is FoxResult.Err -> loadError = loaded.message
+            is FoxResult.Err -> loadError = loaded.text()
         }
     }
 
@@ -75,7 +75,7 @@ class BattleDisplayEditorModel(private val project: RomProject, private val onCh
                 version++
                 onChanged()
             }
-            is FoxResult.Err -> loadError = saved.message
+            is FoxResult.Err -> loadError = saved.text()
         }
     }
 

@@ -41,7 +41,7 @@ class GrowthEditorModel(private val project: RomProject, private val onChanged: 
     init {
         when (val loaded = NarcRecords.load(project, GrowthCurve.SPEC)) {
             is FoxResult.Ok -> table = loaded.value
-            is FoxResult.Err -> error = loaded.message
+            is FoxResult.Err -> error = loaded.text()
         }
     }
 
@@ -50,7 +50,7 @@ class GrowthEditorModel(private val project: RomProject, private val onChanged: 
         val updated = current.with(rate, current.records[rate].withLevel(level, total, shiftLater))
         when (val saved = updated.save(project)) {
             is FoxResult.Ok -> { table = updated; onChanged() }
-            is FoxResult.Err -> error = saved.message
+            is FoxResult.Err -> error = saved.text()
         }
     }
 }

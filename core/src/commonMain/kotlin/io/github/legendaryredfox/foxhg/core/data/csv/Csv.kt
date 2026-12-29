@@ -1,6 +1,8 @@
 package io.github.legendaryredfox.foxhg.core.data.csv
 
+import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.foxErr
 
 /** Minimal RFC 4180 CSV: comma separated, double-quote quoting with `""` escapes, quoted fields may hold newlines. */
 object Csv {
@@ -40,7 +42,7 @@ object Csv {
             }
             i++
         }
-        if (quoted) return FoxResult.Err("CSV ends inside a quoted field")
+        if (quoted) return foxErr(FoxErrorCode.CSV_OPEN_QUOTE)
         if (fieldStarted || field.isNotEmpty() || row.isNotEmpty()) endRow()
         return FoxResult.Ok(rows)
     }
@@ -78,26 +80,26 @@ class RecordCsv<T>(private val columns: List<CsvColumn<T>>) {
             is FoxResult.Ok -> parsed.value
             is FoxResult.Err -> return parsed
         }
-        val header = rows.firstOrNull() ?: return FoxResult.Err("The CSV file is empty")
+        val header = rows.firstOrNull() ?: return foxErr(FoxErrorCode.CSV_EMPTY)
         val idCol = header.indexOf("id")
-        if (idCol < 0) return FoxResult.Err("The CSV header has no 'id' column")
+        if (idCol < 0) return foxErr(FoxErrorCode.CSV_NO_COLUMN, "id")
         val byName = columns.associateBy { it.name }
         val bound = ArrayList<Pair<Int, CsvColumn<T>>>()
         for ((c, h) in header.withIndex()) {
             if (c == idCol || h == "name") continue
-            bound += c to (byName[h] ?: return FoxResult.Err("Unknown column '$h'"))
+            bound += c to (byName[h] ?: return foxErr(FoxErrorCode.CSV_UNKNOWN_COLUMN, h))
         }
         val out = records.toMutableList()
         for ((n, row) in rows.drop(1).withIndex()) {
             val line = n + 2
-            if (row.size != header.size) return FoxResult.Err("Line $line has ${row.size} fields, expected ${header.size}")
-            val id = row[idCol].trim().toIntOrNull() ?: return FoxResult.Err("Line $line: bad id '${row[idCol]}'")
-            if (id !in out.indices) return FoxResult.Err("Line $line: id $id is outside 0..${out.lastIndex}")
+            if (row.size != header.size) return foxErr(FoxErrorCode.CSV_FIELD_COUNT, line, row.size, header.size)
+            val id = row[idCol].trim().toIntOrNull() ?: return foxErr(FoxErrorCode.CSV_BAD_VALUE, line, "id", row[idCol])
+            if (id !in out.indices) return foxErr(FoxErrorCode.CSV_OUTSIDE, line, "id", id, 0, out.lastIndex)
             var record = out[id]
             for ((c, col) in bound) {
                 val cell = row[c].trim()
-                val v = cell.toIntOrNull() ?: return FoxResult.Err("Line $line, '${col.name}': '$cell' is not a whole number")
-                if (v !in col.range) return FoxResult.Err("Line $line, '${col.name}': $v is outside ${col.range.first}..${col.range.last}")
+                val v = cell.toIntOrNull() ?: return foxErr(FoxErrorCode.CSV_CELL_NOT_NUMBER, line, col.name, cell)
+                if (v !in col.range) return foxErr(FoxErrorCode.CSV_CELL_OUTSIDE, line, col.name, v, col.range.first, col.range.last)
                 record = col.set(record, v)
             }
             out[id] = record

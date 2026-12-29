@@ -32,7 +32,7 @@ class TmHmEditorModel(private val project: RomProject, private val onChanged: ()
     init {
         when (val loaded = TmHmTable.load(project)) {
             is FoxResult.Ok -> table = loaded.value
-            is FoxResult.Err -> error = loaded.message
+            is FoxResult.Err -> error = loaded.text()
         }
     }
 
@@ -40,7 +40,7 @@ class TmHmEditorModel(private val project: RomProject, private val onChanged: ()
         val updated = (table ?: return).with(index, move)
         when (val saved = TmHmTable.save(project, updated)) {
             is FoxResult.Ok -> { table = updated; onChanged() }
-            is FoxResult.Err -> error = saved.message
+            is FoxResult.Err -> error = saved.text()
         }
     }
 }

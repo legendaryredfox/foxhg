@@ -46,7 +46,7 @@ class BattleRuleEditorModel(private val project: RomProject, private val onChang
     }
 
     /** The error of rule [index] when its places hold different values, or null. */
-    fun disagreement(index: Int): String? { version; return (BattleRules.read(project, rules[index]) as? FoxResult.Err)?.message }
+    fun disagreement(index: Int): String? { version; return (BattleRules.read(project, rules[index]) as? FoxResult.Err)?.text() }
 
     fun label(index: Int): String = "${rules[index].group}: ${rules[index].name}"
 
@@ -62,7 +62,7 @@ class BattleRuleEditorModel(private val project: RomProject, private val onChang
     fun set(index: Int, value: Int) {
         when (val r = BattleRules.write(project, rules[index], value)) {
             is FoxResult.Ok -> { error = null; version++; onChanged() }
-            is FoxResult.Err -> error = r.message
+            is FoxResult.Err -> error = r.text()
         }
     }
 }

@@ -69,7 +69,7 @@ fun EggMoveEditor(model: RecordEditorModel<EggMoves>, modifier: Modifier = Modif
                         { text ->
                             when (val r = EggMoves.fromCsv(text, eggs)) {
                                 is FoxResult.Ok -> { model.update { r.value }; null }
-                                is FoxResult.Err -> r.message
+                                is FoxResult.Err -> r.text()
                             }
                         },
                     )

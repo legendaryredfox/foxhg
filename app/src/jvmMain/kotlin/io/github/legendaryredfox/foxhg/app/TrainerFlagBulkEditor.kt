@@ -46,7 +46,7 @@ class TrainerFlagBulkEditorModel(private val project: RomProject, private val on
     init {
         when (val loaded = TrainerTable.load(project)) {
             is FoxResult.Ok -> table = loaded.value
-            is FoxResult.Err -> error = loaded.message
+            is FoxResult.Err -> error = loaded.text()
         }
     }
 
@@ -87,7 +87,7 @@ class TrainerFlagBulkEditorModel(private val project: RomProject, private val on
         if (updated.trainers.indices.all { updated.trainers[it] === current.trainers[it] }) return
         when (val saved = updated.save(project)) {
             is FoxResult.Ok -> { table = updated; version++; onChanged() }
-            is FoxResult.Err -> error = saved.message
+            is FoxResult.Err -> error = saved.text()
         }
     }
 }

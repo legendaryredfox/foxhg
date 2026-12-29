@@ -52,7 +52,7 @@ class GroundItemEditorModel(private val project: RomProject, private val onChang
     private fun reload() {
         when (val r = GroundItems.load(project)) {
             is FoxResult.Ok -> { balls = r.value; error = null }
-            is FoxResult.Err -> error = r.message
+            is FoxResult.Err -> error = r.text()
         }
     }
 
@@ -81,20 +81,20 @@ class GroundItemEditorModel(private val project: RomProject, private val onChang
     /** Adds a ball and selects it; the message says what happened. */
     fun addBall(item: Int, quantity: Int): String? = when (val r = GroundItems.add(project, item, quantity, itemCount = names?.items?.size ?: 0x10000)) {
         is FoxResult.Ok -> { reload(); selectedIndex = balls.lastIndex; onChanged(); null }
-        is FoxResult.Err -> r.message
+        is FoxResult.Err -> r.text()
     }
 
     /** Removes the selected ball; null when it went, else why it stays. */
     fun removeSelectedBall(): String? = when (val r = GroundItems.remove(project, selected?.scriptNumber ?: 0)) {
         is FoxResult.Ok -> { reload(); selectedIndex = selectedIndex.coerceAtMost(balls.lastIndex); onChanged(); null }
-        is FoxResult.Err -> r.message
+        is FoxResult.Err -> r.text()
     }
 
     fun change(item: Int, quantity: Int) {
         val ball = selected ?: return
         when (val r = GroundItems.change(project, ball.scriptNumber, item, quantity, itemCount = names?.items?.size ?: 0x10000)) {
             is FoxResult.Ok -> { reload(); onChanged() }
-            is FoxResult.Err -> error = r.message
+            is FoxResult.Err -> error = r.text()
         }
     }
 }

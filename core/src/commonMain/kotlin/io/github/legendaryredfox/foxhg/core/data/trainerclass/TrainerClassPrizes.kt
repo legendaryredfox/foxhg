@@ -1,7 +1,9 @@
 package io.github.legendaryredfox.foxhg.core.data.trainerclass
 
 import io.github.legendaryredfox.foxhg.core.game.GameLayout
+import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.foxErr
 import io.github.legendaryredfox.foxhg.core.patch.PatchTarget
 import io.github.legendaryredfox.foxhg.core.project.RomProject
 import io.github.legendaryredfox.foxhg.core.putU16
@@ -80,7 +82,7 @@ data class TrainerClassPrizes(val entries: List<PrizeEntry>) {
 
         /** Null when the pointers are the vanilla ones, else the offset of the table in the synthetic overlay. */
         private fun locate(project: RomProject, overlay: ByteArray): FoxResult<Int?> {
-            val entry = project.rom.arm9Overlays.firstOrNull { it.id == project.layout.prizeOverlay } ?: return FoxResult.Err("The ROM has no overlay ${project.layout.prizeOverlay}")
+            val entry = project.rom.arm9Overlays.firstOrNull { it.id == project.layout.prizeOverlay } ?: return foxErr(FoxErrorCode.ROM_NO_OVERLAY, project.layout.prizeOverlay)
             if (overlay.size < project.layout.prizeTablePointerPlus2Overlay + 4) return FoxResult.Err("Overlay is too small for the prize table pointers")
             val pointer = overlay.u32(project.layout.prizeTablePointerOverlay)
             if (pointer == entry.ramAddress + project.layout.prizeTableOverlayOffset) return FoxResult.Ok(null)

@@ -1,6 +1,8 @@
 package io.github.legendaryredfox.foxhg.core.data.eggmove
 
+import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.foxErr
 import io.github.legendaryredfox.foxhg.core.data.NarcRecords
 import io.github.legendaryredfox.foxhg.core.data.RecordSpec
 import io.github.legendaryredfox.foxhg.core.data.csv.Csv
@@ -108,20 +110,20 @@ data class EggMoves(val groups: List<EggMoveGroup>, val trailing: ByteArray = By
                 is FoxResult.Ok -> parsed.value
                 is FoxResult.Err -> return parsed
             }
-            val header = rows.firstOrNull() ?: return FoxResult.Err("The CSV file is empty")
-            val speciesCol = header.indexOf("species").also { if (it < 0) return FoxResult.Err("The CSV header has no 'species' column") }
-            val moveCol = header.indexOf("move").also { if (it < 0) return FoxResult.Err("The CSV header has no 'move' column") }
+            val header = rows.firstOrNull() ?: return foxErr(FoxErrorCode.CSV_EMPTY)
+            val speciesCol = header.indexOf("species").also { if (it < 0) return foxErr(FoxErrorCode.CSV_NO_COLUMN, "species") }
+            val moveCol = header.indexOf("move").also { if (it < 0) return foxErr(FoxErrorCode.CSV_NO_COLUMN, "move") }
             val bySpecies = LinkedHashMap<Int, MutableList<Int>>()
             for ((n, row) in rows.drop(1).withIndex()) {
                 val line = n + 2
-                if (row.size != header.size) return FoxResult.Err("Line $line has ${row.size} fields, expected ${header.size}")
-                val species = row[speciesCol].trim().toIntOrNull() ?: return FoxResult.Err("Line $line: '${row[speciesCol]}' is not a whole number for species")
-                val move = row[moveCol].trim().toIntOrNull() ?: return FoxResult.Err("Line $line: '${row[moveCol]}' is not a whole number for move")
-                if (species !in CSV_SPECIES) return FoxResult.Err("Line $line: species $species is outside ${CSV_SPECIES.first}..${CSV_SPECIES.last}")
-                if (move !in 0..CSV_MAX_MOVE) return FoxResult.Err("Line $line: move $move is outside 0..$CSV_MAX_MOVE")
+                if (row.size != header.size) return foxErr(FoxErrorCode.CSV_FIELD_COUNT, line, row.size, header.size)
+                val species = row[speciesCol].trim().toIntOrNull() ?: return foxErr(FoxErrorCode.CSV_NOT_NUMBER_FOR, line, row[speciesCol], "species")
+                val move = row[moveCol].trim().toIntOrNull() ?: return foxErr(FoxErrorCode.CSV_NOT_NUMBER_FOR, line, row[moveCol], "move")
+                if (species !in CSV_SPECIES) return foxErr(FoxErrorCode.CSV_OUTSIDE, line, "species", species, CSV_SPECIES.first, CSV_SPECIES.last)
+                if (move !in 0..CSV_MAX_MOVE) return foxErr(FoxErrorCode.CSV_OUTSIDE, line, "move", move, 0, CSV_MAX_MOVE)
                 bySpecies.getOrPut(species) { ArrayList() } += move
             }
-            bySpecies.entries.firstOrNull { it.value.size > MAX_PER_SPECIES }?.let { return FoxResult.Err("Species ${it.key} has ${it.value.size} egg moves, the most is $MAX_PER_SPECIES") }
+            bySpecies.entries.firstOrNull { it.value.size > MAX_PER_SPECIES }?.let { return foxErr(FoxErrorCode.EGG_MOVES_TOO_MANY, it.key, it.value.size, MAX_PER_SPECIES) }
             var out = eggs
             for ((species, moves) in bySpecies) out = out.withMoves(species, moves)
             return FoxResult.Ok(out)

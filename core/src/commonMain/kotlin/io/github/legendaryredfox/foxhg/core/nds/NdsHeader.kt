@@ -1,6 +1,8 @@
 package io.github.legendaryredfox.foxhg.core.nds
 
+import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.foxErr
 import io.github.legendaryredfox.foxhg.core.ascii
 import io.github.legendaryredfox.foxhg.core.u16
 import io.github.legendaryredfox.foxhg.core.u32
@@ -42,15 +44,15 @@ data class NdsHeader(
 
         fun parse(bytes: ByteArray): FoxResult<NdsHeader> {
             if (bytes.size < SIZE) {
-                return FoxResult.Err("Not a DS ROM: header needs $SIZE bytes, got ${bytes.size}")
+                return foxErr(FoxErrorCode.ROM_TOO_SHORT, SIZE, bytes.size)
             }
             val gameCode = bytes.ascii(0x0C, 4)
             if (gameCode.any { it !in '0'..'9' && it !in 'A'..'Z' }) {
-                return FoxResult.Err("Not a DS ROM: invalid game code at 0x0C")
+                return foxErr(FoxErrorCode.ROM_BAD_GAME_CODE)
             }
             val unitCode = bytes.u8(0x12)
             if (unitCode !in 0..3) {
-                return FoxResult.Err("Not a DS ROM: unexpected unit code $unitCode at 0x12")
+                return foxErr(FoxErrorCode.ROM_BAD_UNIT_CODE, unitCode)
             }
             return FoxResult.Ok(
                 NdsHeader(

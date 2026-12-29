@@ -41,7 +41,7 @@ class MartEditorModel(private val project: RomProject, private val onChanged: ()
     private val prices: List<Int> = (ItemData.load(project) as? FoxResult.Ok)?.value?.records?.map { it.price } ?: emptyList()
     var marts: Marts? by mutableStateOf(original)
         private set
-    var error: String? by mutableStateOf(if (original == null) (Marts.load(project) as? FoxResult.Err)?.message else null)
+    var error: String? by mutableStateOf(if (original == null) (Marts.load(project) as? FoxResult.Err)?.text() else null)
         private set
     var search: String by mutableStateOf("")
     var selectedIndex: Int by mutableIntStateOf(0)
@@ -82,7 +82,7 @@ class MartEditorModel(private val project: RomProject, private val onChanged: ()
         val updated = change(marts ?: return)
         when (val saved = updated.save(project)) {
             is FoxResult.Ok -> { marts = updated; onChanged() }
-            is FoxResult.Err -> error = saved.message
+            is FoxResult.Err -> error = saved.text()
         }
     }
 }

@@ -1,6 +1,8 @@
 package io.github.legendaryredfox.foxhg.core.nds
 
+import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.foxErr
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
@@ -13,5 +15,5 @@ fun readNdsHeader(path: Path): FoxResult<NdsHeader> =
             NdsHeader.parse(buffer)
         }
     } catch (e: IOException) {
-        FoxResult.Err("Cannot read $path: ${e.message}")
+        foxErr(FoxErrorCode.FILE_CANNOT_READ, path, e.message)
     }

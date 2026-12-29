@@ -1,6 +1,8 @@
 package io.github.legendaryredfox.foxhg.core.save
 
+import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.foxErr
 
 /**
  * The `FLAGS` chunk (0x44C bytes): [VARS] 16-bit script variables (variable 0x4000 + n is entry n) followed by the event flag bitmap (flag n is bit
@@ -51,12 +53,12 @@ object SaveVarsFlags {
 
 /** The flags and variables chunk of the current general block. */
 fun SaveFile.flagsChunk(): FoxResult<ByteArray> {
-    val block = current(BlockKind.GENERAL) ?: return FoxResult.Err("The save has no sound general block")
+    val block = current(BlockKind.GENERAL) ?: return foxErr(FoxErrorCode.SAVE_NO_GENERAL_BLOCK)
     return FoxResult.Ok(chunk(block, SaveChunks.byId(SaveChunks.FLAGS)))
 }
 
 /** A copy of the save with [flags] written as the flags and variables chunk (checksums recomputed). */
 fun SaveFile.withFlagsChunk(flags: ByteArray): FoxResult<SaveFile> {
-    val block = current(BlockKind.GENERAL) ?: return FoxResult.Err("The save has no sound general block")
+    val block = current(BlockKind.GENERAL) ?: return foxErr(FoxErrorCode.SAVE_NO_GENERAL_BLOCK)
     return FoxResult.Ok(withChunk(block, SaveChunks.byId(SaveChunks.FLAGS), flags))
 }

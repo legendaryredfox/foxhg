@@ -1,6 +1,8 @@
 package io.github.legendaryredfox.foxhg.core.patch
 
+import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.foxErr
 import io.github.legendaryredfox.foxhg.core.narc.Narc
 import io.github.legendaryredfox.foxhg.core.project.RomProject
 
@@ -26,7 +28,7 @@ sealed interface PatchTarget {
     /** Member 0 of [GameLayout.syntheticOverlay]; offsets are file offsets (the runtime address is [GameLayout.syntheticOverlayAddress] + offset). */
     data object SyntheticOverlay : PatchTarget {
         private fun narc(project: RomProject): FoxResult<Narc> {
-            val bytes = project.read(project.layout.syntheticOverlay) ?: return FoxResult.Err("The ROM has no ${project.layout.syntheticOverlay}")
+            val bytes = project.read(project.layout.syntheticOverlay) ?: return foxErr(FoxErrorCode.ROM_HAS_NO, project.layout.syntheticOverlay)
             return Narc.parse(bytes)
         }
 
@@ -124,7 +126,7 @@ open class BytePatch(
     override fun apply(project: RomProject): FoxResult<Unit> {
         when (val s = status(project)) {
             PatchStatus.Available -> Unit
-            PatchStatus.Applied -> return FoxResult.Err("\"$title\" is already applied")
+            PatchStatus.Applied -> return foxErr(FoxErrorCode.PATCH_APPLIED, title)
             is PatchStatus.Unavailable -> return FoxResult.Err(s.reason)
         }
         val edits = (editsFor(project) as FoxResult.Ok).value
@@ -143,7 +145,7 @@ open class BytePatch(
         if (!reversible) return super.revert(project)
         when (val s = status(project)) {
             PatchStatus.Applied -> Unit
-            PatchStatus.Available -> return FoxResult.Err("\"$title\" is not applied")
+            PatchStatus.Available -> return foxErr(FoxErrorCode.PATCH_NOT_APPLIED, title)
             is PatchStatus.Unavailable -> return FoxResult.Err(s.reason)
         }
         val edits = (editsFor(project) as FoxResult.Ok).value

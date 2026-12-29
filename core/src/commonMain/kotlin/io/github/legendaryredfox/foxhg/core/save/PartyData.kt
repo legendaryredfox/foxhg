@@ -1,6 +1,8 @@
 package io.github.legendaryredfox.foxhg.core.save
 
+import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.foxErr
 import io.github.legendaryredfox.foxhg.core.putU32
 import io.github.legendaryredfox.foxhg.core.u32
 
@@ -53,14 +55,14 @@ data class PartyData(val maxCount: Int, val count: Int, val slots: List<Pokemon>
             for (i in 0 until SLOTS) {
                 when (val m = Pokemon.parse(bytes.copyOfRange(8 + i * Pokemon.SIZE, 8 + (i + 1) * Pokemon.SIZE))) {
                     is FoxResult.Ok -> slots += m.value
-                    is FoxResult.Err -> return FoxResult.Err("Party slot ${i + 1}: ${m.message}")
+                    is FoxResult.Err -> return foxErr(FoxErrorCode.SAVE_PARTY_SLOT, i + 1, m)
                 }
             }
             return FoxResult.Ok(PartyData(max, count, slots, bytes.copyOfRange(8 + SLOTS * Pokemon.SIZE, SIZE)))
         }
 
         fun read(save: SaveFile): FoxResult<PartyData> {
-            val block = save.current(BlockKind.GENERAL) ?: return FoxResult.Err("The save has no sound general block")
+            val block = save.current(BlockKind.GENERAL) ?: return foxErr(FoxErrorCode.SAVE_NO_GENERAL_BLOCK)
             return parse(save.chunk(block, SaveChunks.byId(SaveChunks.PARTY)))
         }
     }
@@ -68,6 +70,6 @@ data class PartyData(val maxCount: Int, val count: Int, val slots: List<Pokemon>
 
 /** A copy of the save with [party] written into the current general block (checksums recomputed). */
 fun SaveFile.withParty(party: PartyData): FoxResult<SaveFile> {
-    val block = current(BlockKind.GENERAL) ?: return FoxResult.Err("The save has no sound general block")
+    val block = current(BlockKind.GENERAL) ?: return foxErr(FoxErrorCode.SAVE_NO_GENERAL_BLOCK)
     return FoxResult.Ok(withChunk(block, SaveChunks.byId(SaveChunks.PARTY), party.toBytes()))
 }

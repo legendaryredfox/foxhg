@@ -1,6 +1,8 @@
 package io.github.legendaryredfox.foxhg.core.text
 
+import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.foxErr
 import io.github.legendaryredfox.foxhg.core.data.NarcRecords
 import io.github.legendaryredfox.foxhg.core.data.RecordSpec
 import io.github.legendaryredfox.foxhg.core.project.RomProject
@@ -37,12 +39,12 @@ class TextArchive(val key: Int, val entries: List<TextEntry>) {
      * packed one cannot hold a code above 0x1FE.
      */
     fun withText(index: Int, text: String): FoxResult<TextArchive> {
-        val old = entries.getOrNull(index) ?: return FoxResult.Err("No message $index (the bank has ${entries.size})")
+        val old = entries.getOrNull(index) ?: return foxErr(FoxErrorCode.TEXT_NO_MESSAGE, index, entries.size)
         val chars = when (val r = MessageText.encode(text)) {
             is FoxResult.Ok -> r.value
             is FoxResult.Err -> return r
         }
-        if (old.compressed && chars.any { it > 0x1FE }) return FoxResult.Err("This message is stored packed (9-bit codes): it cannot hold {commands} or codes above 01FE")
+        if (old.compressed && chars.any { it > 0x1FE }) return foxErr(FoxErrorCode.TEXT_PACKED)
         return FoxResult.Ok(withEntry(index, TextEntry(chars, old.compressed)))
     }
 

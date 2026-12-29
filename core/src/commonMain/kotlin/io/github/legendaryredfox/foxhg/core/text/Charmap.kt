@@ -1,6 +1,8 @@
 package io.github.legendaryredfox.foxhg.core.text
 
+import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.foxErr
 
 /**
  * Maps the game's 16-bit text codes to readable tokens and back. Token spelling follows the community charmap:
@@ -41,7 +43,7 @@ class Charmap(private val tokens: Map<Int, String>) {
                     break
                 }
             }
-            if (matched == 0) return FoxResult.Err("No character code for '${text[i]}' at position $i")
+            if (matched == 0) return foxErr(FoxErrorCode.TEXT_NO_CODE, text[i], i)
             i += matched
         }
         return FoxResult.Ok(out.toIntArray())

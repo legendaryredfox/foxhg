@@ -1,6 +1,8 @@
 package io.github.legendaryredfox.foxhg.core.data.trainer
 
+import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.foxErr
 import io.github.legendaryredfox.foxhg.core.project.RomProject
 import io.github.legendaryredfox.foxhg.core.script.LabelRef
 import io.github.legendaryredfox.foxhg.core.script.ScriptCommand
@@ -35,8 +37,8 @@ object NewTrainer {
         val table = when (val t = TrainerTable.load(project)) { is FoxResult.Ok -> t.value; is FoxResult.Err -> return@atomically t }
         val count = table.trainers.size
         if (count >= MAX_TRAINERS) return@atomically FoxResult.Err("Trainer $count would use flag 0x${(TRAINER_FLAG_BASE + count).toString(16).uppercase()}, which the game already uses for something else: the most trainers are $MAX_TRAINERS")
-        val source = table.trainers.getOrNull(template) ?: return@atomically FoxResult.Err("There is no trainer $template to copy (0 to ${count - 1})")
-        val chars = when (val c = MessageText.encode(name)) { is FoxResult.Ok -> c.value; is FoxResult.Err -> return@atomically FoxResult.Err("Name: ${c.message}") }
+        val source = table.trainers.getOrNull(template) ?: return@atomically foxErr(FoxErrorCode.TRAINER_NONE_TO_COPY, template, count - 1)
+        val chars = when (val c = MessageText.encode(name)) { is FoxResult.Ok -> c.value; is FoxResult.Err -> return@atomically foxErr(FoxErrorCode.NAME_ERROR, c) }
 
         val messages = when (val m = TrainerMessages.load(project)) { is FoxResult.Ok -> m.value; is FoxResult.Err -> return@atomically m }
         if (messages.offsets.size > count) return@atomically FoxResult.Err("The message offsets cover ${messages.offsets.size} trainers but the ROM has $count")
@@ -59,7 +61,7 @@ object NewTrainer {
     /** Makes sure the script file 953 has an entry `script_<trainer>`; a trainer the file already covers changes nothing. */
     private fun giveScript(project: RomProject, trainer: Int): FoxResult<Unit> {
         val records = when (val r = ScriptEntry.load(project)) { is FoxResult.Ok -> r.value; is FoxResult.Err -> return r }
-        val file = (records.records.getOrNull(TRAINER_SCRIPT_FILE) as? ScriptEntry.Script)?.file ?: return FoxResult.Err("Script file $TRAINER_SCRIPT_FILE is not a script")
+        val file = (records.records.getOrNull(TRAINER_SCRIPT_FILE) as? ScriptEntry.Script)?.file ?: return foxErr(FoxErrorCode.SCRIPT_FILE_NOT_SCRIPT, TRAINER_SCRIPT_FILE)
         if (file.scriptCount >= trainer) return FoxResult.Ok(Unit)
         val jump = ScriptItem.Instruction(ScriptCommand(GO_TO, listOf(0L), LabelRef(LabelRef.Kind.SCRIPT, 1)))
         val items = file.items + (file.scriptCount + 1..trainer).flatMap { listOf(ScriptItem.Label(LabelRef(LabelRef.Kind.SCRIPT, it)), jump) }

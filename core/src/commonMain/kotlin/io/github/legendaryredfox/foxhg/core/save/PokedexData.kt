@@ -1,6 +1,8 @@
 package io.github.legendaryredfox.foxhg.core.save
 
+import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.foxErr
 import io.github.legendaryredfox.foxhg.core.u32
 
 /**
@@ -101,7 +103,7 @@ class PokedexData private constructor(val bytes: ByteArray) {
         }
 
         fun read(save: SaveFile): FoxResult<PokedexData> {
-            val block = save.current(BlockKind.GENERAL) ?: return FoxResult.Err("The save has no sound general block")
+            val block = save.current(BlockKind.GENERAL) ?: return foxErr(FoxErrorCode.SAVE_NO_GENERAL_BLOCK)
             return parse(save.chunk(block, SaveChunks.byId(SaveChunks.POKEDEX)))
         }
     }
@@ -109,6 +111,6 @@ class PokedexData private constructor(val bytes: ByteArray) {
 
 /** A copy of the save with [dex] written into the current general block (checksums recomputed). */
 fun SaveFile.withPokedex(dex: PokedexData): FoxResult<SaveFile> {
-    val block = current(BlockKind.GENERAL) ?: return FoxResult.Err("The save has no sound general block")
+    val block = current(BlockKind.GENERAL) ?: return foxErr(FoxErrorCode.SAVE_NO_GENERAL_BLOCK)
     return FoxResult.Ok(withChunk(block, SaveChunks.byId(SaveChunks.POKEDEX), dex.toBytes()))
 }

@@ -1,7 +1,9 @@
 package io.github.legendaryredfox.foxhg.core.patch
 
 import io.github.legendaryredfox.foxhg.core.game.HgssEnglishLayout
+import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.foxErr
 import io.github.legendaryredfox.foxhg.core.narc.Narc
 import io.github.legendaryredfox.foxhg.core.project.RomProject
 import io.github.legendaryredfox.foxhg.core.putU16
@@ -21,7 +23,7 @@ object TextureAnimationsPatch : RomPatch {
     override val changes = listOf("${HgssEnglishLayout.areaData}: u16 at offset $FIELD of every file -> 0xFFFF")
 
     private fun narc(project: RomProject): FoxResult<Narc> {
-        val bytes = project.read(project.layout.areaData) ?: return FoxResult.Err("The ROM has no ${project.layout.areaData}")
+        val bytes = project.read(project.layout.areaData) ?: return foxErr(FoxErrorCode.ROM_HAS_NO, project.layout.areaData)
         return Narc.parse(bytes)
     }
 
@@ -37,7 +39,7 @@ object TextureAnimationsPatch : RomPatch {
     override fun apply(project: RomProject): FoxResult<Unit> {
         when (val s = status(project)) {
             PatchStatus.Available -> Unit
-            PatchStatus.Applied -> return FoxResult.Err("\"$title\" is already applied")
+            PatchStatus.Applied -> return foxErr(FoxErrorCode.PATCH_APPLIED, title)
             is PatchStatus.Unavailable -> return FoxResult.Err(s.reason)
         }
         val n = (narc(project) as FoxResult.Ok).value

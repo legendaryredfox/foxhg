@@ -126,7 +126,7 @@ class ScriptEditorModel(project: RomProject, private val labels: ScriptLabels, o
                 val entry = ScriptEntry.Script(r.value)
                 if (entry != files.selected) files.update { entry }
             }
-            is FoxResult.Err -> draftError = r.message
+            is FoxResult.Err -> draftError = r.text()
         }
     }
 

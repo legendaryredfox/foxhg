@@ -30,14 +30,14 @@ class HpBarSpeedEditorModel(private val project: RomProject, private val onChang
     init {
         when (val loaded = HpBarSpeed.load(project)) {
             is FoxResult.Ok -> speed = loaded.value
-            is FoxResult.Err -> error = loaded.message
+            is FoxResult.Err -> error = loaded.text()
         }
     }
 
     fun set(new: HpBarSpeed) {
         when (val r = HpBarSpeed.save(project, new)) {
             is FoxResult.Ok -> { speed = new; error = null; onChanged() }
-            is FoxResult.Err -> error = r.message
+            is FoxResult.Err -> error = r.text()
         }
     }
 

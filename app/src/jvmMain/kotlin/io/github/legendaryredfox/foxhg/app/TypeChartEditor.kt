@@ -40,7 +40,7 @@ class TypeChartEditorModel(private val project: RomProject, private val onChange
         private set
 
     /** Why the table could not be loaded; the screen shows only this. A failed save is a [message] instead, so the grid stays. */
-    val error: String? = (loaded as? FoxResult.Err)?.message
+    val error: String? = (loaded as? FoxResult.Err)?.text()
     var message: String? by mutableStateOf(null)
         private set
 
@@ -63,7 +63,7 @@ class TypeChartEditorModel(private val project: RomProject, private val onChange
         message = null
         when (val saved = updated.save(project)) {
             is FoxResult.Ok -> { chart = updated; onChanged() }
-            is FoxResult.Err -> message = saved.message
+            is FoxResult.Err -> message = saved.text()
         }
     }
 }

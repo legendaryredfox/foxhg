@@ -1,6 +1,8 @@
 package io.github.legendaryredfox.foxhg.core.save
 
+import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.foxErr
 import io.github.legendaryredfox.foxhg.core.putU16
 import io.github.legendaryredfox.foxhg.core.putU32
 import io.github.legendaryredfox.foxhg.core.u16
@@ -148,7 +150,7 @@ class SaveFile private constructor(val bytes: ByteArray, val dsvFooter: ByteArra
                 file.size == raw -> FoxResult.Ok(SaveFile(file.copyOf(), null))
                 file.size == raw + SaveFormat.DSV_FOOTER_SIZE && file.decodeToString(file.size - SaveFormat.DSV_END.length) == SaveFormat.DSV_END ->
                     FoxResult.Ok(SaveFile(file.copyOfRange(0, raw), file.copyOfRange(raw, file.size)))
-                else -> FoxResult.Err("A save file is $raw bytes (or ${raw + SaveFormat.DSV_FOOTER_SIZE} with the DeSmuME footer), this one is ${file.size}")
+                else -> foxErr(FoxErrorCode.SAVE_SIZE, raw, raw + SaveFormat.DSV_FOOTER_SIZE, file.size)
             }
         }
     }

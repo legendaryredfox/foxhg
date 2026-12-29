@@ -1,6 +1,8 @@
 package io.github.legendaryredfox.foxhg.core.data.fossil
 
+import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.foxErr
 import io.github.legendaryredfox.foxhg.core.project.RomProject
 import io.github.legendaryredfox.foxhg.core.putU16
 import io.github.legendaryredfox.foxhg.core.u16
@@ -22,7 +24,7 @@ data class Fossils(val fossils: List<Fossil>) {
         val at = find(overlay) ?: return FoxResult.Err("The fossil table was not found in overlay $OVERLAY (it may be changed by another tool)")
         for ((i, f) in fossils.withIndex()) {
             if (f.item != ITEMS[i]) return FoxResult.Err("Fossil $i must stay item ${ITEMS[i]}")
-            if (f.species !in 1..MAX_SPECIES) return FoxResult.Err("Species ${f.species} does not exist (1 to $MAX_SPECIES)")
+            if (f.species !in 1..MAX_SPECIES) return foxErr(FoxErrorCode.SPECIES_MISSING, f.species, MAX_SPECIES)
         }
         val out = overlay.copyOf()
         fossils.forEachIndexed { i, f -> out.putU16(at + 4 * i, f.item); out.putU16(at + 4 * i + 2, f.species) }

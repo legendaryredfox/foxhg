@@ -1,6 +1,8 @@
 package io.github.legendaryredfox.foxhg.core.save
 
+import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.foxErr
 import io.github.legendaryredfox.foxhg.core.putU16
 import io.github.legendaryredfox.foxhg.core.u16
 
@@ -45,12 +47,12 @@ data class BagData(val slots: List<BagSlot>, val registered: List<Int>) {
 
     /** A copy where [pocket] holds exactly [list] (used slots first, the rest emptied); an error when it does not fit or a quantity is out of range. */
     fun withItems(pocket: BagPocket, list: List<BagSlot>): FoxResult<BagData> {
-        if (list.size > pocket.capacity) return FoxResult.Err("${pocket.label} holds at most ${pocket.capacity} different items")
+        if (list.size > pocket.capacity) return foxErr(FoxErrorCode.SAVE_BAG_FULL, pocket.label, pocket.capacity)
         for (s in list) {
-            if (s.id !in 1..MAX_ITEM) return FoxResult.Err("Item ${s.id} does not exist (1 to $MAX_ITEM)")
-            if (s.quantity !in 1..pocket.maxQuantity) return FoxResult.Err("${pocket.label} holds 1 to ${pocket.maxQuantity} of an item")
+            if (s.id !in 1..MAX_ITEM) return foxErr(FoxErrorCode.ITEM_MISSING_RANGE, s.id, MAX_ITEM)
+            if (s.quantity !in 1..pocket.maxQuantity) return foxErr(FoxErrorCode.SAVE_BAG_QUANTITY, pocket.label, pocket.maxQuantity)
         }
-        if (list.map { it.id }.toSet().size != list.size) return FoxResult.Err("An item is in ${pocket.label} twice")
+        if (list.map { it.id }.toSet().size != list.size) return foxErr(FoxErrorCode.SAVE_BAG_TWICE, pocket.label)
         val padded = list + List(pocket.capacity - list.size) { BagSlot.EMPTY }
         return FoxResult.Ok(copy(slots = slots.subList(0, pocket.start) + padded + slots.subList(pocket.start + pocket.capacity, SLOT_COUNT)))
     }
@@ -84,7 +86,7 @@ data class BagData(val slots: List<BagSlot>, val registered: List<Int>) {
         }
 
         fun read(save: SaveFile): FoxResult<BagData> {
-            val block = save.current(BlockKind.GENERAL) ?: return FoxResult.Err("The save has no sound general block")
+            val block = save.current(BlockKind.GENERAL) ?: return foxErr(FoxErrorCode.SAVE_NO_GENERAL_BLOCK)
             return parse(save.chunk(block, SaveChunks.byId(SaveChunks.BAG)))
         }
     }
@@ -92,6 +94,6 @@ data class BagData(val slots: List<BagSlot>, val registered: List<Int>) {
 
 /** A copy of the save with [bag] written into the current general block (checksums recomputed). */
 fun SaveFile.withBag(bag: BagData): FoxResult<SaveFile> {
-    val block = current(BlockKind.GENERAL) ?: return FoxResult.Err("The save has no sound general block")
+    val block = current(BlockKind.GENERAL) ?: return foxErr(FoxErrorCode.SAVE_NO_GENERAL_BLOCK)
     return FoxResult.Ok(withChunk(block, SaveChunks.byId(SaveChunks.BAG), bag.toBytes()))
 }

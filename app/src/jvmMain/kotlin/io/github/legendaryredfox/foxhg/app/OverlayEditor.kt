@@ -75,7 +75,7 @@ class OverlayEditorModel(private val project: RomProject, private val onChanged:
         val bytes = try { Files.readAllBytes(source) } catch (e: IOException) { return tr(Res.string.overlay_cannot_read_x_x, source, e.message) }
         return when (val r = project.writeOverlay(id, bytes)) {
             is FoxResult.Ok -> { revision++; onChanged(); message = tr(Res.string.overlay_overlay_x_replaced_the_rom_changes, id); null }
-            is FoxResult.Err -> r.message
+            is FoxResult.Err -> r.text()
         }
     }
 

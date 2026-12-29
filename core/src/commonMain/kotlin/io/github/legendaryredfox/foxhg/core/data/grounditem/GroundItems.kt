@@ -1,6 +1,8 @@
 package io.github.legendaryredfox.foxhg.core.data.grounditem
 
+import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.foxErr
 import io.github.legendaryredfox.foxhg.core.data.NarcRecords
 import io.github.legendaryredfox.foxhg.core.data.event.EventFile
 import io.github.legendaryredfox.foxhg.core.project.RomProject
@@ -78,7 +80,7 @@ object GroundItems {
             is FoxResult.Ok -> r.value
             is FoxResult.Err -> return r
         }
-        val script = (records.records.getOrNull(SCRIPT_FILE) as? ScriptEntry.Script)?.file ?: return FoxResult.Err("Script file $SCRIPT_FILE is not a script")
+        val script = (records.records.getOrNull(SCRIPT_FILE) as? ScriptEntry.Script)?.file ?: return foxErr(FoxErrorCode.SCRIPT_FILE_NOT_SCRIPT, SCRIPT_FILE)
         val events = when (val r = EventFile.load(project)) {
             is FoxResult.Ok -> r.value
             is FoxResult.Err -> return r
@@ -101,16 +103,16 @@ object GroundItems {
 
     /** Makes the ball of script [scriptNumber] give [quantity] of [item]; every event that runs the script changes with it. */
     fun change(project: RomProject, scriptNumber: Int, item: Int, quantity: Int, itemCount: Int = 0x10000): FoxResult<Unit> {
-        if (item !in 1 until itemCount) return FoxResult.Err("Item $item does not exist")
-        if (quantity !in 1..MAX_QUANTITY) return FoxResult.Err("A quantity is 1 to $MAX_QUANTITY")
+        if (item !in 1 until itemCount) return foxErr(FoxErrorCode.ITEM_MISSING, item)
+        if (quantity !in 1..MAX_QUANTITY) return foxErr(FoxErrorCode.QUANTITY_RANGE, MAX_QUANTITY)
         val records = when (val r = ScriptEntry.load(project)) {
             is FoxResult.Ok -> r.value
             is FoxResult.Err -> return r
         }
-        val entry = records.records.getOrNull(SCRIPT_FILE) as? ScriptEntry.Script ?: return FoxResult.Err("Script file $SCRIPT_FILE is not a script")
+        val entry = records.records.getOrNull(SCRIPT_FILE) as? ScriptEntry.Script ?: return foxErr(FoxErrorCode.SCRIPT_FILE_NOT_SCRIPT, SCRIPT_FILE)
         val items = entry.file.items.toMutableList()
         val at = items.indexOfFirst { it is ScriptItem.Label && it.ref == LabelRef(LabelRef.Kind.SCRIPT, scriptNumber - FIRST_SCRIPT + 1) }
-        if (at < 0 || entryAt(items, at) == null) return FoxResult.Err("Script $scriptNumber is not an item ball")
+        if (at < 0 || entryAt(items, at) == null) return foxErr(FoxErrorCode.GROUND_NOT_BALL, scriptNumber)
         setValues(items, at, item, quantity)
         return records.with(SCRIPT_FILE, ScriptEntry.Script(entry.file.copy(items = items))).save(project)
     }
@@ -121,15 +123,15 @@ object GroundItems {
      * safe because only the balls jump to it; the game finds the file for every number from 7000 to 7999.
      */
     fun add(project: RomProject, item: Int, quantity: Int, itemCount: Int = 0x10000): FoxResult<Int> {
-        if (item !in 1 until itemCount) return FoxResult.Err("Item $item does not exist")
-        if (quantity !in 1..MAX_QUANTITY) return FoxResult.Err("A quantity is 1 to $MAX_QUANTITY")
+        if (item !in 1 until itemCount) return foxErr(FoxErrorCode.ITEM_MISSING, item)
+        if (quantity !in 1..MAX_QUANTITY) return foxErr(FoxErrorCode.QUANTITY_RANGE, MAX_QUANTITY)
         val records = when (val r = ScriptEntry.load(project)) {
             is FoxResult.Ok -> r.value
             is FoxResult.Err -> return r
         }
-        val entry = records.records.getOrNull(SCRIPT_FILE) as? ScriptEntry.Script ?: return FoxResult.Err("Script file $SCRIPT_FILE is not a script")
+        val entry = records.records.getOrNull(SCRIPT_FILE) as? ScriptEntry.Script ?: return foxErr(FoxErrorCode.SCRIPT_FILE_NOT_SCRIPT, SCRIPT_FILE)
         val function = functionNumber(entry.file.items) ?: return FoxResult.Err("Script file $SCRIPT_FILE does not end with the item balls and the shared function")
-        if (FIRST_SCRIPT + function > MAX_SCRIPT) return FoxResult.Err("The game finds item balls only up to script $MAX_SCRIPT")
+        if (FIRST_SCRIPT + function > MAX_SCRIPT) return foxErr(FoxErrorCode.GROUND_TOO_MANY, MAX_SCRIPT)
         val moved = renumbered(entry.file.items, function, 1).toMutableList()
         val lastBall = moved.indexOfFirst { it is ScriptItem.Label && it.ref == LabelRef(LabelRef.Kind.SCRIPT, function - 1) }
         val functionAt = moved.indexOfFirst { it is ScriptItem.Label && it.ref == LabelRef(LabelRef.Kind.SCRIPT, function + 1) }
@@ -170,16 +172,16 @@ object GroundItems {
             is FoxResult.Ok -> r.value
             is FoxResult.Err -> return FoxResult.Err("The event files cannot be read: ${r.message}")
         }
-        val entry = records.records.getOrNull(SCRIPT_FILE) as? ScriptEntry.Script ?: return FoxResult.Err("Script file $SCRIPT_FILE is not a script")
+        val entry = records.records.getOrNull(SCRIPT_FILE) as? ScriptEntry.Script ?: return foxErr(FoxErrorCode.SCRIPT_FILE_NOT_SCRIPT, SCRIPT_FILE)
         val function = functionNumber(entry.file.items) ?: return FoxResult.Err("Script file $SCRIPT_FILE does not end with the item balls and the shared function")
         val n = scriptNumber - FIRST_SCRIPT + 1
-        if (function < 3) return FoxResult.Err("The last item ball stays")
-        if (n !in 1 until function) return FoxResult.Err("Script $scriptNumber is not an item ball")
+        if (function < 3) return foxErr(FoxErrorCode.GROUND_LAST_BALL)
+        if (n !in 1 until function) return foxErr(FoxErrorCode.GROUND_NOT_BALL, scriptNumber)
         inUse(scriptNumber, events, records)?.let { return FoxResult.Err("Script $scriptNumber stays: $it") }
         val items = entry.file.items
         val ballAt = items.indexOfFirst { it is ScriptItem.Label && it.ref == LabelRef(LabelRef.Kind.SCRIPT, n) }
         val nextAt = items.indexOfFirst { it is ScriptItem.Label && it.ref == LabelRef(LabelRef.Kind.SCRIPT, n + 1) }
-        if (ballAt < 0 || nextAt < 0 || entryAt(items, ballAt) == null) return FoxResult.Err("Script $scriptNumber is not an item ball")
+        if (ballAt < 0 || nextAt < 0 || entryAt(items, ballAt) == null) return foxErr(FoxErrorCode.GROUND_NOT_BALL, scriptNumber)
         val file = ScriptFile(renumbered(items.subList(0, ballAt) + items.subList(nextAt, items.size), n + 1, -1))
         file.problem()?.let { return FoxResult.Err("Script $scriptNumber stays: $it") }
 
@@ -216,9 +218,9 @@ object GroundItems {
             is FoxResult.Ok -> r.value
             is FoxResult.Err -> return r
         }
-        val entry = records.records.getOrNull(SCRIPT_FILE) as? ScriptEntry.Script ?: return FoxResult.Err("Script file $SCRIPT_FILE is not a script")
+        val entry = records.records.getOrNull(SCRIPT_FILE) as? ScriptEntry.Script ?: return foxErr(FoxErrorCode.SCRIPT_FILE_NOT_SCRIPT, SCRIPT_FILE)
         val function = functionNumber(entry.file.items) ?: return FoxResult.Err("Script file $SCRIPT_FILE does not end with the item balls and the shared function")
-        if (function < 3) return FoxResult.Err("The last item ball stays")
+        if (function < 3) return foxErr(FoxErrorCode.GROUND_LAST_BALL)
         return remove(project, FIRST_SCRIPT + function - 2)
     }
 }

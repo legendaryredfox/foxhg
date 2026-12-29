@@ -54,7 +54,7 @@ class PatchToolboxModel(private val project: RomProject, private val onChanged: 
         error = null
         when (val r = patch.apply(project)) {
             is FoxResult.Ok -> { message = tr(Res.string.patch_toolbox_x_applied_ctrl_z_undoes_it_the_rom, patch.title); onChanged() }
-            is FoxResult.Err -> error = tr(Res.string.patch_toolbox_x_failed_x, patch.title, r.message)
+            is FoxResult.Err -> error = tr(Res.string.patch_toolbox_x_failed_x, patch.title, r.text())
         }
         version++
     }
@@ -66,7 +66,7 @@ class PatchToolboxModel(private val project: RomProject, private val onChanged: 
         error = null
         when (val r = patch.revert(project)) {
             is FoxResult.Ok -> { message = tr(Res.string.patch_toolbox_x_turned_off_ctrl_z_brings_it_back, patch.title); onChanged() }
-            is FoxResult.Err -> error = tr(Res.string.patch_toolbox_x_failed_x, patch.title, r.message)
+            is FoxResult.Err -> error = tr(Res.string.patch_toolbox_x_failed_x, patch.title, r.text())
         }
         version++
     }

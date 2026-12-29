@@ -37,7 +37,7 @@ class PickupEditorModel(private val project: RomProject, private val onChanged: 
     init {
         when (val loaded = PickupTable.load(project)) {
             is FoxResult.Ok -> table = loaded.value
-            is FoxResult.Err -> error = loaded.message
+            is FoxResult.Err -> error = loaded.text()
         }
     }
 
@@ -45,7 +45,7 @@ class PickupEditorModel(private val project: RomProject, private val onChanged: 
         val updated = change(table ?: return)
         when (val saved = updated.save(project)) {
             is FoxResult.Ok -> { table = updated; onChanged() }
-            is FoxResult.Err -> error = saved.message
+            is FoxResult.Err -> error = saved.text()
         }
     }
 }

@@ -38,7 +38,7 @@ class RecordEditorModel<T>(
     init {
         when (val loaded = NarcRecords.load(project, spec)) {
             is FoxResult.Ok -> table = loaded.value
-            is FoxResult.Err -> loadError = loaded.message
+            is FoxResult.Err -> loadError = loaded.text()
         }
         // A link from another editor can carry a number the file does not have: start on the first record then, not on nothing.
         if (selectedIndex !in 0 until recordCount) selectedIndex = 0
@@ -86,7 +86,7 @@ class RecordEditorModel<T>(
                 version++
                 onChanged()
             }
-            is FoxResult.Err -> loadError = saved.message
+            is FoxResult.Err -> loadError = saved.text()
         }
     }
 

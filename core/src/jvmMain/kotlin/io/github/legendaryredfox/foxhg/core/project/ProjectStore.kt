@@ -1,6 +1,8 @@
 package io.github.legendaryredfox.foxhg.core.project
 
+import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.foxErr
 import io.github.legendaryredfox.foxhg.core.nds.FileRomSource
 import java.io.IOException
 import java.nio.file.Files
@@ -29,22 +31,22 @@ object ProjectStore {
     /** Creates an empty project in [directory] (made if needed). Refuses to overwrite an existing project. */
     fun create(directory: Path, romPath: Path): FoxResult<RomProjectFiles> = try {
         if (isProject(directory)) {
-            FoxResult.Err("$directory already contains a foxhg project")
+            foxErr(FoxErrorCode.PROJECT_EXISTS, directory)
         } else {
             Files.createDirectories(directory.resolve(FILES))
             writeProperties(directory, linkedMapOf("rom" to romPath.toAbsolutePath().toString()))
             FoxResult.Ok(RomProjectFiles(directory, romPath))
         }
     } catch (e: IOException) {
-        FoxResult.Err("Cannot create project in $directory: ${e.message}")
+        foxErr(FoxErrorCode.PROJECT_CANNOT_CREATE, directory, e.message)
     }
 
     /** Points the project at a ROM that moved. The new ROM must open as a ROM foxhg understands. */
     fun relink(directory: Path, newRom: Path): FoxResult<Unit> = try {
         if (!isProject(directory)) {
-            FoxResult.Err("$directory is not a foxhg project")
+            foxErr(FoxErrorCode.PROJECT_NOT_ONE, directory)
         } else if (!newRom.exists()) {
-            FoxResult.Err("$newRom does not exist")
+            foxErr(FoxErrorCode.FILE_MISSING, newRom)
         } else {
             val check = FileRomSource(newRom).use { io.github.legendaryredfox.foxhg.core.nds.NdsRom.open(it) }
             when (check) {
@@ -58,9 +60,9 @@ object ProjectStore {
             }
         }
     } catch (e: IOException) {
-        FoxResult.Err("Cannot update project $directory: ${e.message}")
+        foxErr(FoxErrorCode.PROJECT_CANNOT_UPDATE, directory, e.message)
     } catch (e: RuntimeException) {
-        FoxResult.Err("$newRom is not a ROM foxhg can read: ${e.message ?: e::class.simpleName}")
+        foxErr(FoxErrorCode.PROJECT_BAD_ROM, newRom, e.message ?: e::class.simpleName)
     }
 
     /** The ROM path a project points at, whether or not it still exists. */
@@ -83,7 +85,7 @@ object ProjectStore {
     }
 
     fun save(directory: Path, project: RomProject, withHistory: Boolean = true): FoxResult<Unit> = try {
-        if (!isProject(directory)) return FoxResult.Err("$directory is not a foxhg project")
+        if (!isProject(directory)) return foxErr(FoxErrorCode.PROJECT_NOT_ONE, directory)
         val filesDir = directory.resolve(FILES)
         Files.createDirectories(filesDir)
         val properties = readProperties(directory)
@@ -93,7 +95,7 @@ object ProjectStore {
         for ((path, bytes) in edited) {
             // Edit keys come from file names in the ROM: a hacked ROM must not make a project write outside its own folder.
             val target = filesDir.resolve(path).normalize()
-            if (!target.startsWith(filesDir.normalize())) return FoxResult.Err("Refusing to save '$path': it lies outside the project folder")
+            if (!target.startsWith(filesDir.normalize())) return foxErr(FoxErrorCode.PROJECT_OUTSIDE_FOLDER, path)
             atomicWrite(target, bytes)
         }
         val arm9File = directory.resolve(ARM9_FILE)
@@ -121,15 +123,15 @@ object ProjectStore {
         }
         FoxResult.Ok(Unit)
     } catch (e: IOException) {
-        FoxResult.Err("Cannot save project to $directory: ${e.message}")
+        foxErr(FoxErrorCode.PROJECT_CANNOT_SAVE, directory, e.message)
     }
 
     /** Opens the ROM named by the project and applies its saved edits. The caller closes [RomProjectFiles.source]. */
     fun load(directory: Path): FoxResult<Loaded> = try {
-        if (!isProject(directory)) return FoxResult.Err("$directory is not a foxhg project (no $PROPERTIES)")
+        if (!isProject(directory)) return foxErr(FoxErrorCode.PROJECT_NOT_ONE_NO_FILE, directory, PROPERTIES)
         val properties = readProperties(directory)
-        val romPath = properties["rom"]?.let { Path.of(it) } ?: return FoxResult.Err("$PROPERTIES has no rom= line")
-        if (!romPath.exists()) return FoxResult.Err("The ROM $romPath of this project no longer exists")
+        val romPath = properties["rom"]?.let { Path.of(it) } ?: return foxErr(FoxErrorCode.PROJECT_NO_ROM_LINE, PROPERTIES)
+        if (!romPath.exists()) return foxErr(FoxErrorCode.PROJECT_ROM_GONE, romPath)
 
         val edits = LinkedHashMap<String, ByteArray>()
         val filesDir = directory.resolve(FILES)
@@ -171,10 +173,10 @@ object ProjectStore {
         } catch (e: RuntimeException) {
             // A ROM that parses as far as the header but is not sound must not leave its file open or take the app down.
             source.close()
-            FoxResult.Err("Cannot open the ROM $romPath of this project: ${e.message ?: e::class.simpleName}")
+            foxErr(FoxErrorCode.PROJECT_CANNOT_OPEN_ROM, romPath, e.message ?: e::class.simpleName)
         }
     } catch (e: IOException) {
-        FoxResult.Err("Cannot read project $directory: ${e.message}")
+        foxErr(FoxErrorCode.PROJECT_CANNOT_READ, directory, e.message)
     }
 
     private fun isTempFile(file: Path): Boolean = file.fileName.toString().let { it.startsWith(".foxhg") && it.endsWith(".tmp") }

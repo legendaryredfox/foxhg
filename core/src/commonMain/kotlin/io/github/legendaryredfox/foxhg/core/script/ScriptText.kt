@@ -1,6 +1,8 @@
 package io.github.legendaryredfox.foxhg.core.script
 
+import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.foxErr
 
 /**
  * A script file as text, and back.
@@ -100,11 +102,11 @@ object ScriptText {
         for ((n, raw) in text.lines().withIndex()) {
             val line = raw.substringBefore(';').substringBefore("//").trim()
             if (line.isEmpty()) continue
-            fun err(message: String) = FoxResult.Err("Line ${n + 1}: $message")
+            fun err(reason: FoxResult.Err) = foxErr(FoxErrorCode.SCRIPT_LINE, n + 1, reason)
             if (line.endsWith(":")) {
-                val ref = parseLabel(line.dropLast(1).trim()) ?: return err("'${line.dropLast(1)}' is not a label (use script_N, function_N or action_N)")
+                val ref = parseLabel(line.dropLast(1).trim()) ?: return err(foxErr(FoxErrorCode.SCRIPT_BAD_LABEL, line.dropLast(1)))
                 // An action list the game runs ends with End: without it the game would read on into whatever follows.
-                if (inAction) return err("An action list must end with End before '${line.dropLast(1)}'")
+                if (inAction) return err(foxErr(FoxErrorCode.SCRIPT_ACTION_NOT_ENDED, line.dropLast(1)))
                 items += ScriptItem.Label(ref)
                 inAction = ref.kind == LabelRef.Kind.ACTION
                 continue
@@ -113,21 +115,21 @@ object ScriptText {
             val rest = line.substring(name.length).trim()
             val args = if (rest.isEmpty()) emptyList() else rest.split(',').map { it.trim() }
             if (name == ".pad") {
-                val count = args.singleOrNull()?.let(::number)?.takeIf { it in 0..0xFFFF } ?: return err(".pad needs a byte count")
+                val count = args.singleOrNull()?.let(::number)?.takeIf { it in 0..0xFFFF } ?: return err(foxErr(FoxErrorCode.SCRIPT_PAD_COUNT))
                 items += ScriptItem.Pad(count.toInt())
                 continue
             }
             if (inAction) {
-                val step = when (val r = parseMove(name, args)) { is FoxResult.Ok -> r.value; is FoxResult.Err -> return err(r.message) }
+                val step = when (val r = parseMove(name, args)) { is FoxResult.Ok -> r.value; is FoxResult.Err -> return err(r) }
                 items += ScriptItem.Move(step)
                 if (step.id == ScriptFile.MOVEMENT_END) inAction = false
                 continue
             }
-            val info = ScriptCommands.byName(name) ?: return err("unknown command '$name'")
-            val command = when (val r = parseCommand(info, args)) { is FoxResult.Ok -> r.value; is FoxResult.Err -> return err(r.message) }
+            val info = ScriptCommands.byName(name) ?: return err(foxErr(FoxErrorCode.SCRIPT_UNKNOWN_COMMAND, name))
+            val command = when (val r = parseCommand(info, args)) { is FoxResult.Ok -> r.value; is FoxResult.Err -> return err(r) }
             items += ScriptItem.Instruction(command)
         }
-        if (inAction) return FoxResult.Err("The last action list must end with End")
+        if (inAction) return foxErr(FoxErrorCode.SCRIPT_LAST_ACTION_NOT_ENDED)
         val file = ScriptFile(items)
         file.problem()?.let { return FoxResult.Err(it) }
         return FoxResult.Ok(file)
@@ -144,17 +146,17 @@ object ScriptText {
 
     private fun parseMove(name: String, args: List<String>): FoxResult<Movement> {
         if (name == "End") {
-            val count = if (args.isEmpty()) 0L else args.singleOrNull()?.let(::number) ?: return FoxResult.Err("End takes at most a count")
+            val count = if (args.isEmpty()) 0L else args.singleOrNull()?.let(::number) ?: return foxErr(FoxErrorCode.SCRIPT_END_COUNT)
             return FoxResult.Ok(Movement(ScriptFile.MOVEMENT_END, count.toInt()))
         }
         if (name == "Move") {
             val id = args.getOrNull(0)?.let(::number)?.takeIf { it in 0..0xFFFF }
             val count = args.getOrNull(1)?.let(::number)?.takeIf { it in 0..0xFFFF }
-            if (args.size != 2 || id == null || count == null) return FoxResult.Err("Move needs a movement id and a count, 0 to 65535")
+            if (args.size != 2 || id == null || count == null) return foxErr(FoxErrorCode.SCRIPT_MOVE_ARGS)
             return FoxResult.Ok(Movement(id.toInt(), count.toInt()))
         }
-        val id = ScriptCommands.movementIds[name] ?: return FoxResult.Err("unknown movement '$name' (inside a movement list, which ends with End)")
-        val count = if (args.isEmpty()) 1L else args.singleOrNull()?.let(::number)?.takeIf { it in 0..0xFFFF } ?: return FoxResult.Err("$name takes one repeat count, 0 to 65535")
+        val id = ScriptCommands.movementIds[name] ?: return foxErr(FoxErrorCode.SCRIPT_UNKNOWN_MOVEMENT, name)
+        val count = if (args.isEmpty()) 1L else args.singleOrNull()?.let(::number)?.takeIf { it in 0..0xFFFF } ?: return foxErr(FoxErrorCode.SCRIPT_REPEAT_COUNT, name)
         return FoxResult.Ok(Movement(id, count.toInt()))
     }
 
@@ -165,19 +167,19 @@ object ScriptText {
         var i = 0
         while (true) {
             val size = ScriptCommands.nextArgSize(info.id, values) ?: break
-            val token = args.getOrNull(i) ?: return FoxResult.Err("${info.name} needs another parameter (${describe(info, i)})")
+            val token = args.getOrNull(i) ?: return foxErr(FoxErrorCode.SCRIPT_MISSING_PARAMETER, info.name, describe(info, i))
             if (i == jump) {
-                target = parseLabel(token) ?: return FoxResult.Err("${info.name}: '$token' is not a label")
+                target = parseLabel(token) ?: return foxErr(FoxErrorCode.SCRIPT_NOT_LABEL, info.name, token)
                 values += 0L
             } else {
-                val v = number(token) ?: return FoxResult.Err("${info.name}: '$token' is not a number")
+                val v = number(token) ?: return foxErr(FoxErrorCode.SCRIPT_NOT_NUMBER, info.name, token)
                 val max = if (size >= 4) 0xFFFFFFFFL else (1L shl (8 * size)) - 1
-                if (v < 0 || v > max) return FoxResult.Err("${info.name}: $v does not fit in $size byte(s)")
+                if (v < 0 || v > max) return foxErr(FoxErrorCode.SCRIPT_TOO_BIG, info.name, v, size)
                 values += v
             }
             i++
         }
-        if (args.size > i) return FoxResult.Err("${info.name} takes $i parameter(s), got ${args.size}")
+        if (args.size > i) return foxErr(FoxErrorCode.SCRIPT_PARAMETER_COUNT, info.name, i, args.size)
         return FoxResult.Ok(ScriptCommand(info.id, values, target))
     }
 

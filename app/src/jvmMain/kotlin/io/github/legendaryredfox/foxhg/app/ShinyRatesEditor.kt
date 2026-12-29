@@ -50,11 +50,11 @@ class ShinyRatesEditorModel(private val project: RomProject, private val onChang
     fun install() {
         if (DsprePatches.arm9Expansion.status(project) == PatchStatus.Available) {
             val r = DsprePatches.arm9Expansion.apply(project)
-            if (r is FoxResult.Err) { message = r.message; return }
+            if (r is FoxResult.Err) { message = r.text(); return }
         }
         when (val r = ShinyRatesPatch.apply(project)) {
             is FoxResult.Ok -> { message = null; refresh(); onChanged() }
-            is FoxResult.Err -> message = r.message
+            is FoxResult.Err -> message = r.text()
         }
     }
 
@@ -62,7 +62,7 @@ class ShinyRatesEditorModel(private val project: RomProject, private val onChang
         val current = rates ?: return
         when (val r = ShinyRatesPatch.save(project, edit(current))) {
             is FoxResult.Ok -> { message = null; refresh(); onChanged() }
-            is FoxResult.Err -> message = r.message
+            is FoxResult.Err -> message = r.text()
         }
     }
 }

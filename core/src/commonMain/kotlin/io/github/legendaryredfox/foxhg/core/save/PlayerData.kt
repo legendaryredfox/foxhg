@@ -1,6 +1,8 @@
 package io.github.legendaryredfox.foxhg.core.save
 
+import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.foxErr
 import io.github.legendaryredfox.foxhg.core.putU16
 import io.github.legendaryredfox.foxhg.core.putU32
 import io.github.legendaryredfox.foxhg.core.text.Charmap
@@ -55,8 +57,8 @@ data class PlayerData(
             is FoxResult.Ok -> r.value
             is FoxResult.Err -> return r
         }
-        if (codes.isEmpty()) return FoxResult.Err("The name cannot be empty")
-        if (codes.size > MAX_NAME) return FoxResult.Err("A player's name has at most $MAX_NAME characters")
+        if (codes.isEmpty()) return foxErr(FoxErrorCode.SAVE_NAME_EMPTY)
+        if (codes.size > MAX_NAME) return foxErr(FoxErrorCode.SAVE_NAME_LENGTH, MAX_NAME)
         return FoxResult.Ok(copy(nameCodes = List(NAME_SLOTS) { if (it < codes.size) codes[it] else if (it == codes.size) END else 0 }))
     }
 
@@ -92,7 +94,7 @@ data class PlayerData(
 
         /** The player data of the save's current general block. */
         fun read(save: SaveFile): FoxResult<PlayerData> {
-            val block = save.current(BlockKind.GENERAL) ?: return FoxResult.Err("The save has no sound general block")
+            val block = save.current(BlockKind.GENERAL) ?: return foxErr(FoxErrorCode.SAVE_NO_GENERAL_BLOCK)
             return parse(save.chunk(block, SaveChunks.byId(SaveChunks.PLAYERDATA)))
         }
     }
@@ -100,8 +102,8 @@ data class PlayerData(
 
 /** A copy of the save with [player] written into the current general block (its checksums recomputed), or an error when there is no sound block or [player] is out of range. */
 fun SaveFile.withPlayer(player: PlayerData): FoxResult<SaveFile> {
-    val block = current(BlockKind.GENERAL) ?: return FoxResult.Err("The save has no sound general block")
-    if (player.money !in 0..PlayerData.MAX_MONEY) return FoxResult.Err("Money is 0 to ${PlayerData.MAX_MONEY}")
-    if (player.minutes !in 0..59 || player.seconds !in 0..59 || player.hours !in 0..999) return FoxResult.Err("The play time is up to 999 hours, minutes and seconds up to 59")
+    val block = current(BlockKind.GENERAL) ?: return foxErr(FoxErrorCode.SAVE_NO_GENERAL_BLOCK)
+    if (player.money !in 0..PlayerData.MAX_MONEY) return foxErr(FoxErrorCode.SAVE_MONEY, PlayerData.MAX_MONEY)
+    if (player.minutes !in 0..59 || player.seconds !in 0..59 || player.hours !in 0..999) return foxErr(FoxErrorCode.SAVE_PLAY_TIME)
     return FoxResult.Ok(withChunk(block, SaveChunks.byId(SaveChunks.PLAYERDATA), player.toBytes()))
 }

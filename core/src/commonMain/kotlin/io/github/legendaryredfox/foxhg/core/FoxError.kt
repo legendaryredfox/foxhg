@@ -1,0 +1,145 @@
+package io.github.legendaryredfox.foxhg.core
+
+/**
+ * The errors a user can cause or fix, each with its English [template] (`%1$s` is the first argument). The app shows them in its own
+ * language by the code; damage inside a file (a truncated NARC, a bad BLZ header) stays a plain English [FoxResult.Err].
+ */
+enum class FoxErrorCode(val template: String) {
+    CSV_OPEN_QUOTE("CSV ends inside a quoted field"),
+    CSV_EMPTY("The CSV file is empty"),
+    CSV_NO_COLUMN("The CSV header has no '%1\$s' column"),
+    CSV_UNKNOWN_COLUMN("Unknown column '%1\$s'"),
+    CSV_REPEATED_COLUMN("The CSV header repeats a column"),
+    CSV_FIELD_COUNT("Line %1\$s has %2\$s fields, expected %3\$s"),
+    CSV_BAD_VALUE("Line %1\$s: bad %2\$s '%3\$s'"),
+    CSV_OUTSIDE("Line %1\$s: %2\$s %3\$s is outside %4\$s..%5\$s"),
+    CSV_CELL_NOT_NUMBER("Line %1\$s, '%2\$s': '%3\$s' is not a whole number"),
+    CSV_CELL_OUTSIDE("Line %1\$s, '%2\$s': %3\$s is outside %4\$s..%5\$s"),
+    CSV_NOT_NUMBER_FOR("Line %1\$s: '%2\$s' is not a whole number for %3\$s"),
+    CSV_COLUMN_NOT_NUMBER("Line %1\$s: '%2\$s' is not a whole number ('%3\$s')"),
+    CSV_COLUMN_OUTSIDE("Line %1\$s: '%2\$s' is %3\$s, outside %4\$s..%5\$s"),
+    CSV_TRAINER_TWICE("Line %1\$s: trainer %2\$s appears twice"),
+    CSV_SLOT_TWICE("Line %1\$s: slot %2\$s of trainer %3\$s appears twice"),
+    CSV_MISSING("Line %1\$s: no %2\$s"),
+    CSV_SLOT_GAP("Trainer %1\$s: the slots must be 1 to %2\$s with none missing, got %3\$s"),
+    EGG_MOVES_TOO_MANY("Species %1\$s has %2\$s egg moves, the most is %3\$s"),
+    MESSAGE_OUTSIDE("Message %1\$s: %2\$s %3\$s is outside %4\$s..%5\$s"),
+    MESSAGE_OF_TRAINER("Message of trainer %1\$s: %2\$s"),
+    TEXT_NO_CODE("No character code for '%1\$s' at position %2\$s"),
+    TEXT_OPEN_BRACE("A '{' at position %1\$s is never closed"),
+    TEXT_NOT_NUMBER("'{%1\$s}' at position %2\$s: '%3\$s' is not a number from 0 to 65535"),
+    TEXT_FIRST_VALUE("'{%1\$s}' at position %2\$s: {%3\$s} needs a first value from 0 to 255"),
+    TEXT_COMMAND_WORD("'{%1\$s}' at position %2\$s: {CMD} needs the command word first"),
+    TEXT_UNKNOWN_COMMAND("'{%1\$s}' at position %2\$s: unknown command '%3\$s'"),
+    TEXT_NO_MESSAGE("No message %1\$s (the bank has %2\$s)"),
+    TEXT_PACKED("This message is stored packed (9-bit codes): it cannot hold {commands} or codes above 01FE"),
+    NAME_ERROR("Name: %1\$s"),
+    SCRIPT_LINE("Line %1\$s: %2\$s"),
+    SCRIPT_BAD_LABEL("'%1\$s' is not a label (use script_N, function_N or action_N)"),
+    SCRIPT_ACTION_NOT_ENDED("An action list must end with End before '%1\$s'"),
+    SCRIPT_LAST_ACTION_NOT_ENDED("The last action list must end with End"),
+    SCRIPT_PAD_COUNT(".pad needs a byte count"),
+    SCRIPT_UNKNOWN_COMMAND("unknown command '%1\$s'"),
+    SCRIPT_END_COUNT("End takes at most a count"),
+    SCRIPT_MOVE_ARGS("Move needs a movement id and a count, 0 to 65535"),
+    SCRIPT_UNKNOWN_MOVEMENT("unknown movement '%1\$s' (inside a movement list, which ends with End)"),
+    SCRIPT_REPEAT_COUNT("%1\$s takes one repeat count, 0 to 65535"),
+    SCRIPT_MISSING_PARAMETER("%1\$s needs another parameter (%2\$s)"),
+    SCRIPT_NOT_LABEL("%1\$s: '%2\$s' is not a label"),
+    SCRIPT_NOT_NUMBER("%1\$s: '%2\$s' is not a number"),
+    SCRIPT_TOO_BIG("%1\$s: %2\$s does not fit in %3\$s byte(s)"),
+    SCRIPT_PARAMETER_COUNT("%1\$s takes %2\$s parameter(s), got %3\$s"),
+    SCRIPT_FILE_NOT_SCRIPT("Script file %1\$s is not a script"),
+    PROJECT_EXISTS("%1\$s already contains a foxhg project"),
+    PROJECT_CANNOT_CREATE("Cannot create project in %1\$s: %2\$s"),
+    PROJECT_NOT_ONE("%1\$s is not a foxhg project"),
+    PROJECT_NOT_ONE_NO_FILE("%1\$s is not a foxhg project (no %2\$s)"),
+    PROJECT_CANNOT_UPDATE("Cannot update project %1\$s: %2\$s"),
+    PROJECT_BAD_ROM("%1\$s is not a ROM foxhg can read: %2\$s"),
+    PROJECT_OUTSIDE_FOLDER("Refusing to save '%1\$s': it lies outside the project folder"),
+    PROJECT_CANNOT_SAVE("Cannot save project to %1\$s: %2\$s"),
+    PROJECT_NO_ROM_LINE("%1\$s has no rom= line"),
+    PROJECT_ROM_GONE("The ROM %1\$s of this project no longer exists"),
+    PROJECT_CANNOT_OPEN_ROM("Cannot open the ROM %1\$s of this project: %2\$s"),
+    PROJECT_CANNOT_READ("Cannot read project %1\$s: %2\$s"),
+    FILE_CANNOT_READ("Cannot read %1\$s: %2\$s"),
+    FILE_CANNOT_WRITE("Cannot write %1\$s: %2\$s"),
+    FOLDER_CANNOT_WRITE("Cannot write the folder %1\$s"),
+    FOLDER_NOT_EMPTY("%1\$s already exists and is not empty"),
+    FILE_MISSING("%1\$s does not exist"),
+    ROM_TOO_SHORT("Not a DS ROM: header needs %1\$s bytes, got %2\$s"),
+    ROM_BAD_GAME_CODE("Not a DS ROM: invalid game code at 0x0C"),
+    ROM_BAD_UNIT_CODE("Not a DS ROM: unexpected unit code %1\$s at 0x12"),
+    ROM_NO_OVERLAY("The ROM has no overlay %1\$s"),
+    ROM_NO_FILE("The ROM has no file '%1\$s'"),
+    ROM_HAS_NO("The ROM has no %1\$s"),
+    OVERLAY_SIZE("Overlay %1\$s must stay %2\$s bytes, got %3\$s"),
+    SAVE_SIZE("A save file is %1\$s bytes (or %2\$s with the DeSmuME footer), this one is %3\$s"),
+    SAVE_NO_GENERAL_BLOCK("The save has no sound general block"),
+    SAVE_NO_STORAGE_BLOCK("The save has no sound storage block"),
+    SAVE_PARTY_SLOT("Party slot %1\$s: %2\$s"),
+    SAVE_BOX_SLOT("Box %1\$s, slot %2\$s: %3\$s"),
+    SAVE_POKEMON_CHECKSUM("The checksum of this Pokémon does not fit its data"),
+    SAVE_NAME_EMPTY("The name cannot be empty"),
+    SAVE_NAME_LENGTH("A player's name has at most %1\$s characters"),
+    SAVE_NICKNAME_LENGTH("A nickname has at most 10 characters"),
+    SAVE_BOX_NAME_EMPTY("A box name cannot be empty"),
+    SAVE_BOX_NAME_LENGTH("A box name has at most %1\$s characters"),
+    SAVE_MONEY("Money is 0 to %1\$s"),
+    SAVE_PLAY_TIME("The play time is up to 999 hours, minutes and seconds up to 59"),
+    SAVE_BAG_FULL("%1\$s holds at most %2\$s different items"),
+    SAVE_BAG_QUANTITY("%1\$s holds 1 to %2\$s of an item"),
+    SAVE_BAG_TWICE("An item is in %1\$s twice"),
+    SPECIES_MISSING("Species %1\$s does not exist (1 to %2\$s)"),
+    ITEM_MISSING_RANGE("Item %1\$s does not exist (1 to %2\$s)"),
+    ITEM_MISSING("Item %1\$s does not exist"),
+    WALLPAPER_MISSING("Wallpaper %1\$s does not exist"),
+    QUANTITY_RANGE("A quantity is 1 to %1\$s"),
+    LEVEL_RANGE("A level is 1 to 100"),
+    STARTER_SPECIES_RANGE("Starter species must be 1 to %1\$s"),
+    STARTER_LEVEL_RANGE("The starter level must be 1 to 100"),
+    STARTER_ITEM_RANGE("The starter held item must be an item of 0 to 255 (the game stores one byte)"),
+    ROAMER_LEVEL_RANGE("%1\$s's level must be 1 to 100"),
+    STATIC_SPECIES_FROM_VARIABLE("This script takes the species from a variable; edit the script instead"),
+    STATIC_COMMAND_GONE("The script changed: the command is gone"),
+    STATIC_ASSIGNMENT_GONE("The script changed: the assignment is gone"),
+    STATIC_LEVEL_GONE("The script changed: the level is gone"),
+    STATIC_LEVEL_ASSIGNMENT_GONE("The script changed: the level assignment is gone"),
+    GROUND_NOT_BALL("Script %1\$s is not an item ball"),
+    GROUND_LAST_BALL("The last item ball stays"),
+    GROUND_TOO_MANY("The game finds item balls only up to script %1\$s"),
+    MART_NEEDS_EXPANSION("A mart is longer than its place in the ARM9: apply the ARM9 expansion patch in the ROM toolbox first"),
+    TRAINER_NONE_TO_COPY("There is no trainer %1\$s to copy (0 to %2\$s)"),
+    CLASS_NONE_TO_COPY("There is no class %1\$s to copy (0 to %2\$s)"),
+    CLASS_GENDER("Gender is 0 male, 1 female or 2 neither"),
+    CLASS_PRIZE("The prize multiplier is a 16 bit number"),
+    CLASS_MUSIC("The eye-contact music is a sequence number of 16 bits"),
+    CLASS_NEEDS_EXPANSION("A new class needs the synthetic overlay: apply the ARM9 expansion patch in the ROM toolbox first"),
+    CLASS_MOST("The game keeps the class in a byte and the prize rows in a counter of 8 bits: the most classes are %1\$s"),
+    MUSIC_NEEDS_EXPANSION("A table with another row count needs the synthetic overlay: apply the ARM9 expansion patch in the ROM toolbox first"),
+    PATCH_APPLIED("\"%1\$s\" is already applied"),
+    PATCH_NOT_APPLIED("\"%1\$s\" is not applied"),
+    PATCH_CANNOT_TURN_OFF("\"%1\$s\" can not be turned off"),
+    RULE_RANGE("%1\$s is %2\$s to %3\$s"),
+    RULE_DISAGREES("%1\$s: the places hold different values %2\$s; set one value to make them agree"),
+}
+
+/** An error as its [code] and the values that go into its text. An argument can be another [FoxResult.Err]: the reason inside this one. */
+data class FoxError(val code: FoxErrorCode, val args: List<Any?>) {
+    /** The text in English. */
+    val message: String
+        get() = PLACEHOLDER.replace(code.template) { m ->
+            when (val arg = args.getOrNull(m.groupValues[1].toInt() - 1)) {
+                null -> "?"
+                is FoxResult.Err -> arg.message
+                else -> arg.toString()
+            }
+        }
+
+    private companion object {
+        val PLACEHOLDER = Regex("""%(\d+)\${'$'}s""")
+    }
+}
+
+/** An [FoxResult.Err] the app can translate: [code] with its [args]. */
+fun foxErr(code: FoxErrorCode, vararg args: Any?): FoxResult.Err = FoxError(code, args.toList()).let { FoxResult.Err(it.message, it) }

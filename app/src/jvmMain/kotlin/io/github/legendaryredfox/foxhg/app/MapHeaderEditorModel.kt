@@ -33,7 +33,7 @@ class MapHeaderEditorModel(private val project: RomProject, private val onChange
     init {
         when (val loaded = MapHeaderTable.load(project)) {
             is FoxResult.Ok -> headers = loaded.value
-            is FoxResult.Err -> loadError = loaded.message
+            is FoxResult.Err -> loadError = loaded.text()
         }
     }
 
@@ -69,7 +69,7 @@ class MapHeaderEditorModel(private val project: RomProject, private val onChange
                 version++
                 onChanged()
             }
-            is FoxResult.Err -> loadError = saved.message
+            is FoxResult.Err -> loadError = saved.text()
         }
     }
 
@@ -83,7 +83,7 @@ class MapHeaderEditorModel(private val project: RomProject, private val onChange
                 version++
                 onChanged()
             }
-            is FoxResult.Err -> loadError = saved.message
+            is FoxResult.Err -> loadError = saved.text()
         }
     }
 

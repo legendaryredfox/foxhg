@@ -26,6 +26,12 @@ enum class AppLanguage(val tag: String, val nativeName: String, val language: St
             ?: entries.firstOrNull { it != SYSTEM && it.language == system.language }
             ?: ENGLISH
 
+    /** Makes the resource library read this language from now on: it looks at the JVM's default locale. Numbers keep a plain format. */
+    fun apply() {
+        Locale.setDefault(Locale.forLanguageTag(resolved().tag))
+        Locale.setDefault(Locale.Category.FORMAT, Locale.ROOT)
+    }
+
     companion object {
         private val operatingSystem: Locale = Locale.getDefault()
 
@@ -45,9 +51,6 @@ enum class AppLanguage(val tag: String, val nativeName: String, val language: St
 @Composable
 fun ProvideAppLanguage(language: AppLanguage, content: @Composable () -> Unit) {
     val resolved = language.resolved()
-    remember(resolved) {
-        Locale.setDefault(Locale.forLanguageTag(resolved.tag))
-        Locale.setDefault(Locale.Category.FORMAT, Locale.ROOT)
-    }
+    remember(resolved) { language.apply() }
     key(resolved) { content() }
 }

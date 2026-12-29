@@ -1,6 +1,8 @@
 package io.github.legendaryredfox.foxhg.core.data.roamer
 
+import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.foxErr
 import io.github.legendaryredfox.foxhg.core.project.RomProject
 
 /** One roaming legendary: the species and level the game gives it when `CreateRoamer` starts it. */
@@ -23,7 +25,7 @@ data class Roamers(val roamers: List<Roamer>) {
     fun applyTo(arm9: ByteArray): FoxResult<ByteArray> {
         val at = RoamerCode.find(arm9) ?: return FoxResult.Err("The roamer code was not found in the ARM9 (it may be changed by another tool)")
         for ((i, r) in roamers.withIndex()) {
-            if (r.level !in 1..100) return FoxResult.Err("${NAMES[i]}'s level must be 1 to 100")
+            if (r.level !in 1..100) return foxErr(FoxErrorCode.ROAMER_LEVEL_RANGE, NAMES[i])
             if (!canHold(i, r.species)) return FoxResult.Err("${NAMES[i]}'s place in the code can not hold species ${r.species}: ${LIMITS[i]}")
         }
         val out = arm9.copyOf()

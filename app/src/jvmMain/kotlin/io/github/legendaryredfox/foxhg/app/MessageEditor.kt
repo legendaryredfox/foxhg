@@ -113,7 +113,7 @@ class MessageEditorModel(project: RomProject, onChanged: () -> Unit = {}) {
         val a = archive ?: return
         when (val r = a.withText(messageIndex, text)) {
             is FoxResult.Ok -> { draftError = null; if (r.value != a) banks.update { r.value } }
-            is FoxResult.Err -> draftError = r.message
+            is FoxResult.Err -> draftError = r.text()
         }
     }
 
