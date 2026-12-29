@@ -1,6 +1,7 @@
 package io.github.legendaryredfox.foxhg.core.emulator
 
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.data.personal.PersonalTable
 import io.github.legendaryredfox.foxhg.core.data.mart.Marts
 import io.github.legendaryredfox.foxhg.core.emulator.EmulatorSupport.romPath
 import io.github.legendaryredfox.foxhg.core.nds.FileRomSink
@@ -22,6 +23,13 @@ object MartInGame {
             FileRomSink(target).use { sink -> check(project.build(sink) is FoxResult.Ok) { "build failed" } }
         }
         return target
+    }
+
+    /** Takes the wild held items from species [species]: a Rattata can hold a Chilan Berry, which halves the damage of a Tackle and hides a critical hit. */
+    fun withoutWildItems(project: RomProject, species: Int) {
+        val table = (PersonalTable.load(project) as FoxResult.Ok).value
+        val edited = table.with(species, table.records[species].copy(heldItemCommon = 0, heldItemRare = 0))
+        check(edited.save(project) is FoxResult.Ok)
     }
 
     /** Boots [rom] with the save [save], opens the buy list of the clerk next to the player, saves a picture as [picture] and runs [check] on the open game. */

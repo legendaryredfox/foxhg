@@ -27,20 +27,18 @@ internal object HpBarInGame {
     /** The rows of the two HP bars on the top screen (enemy at the top left, player at the right), as x range and y of the bar. */
     private val BARS = listOf(Triple(46..100, 43, 0), Triple(196..252, 119, 0))
 
+    /** Turns to play before giving up: Tackle can miss (95%), and a bar that moves less than 3 pixels does not tell the speed. */
+    private const val TURNS = 4
+
     /** The first drain of an HP bar after Tackle was picked, at [shift]; null when the saved game is missing or no bar moved. */
     fun drain(shift: Int, fastPatch: Boolean = false): Drain? {
-        // Tackle can miss (95%) and the random numbers follow the clock of the host: try again a little later in the game, a few times
-        for (attempt in 0..3) drainOnce(shift, fastPatch, attempt * 13)?.let { return it }
-        return null
-    }
-
-    private fun drainOnce(shift: Int, fastPatch: Boolean, delay: Int): Drain? {
         if (!EmulatorSaves.available("party")) return null
         val work = Files.createTempDirectory("foxhg-hpbar")
         try {
             val rom = MartInGame.build(work, "hpbar.nds") { project ->
                 if (fastPatch) check(FastHpBarPatch.apply(project) is FoxResult.Ok)
                 else check(HpBarSpeed.save(project, HpBarSpeed(shift)) is FoxResult.Ok)
+                MartInGame.withoutWildItems(project, species = 19)
                 val scripts = (ScriptEntry.load(project) as FoxResult.Ok).value
                 val file = (scripts.records[851] as ScriptEntry.Script).file
                 val lines = ScriptText.toText(file).lines().toMutableList()
@@ -52,31 +50,41 @@ internal object HpBarInGame {
             }
             EmulatorSaves.install("party", rom, work.resolve("saves"))
             EmulatorDriver(rom, work.resolve("saves")).use { emu ->
-                emu.run(EmulatorSaves.OPEN_BUY_LIST_SCRIPT + ",s${1200 + delay},A,s120,A,s120,A")
-                val seen = ArrayList<List<Int>>().also { it += fills(emu) }
-                val moves = ArrayList<Int>()
-                for (frame in 1..3000) {
-                    emu.step(1)
-                    seen += fills(emu)
-                    if (seen.last() != seen[seen.size - 2]) moves += frame
-                    if (frame == 60) { Files.createDirectories(MartInGame.shotDir); emu.savePicture(MartInGame.shotDir.resolve("hpbar-shift$shift${if (fastPatch) "-patch" else ""}.png")) }
+                emu.run(EmulatorSaves.OPEN_BUY_LIST_SCRIPT + ",s1200,A,s120,A,s120,A")
+                // another turn of the same battle, never a second boot: a second core in one process can crash (docs/formats.md)
+                for (turn in 1..TURNS) {
+                    if (turn > 1) emu.run("A,s120,A")
+                    firstDrain(emu, shift, fastPatch)?.let { return it }
                 }
-                // a drain: changes that follow each other less than 12 frames apart; the first one that moved a bar by 3 pixels or more
-                // (a miss or a tiny hit would not tell the speed)
-                val bursts = ArrayList<List<Int>>()
-                var current = ArrayList<Int>()
-                for (m in moves) { if (current.isNotEmpty() && m - current.last() >= 12) { bursts += current; current = ArrayList() }; current += m }
-                if (current.isNotEmpty()) bursts += current
-                val drains = bursts.map { burst ->
-                    Drain(burst.size, burst.last() - burst.first(), seen[burst.first() - 1].indices.sumOf { abs(seen[burst.last()][it] - seen[burst.first() - 1][it]) }, burst.first())
-                }
-                val drain = drains.firstOrNull { it.pixels >= 3 }
-                println("HPBAR shift $shift${if (fastPatch) " (Faster HP bars patch)" else ""}: first drain ${drain?.let { "at frame ${it.start}: ${it.steps} steps over ${it.span} frames, ${it.pixels} pixels (${it.framesPerStep} frames per step)" }}; all changes $moves")
-                return drain
+                return null
             }
         } finally {
             work.toFile().deleteRecursively()
         }
+    }
+
+    /** Watches the bars for the 3000 frames a turn takes at most. */
+    private fun firstDrain(emu: EmulatorDriver, shift: Int, fastPatch: Boolean): Drain? {
+        val seen = ArrayList<List<Int>>().also { it += fills(emu) }
+        val moves = ArrayList<Int>()
+        for (frame in 1..3000) {
+            emu.step(1)
+            seen += fills(emu)
+            if (seen.last() != seen[seen.size - 2]) moves += frame
+            if (frame == 60) { Files.createDirectories(MartInGame.shotDir); emu.savePicture(MartInGame.shotDir.resolve("hpbar-shift$shift${if (fastPatch) "-patch" else ""}.png")) }
+        }
+        // a drain: changes that follow each other less than 12 frames apart; the first one that moved a bar by 3 pixels or more
+        // (a miss or a tiny hit would not tell the speed)
+        val bursts = ArrayList<List<Int>>()
+        var current = ArrayList<Int>()
+        for (m in moves) { if (current.isNotEmpty() && m - current.last() >= 12) { bursts += current; current = ArrayList() }; current += m }
+        if (current.isNotEmpty()) bursts += current
+        val drains = bursts.map { burst ->
+            Drain(burst.size, burst.last() - burst.first(), seen[burst.first() - 1].indices.sumOf { abs(seen[burst.last()][it] - seen[burst.first() - 1][it]) }, burst.first())
+        }
+        val drain = drains.firstOrNull { it.pixels >= 3 }
+        println("HPBAR shift $shift${if (fastPatch) " (Faster HP bars patch)" else ""}: first drain ${drain?.let { "at frame ${it.start}: ${it.steps} steps over ${it.span} frames, ${it.pixels} pixels (${it.framesPerStep} frames per step)" }}; all changes $moves")
+        return drain
     }
 
     /** How many pixels of each bar's row are bar colored (green, yellow or red), the enemy bar then the player's. */

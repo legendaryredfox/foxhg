@@ -45,6 +45,7 @@ class CriticalHitInGameEmulatorTest {
         try {
             val rom = MartInGame.build(work, "crit.nds") { project ->
                 check(BattleRules.write(project, BattleRules.byId("crit-stage-0")!!, 1) is FoxResult.Ok)
+                MartInGame.withoutWildItems(project, species = 19)
                 val scripts = (ScriptEntry.load(project) as FoxResult.Ok).value
                 val file = (scripts.records[851] as ScriptEntry.Script).file
                 val lines = ScriptText.toText(file).lines().toMutableList()
