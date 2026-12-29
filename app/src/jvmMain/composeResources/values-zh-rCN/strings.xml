@@ -370,6 +370,11 @@
     <string name="tm_hm_bulk_cannot">不能学会</string>
     <string name="tm_hm_bulk_remove_from_family">从进化族中移除</string>
     <string name="tm_hm_bulk_teach_to_family">教给进化族</string>
+    <string name="tm_hm_bulk_copy_from">复制所有学习器，来源</string>
+    <string name="tm_hm_bulk_keep_own">保留原本可学会的</string>
+    <string name="tm_hm_bulk_copy_to_shown">复制到所有显示的宝可梦</string>
+    <string name="tm_hm_bulk_copy_to_family">复制到其进化族</string>
+    <string name="tm_hm_bulk_copied_to_x">已更改 %1$s。</string>
     <string name="mart_search_marts_or_items">搜索商店或道具…</string>
     <string name="mart_items_by_badges">按徽章的道具</string>
     <string name="mart_the_clerk_of_the_ordinary_pok_mart">普通宝可梦商店的店员会出售所有等级不高于玩家等级的道具：0枚徽章为等级1，1至2枚为等级2，3至4枚为等级3，5至6枚为等级4，7枚为等级5，8枚为等级6</string>

@@ -549,6 +549,40 @@ class ListEditorsUiEndToEndTest {
     }
 
     @Test
+    fun copyingTheMachinesOfOneSpeciesToOthersOnTheTmHmScreen() = withHeartGoldApp { model, project ->
+        val table = { (PersonalTable.load(project) as FoxResult.Ok).value }
+        val machines = { species: Int -> (0 until TmHmBulk.MACHINES).filter { table().records[species].learnsTmHm(it) }.toSet() }
+        val before = table()
+        val own = machines(10)
+        open("TM/HM compatibility")
+        onNodeWithTag("search:Search species…").performTextInput("caterpie")
+        waitForIdle()
+        onNodeWithTag("picker:Copy machines from").performClick()
+        waitForIdle()
+        onAllNodesWithTag("search:Search…").onLast().performTextInput("PIKACHU")
+        waitForIdle()
+        onAllNodesWithText("PIKACHU").onLast().performClick()
+        waitForIdle()
+        onNodeWithTag("tmhm-keep").performClick()
+        onNodeWithTag("tmhm-copy-shown").performClick()
+        waitForIdle()
+        assertTrue(machines(25).isNotEmpty() && machines(25) != own)
+        assertEquals(own + machines(25), machines(10), "Caterpie keeps its own machines and gains Pikachu's")
+        onNodeWithText("Changed 1 species.").assertExists()
+
+        onNodeWithTag("tmhm-keep").performClick()
+        onNodeWithTag("tmhm-copy-family").performClick()
+        waitForIdle()
+        assertEquals(List(3) { machines(25) }, listOf(25, 26, 172).map(machines), "Pichu and Raichu end up with exactly Pikachu's machines")
+        val changed = setOf(10, 26, 172)
+        assertTrue(before.records.indices.all { it in changed || before.records[it] == table().records[it] }, "other species stay")
+
+        buildAndReopen(model) { rebuilt ->
+            assertEquals(table().records, (PersonalTable.load(rebuilt) as FoxResult.Ok).value.records)
+        }
+    }
+
+    @Test
     fun editingTrainerBattleFlagsInBulkOnItsScreen() = withHeartGoldApp { model, project ->
         val table = { (TrainerTable.load(project) as FoxResult.Ok).value }
         val before = table()

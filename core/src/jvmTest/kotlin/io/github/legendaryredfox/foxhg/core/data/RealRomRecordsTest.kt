@@ -420,6 +420,19 @@ class RealRomRecordsTest {
     }
 
     @Test
+    fun tmHmCsvCarriesOnlyTheMachinesOverTheRealRecords() = withProject { project ->
+        val records = PersonalTable.load(project).ok().records
+        val csv = PersonalData.MACHINES_CSV.export(records) { "" }
+        assertEquals(2 + TmHmBulk.MACHINES, csv.lines().first().split(',').size, "id, name and one column per machine")
+        assertEquals(records, PersonalData.MACHINES_CSV.import(csv, records).ok())
+
+        // The file of today over records whose machines are all cleared and one stat changed: the machines come back, the stat stays.
+        val cleared = records.map { r -> (0 until TmHmBulk.MACHINES).fold(r.copy(baseHp = 7)) { acc, m -> acc.withTmHm(m, false) } }
+        assertEquals(records.map { it.copy(baseHp = 7) }, PersonalData.MACHINES_CSV.import(csv, cleared).ok())
+        assertTrue(PersonalData.MACHINES_CSV.import("id,hp\r\n1,5\r\n", records) is FoxResult.Err, "a stat column is not part of this file")
+    }
+
+    @Test
     fun trainerFlagBulkEditsOnlyTheFlagAndSavesBack() = withProject { project ->
         val table = TrainerTable.load(project).ok()
         val doubles = TrainerFlagBulk.withFlagSet(table, TrainerFlagBulk.DOUBLE_BATTLE)

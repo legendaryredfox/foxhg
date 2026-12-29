@@ -374,6 +374,11 @@
     <string name="tm_hm_bulk_cannot">No puede</string>
     <string name="tm_hm_bulk_remove_from_family">Quitar de la familia</string>
     <string name="tm_hm_bulk_teach_to_family">Enseñar a la familia</string>
+    <string name="tm_hm_bulk_copy_from">Copiar todas las máquinas de</string>
+    <string name="tm_hm_bulk_keep_own">Conservar lo que ya aprenden</string>
+    <string name="tm_hm_bulk_copy_to_shown">Copiar a todas las mostradas</string>
+    <string name="tm_hm_bulk_copy_to_family">Copiar a su familia</string>
+    <string name="tm_hm_bulk_copied_to_x">Cambio en %1$s.</string>
     <string name="mart_search_marts_or_items">Buscar tiendas u objetos…</string>
     <string name="mart_items_by_badges">Objetos por medallas</string>
     <string name="mart_the_clerk_of_the_ordinary_pok_mart">El dependiente de las Tiendas Poké comunes vende todo objeto cuyo nivel sea igual o menor que el del jugador: 0 medallas es nivel 1, 1 a 2 nivel 2, 3 a 4 nivel 3, 5 a 6 nivel 4, 7 nivel 5, 8 nivel 6</string>

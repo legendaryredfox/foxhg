@@ -374,6 +374,11 @@
     <string name="tm_hm_bulk_cannot">Cannot</string>
     <string name="tm_hm_bulk_remove_from_family">Remove from family</string>
     <string name="tm_hm_bulk_teach_to_family">Teach to family</string>
+    <string name="tm_hm_bulk_copy_from">Copy all machines from</string>
+    <string name="tm_hm_bulk_keep_own">Keep what they already learn</string>
+    <string name="tm_hm_bulk_copy_to_shown">Copy to all shown</string>
+    <string name="tm_hm_bulk_copy_to_family">Copy to its family</string>
+    <string name="tm_hm_bulk_copied_to_x">Changed %1$s.</string>
     <string name="mart_search_marts_or_items">Search marts or items…</string>
     <string name="mart_items_by_badges">Items by badges</string>
     <string name="mart_the_clerk_of_the_ordinary_pok_mart">The clerk of the ordinary Poké Marts sells every item whose tier is at or below the player's: 0 badges is tier 1, 1 to 2 tier 2, 3 to 4 tier 3, 5 to 6 tier 4, 7 tier 5, 8 tier 6</string>

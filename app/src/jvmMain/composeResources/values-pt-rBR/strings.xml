@@ -374,6 +374,11 @@
     <string name="tm_hm_bulk_cannot">Não aprende</string>
     <string name="tm_hm_bulk_remove_from_family">Remover da família</string>
     <string name="tm_hm_bulk_teach_to_family">Ensinar à família</string>
+    <string name="tm_hm_bulk_copy_from">Copiar todas as máquinas de</string>
+    <string name="tm_hm_bulk_keep_own">Manter o que já aprendem</string>
+    <string name="tm_hm_bulk_copy_to_shown">Copiar para todas as exibidas</string>
+    <string name="tm_hm_bulk_copy_to_family">Copiar para a família</string>
+    <string name="tm_hm_bulk_copied_to_x">Mudança em %1$s.</string>
     <string name="mart_search_marts_or_items">Buscar lojas ou itens…</string>
     <string name="mart_items_by_badges">Itens por insígnias</string>
     <string name="mart_the_clerk_of_the_ordinary_pok_mart">O atendente das Poké Marts comuns vende todo item cujo nível seja igual ou menor que o do jogador: 0 insígnias é nível 1, 1 a 2 nível 2, 3 a 4 nível 3, 5 a 6 nível 4, 7 nível 5, 8 nível 6</string>

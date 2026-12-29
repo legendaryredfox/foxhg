@@ -92,6 +92,17 @@ data class PersonalData(
     companion object {
         const val SIZE = 44
 
+        /** One 0 or 1 column per TM and HM (`tm01` to `tm92`, `hm01` to `hm08`). */
+        private val machineColumns: List<CsvColumn<PersonalData>> by lazy {
+            (0 until TmHmBulk.MACHINES).map { m ->
+                val name = if (m < 92) "tm%02d".format(m + 1) else "hm%02d".format(m - 91)
+                CsvColumn(name, 0..1, { if (it.learnsTmHm(m)) 1 else 0 }, { r, v -> r.withTmHm(m, v == 1) })
+            }
+        }
+
+        /** CSV of the TM and HM compatibility alone, one row per species; everything else in the record stays as it is on import. */
+        val MACHINES_CSV: RecordCsv<PersonalData> by lazy { RecordCsv(machineColumns) }
+
         /**
          * CSV columns of the personal data: the stats, types, catch rate, EV yield, held items, gender, hatching, friendship, growth rate, egg
          * groups, abilities, flee rate, dex colour and flip, then one 0 or 1 column per TM and HM (`tm01` to `tm92`, `hm01` to `hm08`).
@@ -130,10 +141,7 @@ data class PersonalData(
                     col("safari_flee_rate", 0..255, { it.safariFleeRate }, { r, v -> r.copy(safariFleeRate = v) }),
                     col("dex_color", 0..127, { it.color }, { r, v -> r.copy(color = v) }),
                     col("flip", 0..1, { if (it.flip) 1 else 0 }, { r, v -> r.copy(flip = v == 1) }),
-                ) + (0 until 100).map { m ->
-                    val name = if (m < 92) "tm%02d".format(m + 1) else "hm%02d".format(m - 91)
-                    col(name, 0..1, { if (it.learnsTmHm(m)) 1 else 0 }, { r, v -> r.withTmHm(m, v == 1) })
-                },
+                ) + machineColumns,
             )
         }
 

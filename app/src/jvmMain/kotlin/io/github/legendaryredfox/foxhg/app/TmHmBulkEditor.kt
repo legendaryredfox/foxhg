@@ -1,9 +1,12 @@
 package io.github.legendaryredfox.foxhg.app
 
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import io.github.legendaryredfox.foxhg.app.resources.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,6 +33,7 @@ import io.github.legendaryredfox.foxhg.app.ui.SearchBox
 import io.github.legendaryredfox.foxhg.app.ui.ToggleChip
 import io.github.legendaryredfox.foxhg.core.FoxResult
 import io.github.legendaryredfox.foxhg.core.data.evolution.EvolutionData
+import io.github.legendaryredfox.foxhg.core.data.personal.PersonalData
 import io.github.legendaryredfox.foxhg.core.data.personal.PersonalTable
 import io.github.legendaryredfox.foxhg.core.data.personal.TmHmBulk
 import io.github.legendaryredfox.foxhg.core.data.tmhm.TmHmTable
@@ -46,6 +50,16 @@ class TmHmBulkEditorModel(private val project: RomProject, private val onChanged
         private set
     var machine: Int by mutableIntStateOf(0)
     var search: String by mutableStateOf("")
+
+    /** The species whose machines [copyTo] gives to others. */
+    var source: Int by mutableIntStateOf(1)
+
+    /** Whether [copyTo] only adds machines, leaving the ones a species already learns. */
+    var keepOwn: Boolean by mutableStateOf(false)
+
+    /** How many species the last [copyTo] changed; null before the first one. */
+    var copied: Int? by mutableStateOf(null)
+        private set
     private val moves: TmHmTable? = (TmHmTable.load(project) as? FoxResult.Ok)?.value
 
     init {
@@ -64,6 +78,15 @@ class TmHmBulkEditorModel(private val project: RomProject, private val onChanged
         }
 
     fun label(species: Int): String = "%03d  %s".format(species, names?.species?.getOrNull(species) ?: "Form $species")
+
+    val records: List<PersonalData>
+        get() {
+            version // subscribe
+            return table?.records ?: emptyList()
+        }
+
+    /** Names of the species a picker offers, by record number. */
+    val speciesNames: List<String> get() = names?.species?.take(table?.records?.size ?: 0) ?: emptyList()
 
     /** Species matching the search text, by name or number. */
     fun rows(): List<Int> {
@@ -96,8 +119,18 @@ class TmHmBulkEditorModel(private val project: RomProject, private val onChanged
     }
 
     fun set(species: Collection<Int>, learns: Boolean) = change { TmHmBulk.set(it, machine, species, learns) }
+
+    /** Gives every species in [species] the machines of [source] (see [keepOwn]). */
+    fun copyTo(species: Collection<Int>) {
+        val before = records
+        change { TmHmBulk.copy(it, source, species, union = keepOwn) }
+        copied = records.indices.count { records[it] != before[it] }
+    }
+
+    fun replaceAll(edit: (List<PersonalData>) -> List<PersonalData>) = change { it.withAll(edit(it.records)) }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TmHmBulkEditor(model: TmHmBulkEditorModel, modifier: Modifier = Modifier) {
     model.error?.let {
@@ -116,6 +149,16 @@ fun TmHmBulkEditor(model: TmHmBulkEditorModel, modifier: Modifier = Modifier) {
             Text(stringResource(Res.string.tm_hm_bulk_x_shown, rows.size), style = MaterialTheme.typography.bodyMedium)
             OutlinedButton(onClick = { model.set(rows, true) }, modifier = Modifier.testTag("tmhm-all")) { Text(stringResource(Res.string.tm_hm_bulk_teach_to_all_shown)) }
             OutlinedButton(onClick = { model.set(rows, false) }, modifier = Modifier.testTag("tmhm-none")) { Text(stringResource(Res.string.tm_hm_bulk_remove_from_all_shown)) }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.Bottom) {
+            PickerField(stringResource(Res.string.tm_hm_bulk_copy_from), model.source, model.speciesNames, { model.source = it }, Modifier.width(240.dp), leading = { PokemonIcon(it, 22.dp) }, tag = "Copy machines from")
+            ToggleChip(stringResource(Res.string.tm_hm_bulk_keep_own), model.keepOwn, { model.keepOwn = it }, Modifier.testTag("tmhm-keep"))
+            OutlinedButton(onClick = { model.copyTo(rows) }, modifier = Modifier.testTag("tmhm-copy-shown")) { Text(stringResource(Res.string.tm_hm_bulk_copy_to_shown)) }
+            OutlinedButton(onClick = { model.copyTo(model.familyOf(model.source)) }, modifier = Modifier.testTag("tmhm-copy-family")) { Text(stringResource(Res.string.tm_hm_bulk_copy_to_family)) }
+            model.copied?.let { Text(stringResource(Res.string.tm_hm_bulk_copied_to_x, pluralStringResource(Res.plurals.plural_species, it, it)), style = MaterialTheme.typography.bodySmall) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            CsvButtons(PersonalData.MACHINES_CSV, stringResource(Res.string.editor_tmhm_bulk), { model.records }, { model.names?.species?.getOrNull(it) ?: "" }, model::replaceAll)
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             items(rows, key = { it }) { species ->
