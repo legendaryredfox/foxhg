@@ -5,6 +5,7 @@ import io.github.legendaryredfox.foxhg.core.nds.ByteArrayRomSink
 import io.github.legendaryredfox.foxhg.core.nds.ByteArrayRomSource
 import io.github.legendaryredfox.foxhg.core.nds.NdsRom
 import io.github.legendaryredfox.foxhg.core.testing.SyntheticRom
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -191,13 +192,79 @@ class RomProjectTest {
         for (v in 1..5) { p.write("a/two", ByteArray(300) { v.toByte() }); now[0] += 5000 }
         val full = p.historySnapshot()
         assertEquals(5, full.undo.size)
-        val small = full.trimmed(1300) // each step holds 600 bytes: two fit
+        val small = full.trimmed(1400) // each step holds 600 bytes and 64 for the range: two fit
         assertEquals(2, small.undo.size)
-        assertContentEquals(ByteArray(300) { 5 }, small.undo.last().single().after)
+        assertContentEquals(ByteArray(300) { 5 }, small.undo.last().single().delta.hunks.single().after)
         val bytes = small.toBytes()
         val back = (UndoSnapshot.parse(bytes) as FoxResult.Ok).value
         assertEquals(2, back.undo.size)
         assertIs<FoxResult.Err>(UndoSnapshot.parse(bytes.copyOf(bytes.size - 5)))
+        for (i in bytes.indices step 7) {
+            val damaged = bytes.copyOf().also { it[i] = (it[i] + 1).toByte() }
+            assertIs<FoxResult.Err>(UndoSnapshot.parse(damaged), "byte $i")
+        }
+    }
+
+    @Test
+    fun theJournalStaysWithinItsBudgetAndKeepsTheNewestStep() {
+        val (p, now) = clocked()
+        p.maxHistoryBytes = 1400 // each step holds 600 bytes and 64 for the range: two fit
+        for (v in 3..7) { p.write("a/two", ByteArray(300) { v.toByte() }); now[0] += 5000 }
+        p.undo(); p.undo()
+        assertFalse(p.canUndo, "the older steps are gone")
+        assertContentEquals(ByteArray(300) { 5 }, p.read("a/two"))
+        p.redo(); p.redo()
+        assertContentEquals(ByteArray(300) { 7 }, p.read("a/two"))
+        p.maxHistoryBytes = 10
+        p.write("a/two", ByteArray(300) { 9 })
+        p.undo()
+        assertContentEquals(ByteArray(300) { 7 }, p.read("a/two"), "a step over the budget can still be undone")
+        assertFalse(p.canUndo)
+    }
+
+    @Test
+    fun aHistoryIsDroppedWhenAnOlderFileOrTheRomChanged() {
+        val (p, now) = clocked()
+        p.write("a/one", ByteArray(100) { 9 })
+        now[0] += 5000
+        p.write("a/two", ByteArray(300) { 9 })
+        val snapshot = p.historySnapshot()
+        val olderChanged = project()
+        olderChanged.write("a/one", ByteArray(100) { 5 })
+        olderChanged.write("a/two", ByteArray(300) { 9 })
+        assertFalse(olderChanged.restoreHistory(snapshot), "the file of the older step is not what it was")
+        val otherRom = SyntheticRom.build(listOf("one" to ByteArray(100) { 4 }, "two" to ByteArray(300) { 2 }))
+        val relinked = (RomProject.open(ByteArrayRomSource(otherRom), p.editedFiles()) as FoxResult.Ok).value
+        assertFalse(relinked.restoreHistory(snapshot), "the ROM's own file is not what it was")
+    }
+
+    @Test
+    fun undoAndRedoOfRandomEditsMatchWholeCopies() {
+        val random = Random(4)
+        repeat(40) {
+            val (p, now) = clocked()
+            fun state() = listOf("a/one", "a/two").map { p.read(it)!!.toList() to p.isEdited(it) }
+            val states = arrayListOf(state())
+            repeat(30) {
+                val path = listOf("a/one", "a/two").random(random)
+                when (random.nextInt(8)) {
+                    0 -> p.revert(path)
+                    1 -> p.revertAll()
+                    else -> {
+                        val bytes = p.read(path)!!
+                        val at = random.nextInt(0, bytes.size + 1)
+                        val grown = bytes.copyOfRange(0, at) + random.nextBytes(random.nextInt(0, 5)) + bytes.copyOfRange(minOf(bytes.size, at + random.nextInt(0, 5)), bytes.size)
+                        p.write(path, grown)
+                    }
+                }
+                now[0] += 5000
+                if (state() != states.last()) states += state()
+            }
+            for (i in states.indices.reversed().drop(1)) { p.undo(); assertEquals(states[i], state()) }
+            assertFalse(p.canUndo)
+            for (i in states.indices.drop(1)) { p.redo(); assertEquals(states[i], state()) }
+            assertFalse(p.canRedo)
+        }
     }
 
     @Test

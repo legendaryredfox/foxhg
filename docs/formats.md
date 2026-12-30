@@ -609,10 +609,16 @@ egg moves `a/2/2/9`, moves `a/0/1/1`, items `a/0/1/7`, scripts `a/0/1/2`, events
 
 ## Project folder: history.bin
 
-- `FHGH`, u32 version 1, u32 undo steps, u32 redo steps; then every undo step (oldest first) and every redo step (next redo last): u32
-  changes, each u8 kind (0 file, 1 ARM9, 2 overlay), the path (u16 length + UTF-8) or the overlay id (u32), then the bytes before and
-  after (u8 present, u32 length, bytes). Written when the project is saved explicitly or closed; deleted when the history is empty;
-  ignored when damaged or when the newest undo step does not end in the current file contents.
+- `FHGH`, u32 version 2, u32 states, u32 undo steps, u32 redo steps. A target is u8 kind (0 file, 1 ARM9, 2 overlay, 3 banner) and the
+  path (u16 length + UTF-8) or the overlay id (u32).
+- States, one per target the steps touch: target, u8 edited, u32 CRC-32 of its content when saved, u32 CRC-32 of the ROM's own content.
+- Then every undo step (oldest first) and every redo step (next redo last): u32 changes, each a target, u8 flags (bit 0 it was an edit
+  before, bit 1 it is one after), u32 ranges, each u32 offset, u32 length and the bytes before, u32 length and the bytes after.
+- Last a u32 CRC-32 of everything before it.
+- Steps hold the changed ranges, not the files (a painted tile of the 19,536,660-byte map archive is a range of a byte or two), so they only fit the
+  exact contents they were made for: the history is dropped when any state differs, when the file is damaged and when it is version 1
+  (whole files, written up to 0.7.0). The edits of the project are not in this file. The journal keeps at most 200 steps and 64 MB, in memory
+  and here. Written when the project is saved explicitly or closed; deleted when the history is empty.
 
 ## BDHC (walking surface, last section of a map file)
 

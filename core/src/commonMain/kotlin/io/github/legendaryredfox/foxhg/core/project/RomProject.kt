@@ -45,7 +45,8 @@ sealed interface EditTarget {
  * file path) and are applied by [build]. Editors read through [read], so they see their own unsaved changes.
  *
  * Every change is journaled, so [undo] and [redo] step back and forth through them. Successive writes to the same
- * target within [COALESCE_MILLIS] (typing in a field) count as one step.
+ * target within [COALESCE_MILLIS] (typing in a field) count as one step. The journal holds what changed, not the files, and
+ * drops its oldest steps beyond [MAX_STEPS] or [maxHistoryBytes].
  */
 class RomProject(
     val rom: NdsRom,
@@ -65,11 +66,19 @@ class RomProject(
     private val originalOverlays = HashMap<Int, FoxResult<ByteArray>>()
     private val originalArm9: FoxResult<ByteArray> by lazy { Arm9.decompressed(rom) }
 
-    private class Change(val target: EditTarget, val before: ByteArray?, val after: ByteArray?)
-    private class Step(val changes: List<Change>, val at: Long)
+    private class Step(val changes: List<UndoChange>, val at: Long) {
+        val size: Long = changes.sumOf { it.size }
+    }
 
     private val undoSteps = ArrayList<Step>()
     private val redoSteps = ArrayList<Step>()
+
+    /** The newest step while more writes can still join it, and what its target held before it. */
+    private var openStep: Step? = null
+    private var openStepBefore = ByteArray(0)
+
+    /** The most data the journal holds. The newest step stays whatever its size, so the last edit can always be undone. */
+    internal var maxHistoryBytes: Long = MAX_HISTORY_BYTES
     private val clockOrigin = TimeSource.Monotonic.markNow()
 
     /** Milliseconds for the journal's coalescing; tests replace it with a manual clock. */
@@ -88,28 +97,35 @@ class RomProject(
     /** The journal as data for `history.bin`, at most [maxBytes] of it. */
     @kotlin.jvm.Synchronized
     fun historySnapshot(maxBytes: Long = MAX_HISTORY_BYTES): UndoSnapshot =
-        UndoSnapshot(undoSteps.map { s -> s.changes.map { UndoChange(it.target, it.before, it.after) } }, redoSteps.map { s -> s.changes.map { UndoChange(it.target, it.before, it.after) } })
-            .trimmed(maxBytes)
+        UndoSnapshot(undoSteps.map { it.changes }, redoSteps.map { it.changes }, emptyList()).trimmed(maxBytes).let { kept ->
+            val targets = (kept.undo + kept.redo).flatten().mapTo(LinkedHashSet()) { it.target }
+            UndoSnapshot(kept.undo, kept.redo, targets.map { undoState(it) })
+        }
 
     /**
-     * Puts a saved journal back after the project was loaded. It is only taken when it fits the files: the newest undo
-     * step must end in what each of its targets is now (and the next redo step must start from it); otherwise the
-     * project was changed outside foxhg and the history is dropped. Returns whether it was taken.
+     * Puts a saved journal back after the project was loaded. It is only taken when every file it touches holds what it did
+     * when the journal was saved, in the project and in the ROM; otherwise the project was changed outside foxhg (or points
+     * at another ROM) and the history is dropped. Returns whether it was taken.
      */
     @kotlin.jvm.Synchronized
     fun restoreHistory(snapshot: UndoSnapshot): Boolean {
-        val lastUndo = snapshot.undo.lastOrNull()
-        val nextRedo = snapshot.redo.lastOrNull()
-        if (lastUndo != null && lastUndo.any { !same(stateOf(it.target), it.after) }) return false
-        if (nextRedo != null && nextRedo.any { !same(stateOf(it.target), it.before) }) return false
-        if (lastUndo == null && nextRedo == null) return false
+        if (snapshot.undo.isEmpty() && snapshot.redo.isEmpty()) return false
+        if (snapshot.states.any { undoState(it.target) != it }) return false
+        val known = snapshot.states.mapTo(HashSet()) { it.target }
+        if ((snapshot.undo + snapshot.redo).any { step -> step.any { it.target !in known } }) return false
         undoSteps.clear(); redoSteps.clear()
         // Restored steps are old: a new edit must not merge into them.
-        val old = Long.MIN_VALUE / 2
-        snapshot.undo.mapTo(undoSteps) { step -> Step(step.map { Change(it.target, it.before, it.after) }, old) }
-        snapshot.redo.mapTo(redoSteps) { step -> Step(step.map { Change(it.target, it.before, it.after) }, old) }
+        openStep = null
+        snapshot.undo.mapTo(undoSteps) { Step(it, 0) }
+        snapshot.redo.mapTo(redoSteps) { Step(it, 0) }
         historySavedVersion = historyVersion
         return true
+    }
+
+    private fun undoState(target: EditTarget): UndoState {
+        val edit = stateOf(target)
+        val original = Crc32.compute(originalOf(target))
+        return UndoState(target, edit != null, if (edit == null) original else Crc32.compute(edit), original)
     }
 
     val canUndo: Boolean get() = undoSteps.isNotEmpty()
@@ -126,7 +142,7 @@ class RomProject(
     fun undo(): List<EditTarget>? {
         val step = undoSteps.removeLastOrNull() ?: return null
         historyVersion++
-        step.changes.asReversed().forEach { setRaw(it.target, it.before) }
+        step.changes.asReversed().forEach { setRaw(it.target, if (it.editedBefore) it.delta.backward(contentOf(it.target)) else null) }
         redoSteps += step
         return step.changes.map { it.target }
     }
@@ -136,7 +152,7 @@ class RomProject(
     fun redo(): List<EditTarget>? {
         val step = redoSteps.removeLastOrNull() ?: return null
         historyVersion++
-        step.changes.forEach { setRaw(it.target, it.after) }
+        step.changes.forEach { setRaw(it.target, if (it.editedAfter) it.delta.forward(contentOf(it.target)) else null) }
         undoSteps += step
         return step.changes.map { it.target }
     }
@@ -175,7 +191,17 @@ class RomProject(
         EditTarget.Banner -> bannerEdit
     }
 
-    /** Sets [target] without journaling. Stored arrays are never modified in place, so the journal can share them. */
+    /** What the ROM itself holds for [target]; empty when it has no such thing. */
+    private fun originalOf(target: EditTarget): ByteArray = when (target) {
+        is EditTarget.File -> rom.read(target.path)
+        EditTarget.Arm9 -> (originalArm9 as? FoxResult.Ok)?.value
+        is EditTarget.Overlay -> (originalOverlay(target.id) as? FoxResult.Ok)?.value
+        EditTarget.Banner -> (Banner.of(rom) as? FoxResult.Ok)?.value?.toBytes()
+    } ?: ByteArray(0)
+
+    private fun contentOf(target: EditTarget): ByteArray = stateOf(target) ?: originalOf(target)
+
+    /** Sets [target] without journaling. */
     private fun setRaw(target: EditTarget, bytes: ByteArray?) {
         when (target) {
             is EditTarget.File -> {
@@ -191,24 +217,31 @@ class RomProject(
 
     private fun same(a: ByteArray?, b: ByteArray?): Boolean = if (a == null || b == null) a == null && b == null else a.contentEquals(b)
 
-    /** Journals the change of [target] from [before] to what it is now; nothing when it did not change. */
-    private fun record(target: EditTarget, before: ByteArray?) = push(listOf(Change(target, before, stateOf(target))))
+    /** The change of [target] from [before] to what it is now, or null when it did not change. */
+    private fun changeOf(target: EditTarget, editedBefore: Boolean, before: ByteArray): UndoChange? {
+        val editedAfter = stateOf(target) != null
+        val delta = ByteDelta.between(before, contentOf(target))
+        return if (delta.isEmpty && editedBefore == editedAfter) null else UndoChange(target, editedBefore, editedAfter, delta)
+    }
 
-    private fun push(changes: List<Change>) {
-        val real = changes.filterNot { same(it.before, it.after) }
-        if (real.isEmpty()) return
+    /** Journals the change of [target] from the edit [before] (null: it had none) to what it is now; nothing when it did not change. */
+    private fun record(target: EditTarget, before: ByteArray?) {
+        if (same(before, stateOf(target))) return
         historyVersion++
         redoSteps.clear()
         val now = clock()
         val last = undoSteps.lastOrNull()
-        if (real.size == 1 && last != null && last.changes.size == 1 && last.changes[0].target == real[0].target && now - last.at <= COALESCE_MILLIS) {
-            undoSteps.removeLast()
-            val merged = Change(real[0].target, last.changes[0].before, real[0].after)
-            if (!same(merged.before, merged.after)) undoSteps += Step(listOf(merged), now)
-            return
-        }
-        undoSteps += Step(real, now)
-        if (undoSteps.size > MAX_STEPS) undoSteps.removeFirst()
+        val joined = last?.takeIf { it === openStep && it.changes.single().target == target && now - it.at <= COALESCE_MILLIS }
+        if (joined != null) undoSteps.removeLast() else openStepBefore = before ?: originalOf(target)
+        val change = changeOf(target, joined?.changes?.single()?.editedBefore ?: (before != null), openStepBefore)
+        openStep = change?.let { Step(listOf(it), now) }
+        openStep?.let { push(it) }
+    }
+
+    private fun push(step: Step) {
+        undoSteps += step
+        var bytes = undoSteps.sumOf { it.size }
+        while (undoSteps.size > 1 && (undoSteps.size > MAX_STEPS || bytes > maxHistoryBytes)) bytes -= undoSteps.removeFirst().size
     }
 
     val editedPaths: Set<String> get() = edits.keys
@@ -366,16 +399,20 @@ class RomProject(
 
     @kotlin.jvm.Synchronized
     fun revertAll() {
-        val changes = edits.map { (path, bytes) -> Change(EditTarget.File(path), bytes, null) } +
-            listOfNotNull(arm9Edit?.let { Change(EditTarget.Arm9, it, null) }) +
-            overlayEdits.map { (id, bytes) -> Change(EditTarget.Overlay(id), bytes, null) } +
-            listOfNotNull(bannerEdit?.let { Change(EditTarget.Banner, it, null) })
+        val before = edits.map { (path, bytes) -> EditTarget.File(path) to bytes } +
+            listOfNotNull(arm9Edit?.let { EditTarget.Arm9 to it }) +
+            overlayEdits.map { (id, bytes) -> EditTarget.Overlay(id) to bytes } +
+            listOfNotNull(bannerEdit?.let { EditTarget.Banner to it })
+        if (before.isEmpty()) return
         edits.clear()
         arm9Edit = null
         overlayEdits.clear()
         bannerEdit = null
         namesLoaded = false
-        push(changes)
+        historyVersion++
+        redoSteps.clear()
+        openStep = null
+        push(Step(before.mapNotNull { (target, bytes) -> changeOf(target, true, bytes) }, clock()))
     }
 
     @kotlin.jvm.Synchronized
@@ -425,8 +462,8 @@ class RomProject(
         /** Undo steps kept; the oldest go first. */
         const val MAX_STEPS = 200
 
-        /** The most data of the journal that is written to the project folder. */
-        const val MAX_HISTORY_BYTES = 96L * 1024 * 1024
+        /** The most data the journal holds, in memory and in the project folder. */
+        const val MAX_HISTORY_BYTES = 64L * 1024 * 1024
 
         fun open(
             source: RomSource,

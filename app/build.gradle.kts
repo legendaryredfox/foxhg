@@ -37,6 +37,8 @@ compose.desktop {
     application {
         mainClass = "io.github.legendaryredfox.foxhg.app.MainKt"
         jvmArgs += "--enable-native-access=ALL-UNNAMED"
+        // Java's own limit is a quarter of the machine's memory: too much on a big one, tight on a small one. The tests run in 512 MB.
+        jvmArgs += "-Xmx2g"
         // extra JVM flags for `:app:run`, e.g. scripts/live-click-test.sh points user.home at a temporary folder
         System.getenv("FOXHG_JVM_ARGS")?.takeIf { it.isNotBlank() }?.let { jvmArgs += it.split(" ") }
 
