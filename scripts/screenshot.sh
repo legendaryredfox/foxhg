@@ -4,7 +4,8 @@
 # Example: scripts/screenshot.sh /tmp/trainers.png roms/heartgold.nds TRAINERS
 # The window is polled for up to 3 minutes (the first run compiles), then the UI gets `settle` seconds to load the ROM.
 # Extra arguments are run as one `xdotool` command line once settled (clicks, keys), followed by a 2 s pause.
-# FOXHG_THEME=dark|light forces a theme. FOXHG_LANG=en|pt-BR|es|zh-CN sets the app language (the setting "system" follows it).
+# FOXHG_THEME=dark|light forces a theme. FOXHG_LANG=en|pt-BR|es|zh-CN sets the app language: the app then runs
+# with empty settings of its own (a temporary XDG_CONFIG_HOME), because a language saved in the settings wins over the variable.
 set -euo pipefail
 
 out="$(realpath -m "$1")"; rom="${2:-}"; editor="${3:-}"; settle="${4:-6}"; shift $(($# < 4 ? $# : 4))
@@ -12,6 +13,14 @@ cd "$(dirname "$0")/.."
 args=()
 [ -n "$rom" ] && args+=("$PWD/$rom")
 [ -n "$editor" ] && args+=("--editor=$editor")
+
+if [ -n "${FOXHG_LANG:-}" ]; then
+  config="$(mktemp -d)"
+  trap 'rm -rf "$config"' EXIT
+  mkdir "$config/foxhg"
+  echo "language=$FOXHG_LANG" > "$config/foxhg/settings.properties"
+  export XDG_CONFIG_HOME="$config"
+fi
 
 # Java's GTK look and feel throws an NPE under a bare Xvfb when it thinks it is on GNOME without a shell.
 env -u XDG_CURRENT_DESKTOP -u DESKTOP_SESSION -u GNOME_DESKTOP_SESSION_ID \
