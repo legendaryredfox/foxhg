@@ -1,5 +1,6 @@
 package io.github.legendaryredfox.foxhg.app
 
+import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 import io.github.legendaryredfox.foxhg.app.resources.*
 import androidx.compose.foundation.layout.width
@@ -47,7 +48,7 @@ fun PhotoEditor(model: RecordEditorModel<PhotoLocation>, mapLabels: List<String>
         }
         SectionCard(stringResource(Res.string.photo_picture), subtitle = stringResource(Res.string.photo_the_icon_in_the_photo_album_and_wh)) {
             FieldFlow {
-                PickerField(stringResource(Res.string.photo_album_icon), p.icon, PhotoLocation.ICONS, { v -> model.update { it.copy(icon = v) } }, Modifier.width(220.dp))
+                PickerField(stringResource(Res.string.photo_album_icon), p.icon, stringArrayResource(Res.array.list_photo_icons), { v -> model.update { it.copy(icon = v) } }, Modifier.width(220.dp))
                 NumberField(stringResource(Res.string.photo_overworld_entry_0_party), p.npc, 0..65535, { v -> model.update { it.copy(npc = v) } }, Modifier.width(210.dp))
             }
             Text(

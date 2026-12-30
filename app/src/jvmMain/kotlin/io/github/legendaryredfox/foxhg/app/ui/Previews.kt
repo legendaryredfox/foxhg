@@ -143,8 +143,8 @@ fun Swatch(color: Color, size: Dp = 18.dp) {
 
 /** A species picker that shows each species' icon. */
 @Composable
-fun SpeciesPicker(label: String, selected: Int, species: List<String>, onSelect: (Int) -> Unit, modifier: Modifier = Modifier.then(Modifier)) {
-    PickerField(label, selected, species, onSelect, modifier, preview = PreviewKind.SPECIES)
+fun SpeciesPicker(label: String, selected: Int, species: List<String>, onSelect: (Int) -> Unit, modifier: Modifier = Modifier.then(Modifier), tag: String = label) {
+    PickerField(label, selected, species, onSelect, modifier, tag = tag, preview = PreviewKind.SPECIES)
 }
 
 /** A trainer class picker that shows each class' picture. */

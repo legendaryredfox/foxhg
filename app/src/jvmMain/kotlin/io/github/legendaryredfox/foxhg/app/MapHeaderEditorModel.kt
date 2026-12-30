@@ -46,8 +46,8 @@ class MapHeaderEditorModel(private val project: RomProject, private val onChange
     val selected: MapHeader? get() = all.getOrNull(selectedIndex)
 
     fun locationName(index: Int): String {
-        val h = headers.getOrNull(index) ?: return "Map $index"
-        return names?.locations?.getOrNull(h.locationName)?.takeIf { it.isNotBlank() } ?: "Map $index"
+        val h = headers.getOrNull(index) ?: return tr(Res.string.fallback_map_x, index)
+        return names?.locations?.getOrNull(h.locationName)?.takeIf { it.isNotBlank() } ?: tr(Res.string.fallback_map_x, index)
     }
 
     fun label(index: Int): String = "%03d  %s".format(index, locationName(index))

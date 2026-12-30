@@ -1020,10 +1020,6 @@
     <string name="patch_toolbox_x_turned_off_ctrl_z_brings_it_back">已关闭“%1$s”。Ctrl+Z 可恢复；生成ROM时才会改变ROM。</string>
     <string name="patch_toolbox_x_failed_x">“%1$s”失败：%2$s</string>
     <string name="patch_toolbox_apply_x">应用“%1$s”？</string>
-    <string name="personal_medium_fast">中速</string>
-    <string name="personal_erratic">不规则</string>
-    <string name="personal_fluctuating">波动</string>
-    <string name="personal_medium_slow">较慢</string>
     <string name="personal_monster">怪兽</string>
     <string name="personal_water_1">水中1</string>
     <string name="personal_human_like">人型</string>
@@ -1073,8 +1069,6 @@
     <plurals name="plural_evolution">
         <item quantity="other">%1$d 个进化</item>
     </plurals>
-    <string name="personal_fast">快速</string>
-    <string name="personal_slow">慢速</string>
     <string name="personal_bug">虫</string>
     <string name="personal_flying">飞行</string>
     <string name="personal_field">陆上</string>
@@ -1386,4 +1380,273 @@
     <plurals name="plural_script">
         <item quantity="other">%1$d 个脚本</item>
     </plurals>
+    <string name="fallback_form_x">形态 %1$s</string>
+    <string name="fallback_item_x">道具 %1$s</string>
+    <string name="fallback_move_x">招式 %1$s</string>
+    <string name="fallback_class_x">类别 %1$s</string>
+    <string name="fallback_trainer_x">训练家 %1$s</string>
+    <string name="fallback_map_x">地图 %1$s</string>
+    <string name="fallback_type_x">属性 %1$s</string>
+    <string name="fallback_area_x">区域 %1$s</string>
+    <string name="fallback_set_x">组 %1$s</string>
+    <string-array name="list_natures">
+        <item>勤奋</item>
+        <item>怕寂寞</item>
+        <item>勇敢</item>
+        <item>固执</item>
+        <item>顽皮</item>
+        <item>大胆</item>
+        <item>坦率</item>
+        <item>悠闲</item>
+        <item>淘气</item>
+        <item>乐天</item>
+        <item>胆小</item>
+        <item>急躁</item>
+        <item>认真</item>
+        <item>爽朗</item>
+        <item>天真</item>
+        <item>内敛</item>
+        <item>慢吞吞</item>
+        <item>冷静</item>
+        <item>害羞</item>
+        <item>马虎</item>
+        <item>温和</item>
+        <item>温顺</item>
+        <item>自大</item>
+        <item>慎重</item>
+        <item>浮躁</item>
+    </string-array>
+    <string-array name="list_stats">
+        <item>HP</item>
+        <item>攻击</item>
+        <item>防御</item>
+        <item>速度</item>
+        <item>特攻</item>
+        <item>特防</item>
+    </string-array>
+    <string-array name="list_johto_badges">
+        <item>飞翼</item>
+        <item>昆虫</item>
+        <item>普通</item>
+        <item>幻影</item>
+        <item>震动</item>
+        <item>钢铁</item>
+        <item>冰冻</item>
+        <item>升龙</item>
+    </string-array>
+    <string-array name="list_kanto_badges">
+        <item>灰色</item>
+        <item>蓝色</item>
+        <item>橙色</item>
+        <item>彩虹</item>
+        <item>粉红</item>
+        <item>金色</item>
+        <item>深红</item>
+        <item>绿色</item>
+    </string-array>
+    <string-array name="list_bag_pockets">
+        <item>道具</item>
+        <item>重要道具</item>
+        <item>TM和HM</item>
+        <item>邮件</item>
+        <item>回复道具</item>
+        <item>树果</item>
+        <item>精灵球</item>
+        <item>战斗道具</item>
+    </string-array>
+    <string-array name="list_item_pockets">
+        <item>道具</item>
+        <item>回复道具</item>
+        <item>精灵球</item>
+        <item>TM和HM</item>
+        <item>树果</item>
+        <item>邮件</item>
+        <item>战斗道具</item>
+        <item>重要道具</item>
+    </string-array>
+    <string-array name="list_battle_pockets">
+        <item>精灵球</item>
+        <item>战斗道具</item>
+        <item>回复HP</item>
+        <item>治疗异常状态</item>
+        <item>回复PP</item>
+    </string-array>
+    <string-array name="list_battle_use">
+        <item>无</item>
+        <item>精灵球</item>
+        <item>回复</item>
+        <item>逃走</item>
+    </string-array>
+    <string-array name="list_move_categories">
+        <item>物理</item>
+        <item>特殊</item>
+        <item>变化</item>
+    </string-array>
+    <string-array name="list_growth_rates">
+        <item>中速</item>
+        <item>不规则</item>
+        <item>波动</item>
+        <item>较慢</item>
+        <item>快速</item>
+        <item>慢速</item>
+        <item>未使用 1</item>
+        <item>未使用 2</item>
+    </string-array>
+    <string-array name="list_trainer_flags">
+        <item>AI：基础</item>
+        <item>AI：评估攻击</item>
+        <item>AI：专家</item>
+        <item>AI：强化准备</item>
+        <item>AI：冒险</item>
+        <item>AI：优先极端</item>
+        <item>AI：Baton Pass</item>
+        <item>AI：双打策略</item>
+        <item>AI：检查HP</item>
+        <item>AI：天气</item>
+        <item>AI：骚扰</item>
+        <item>双打对战</item>
+    </string-array>
+    <string-array name="list_trainer_class_genders">
+        <item>男</item>
+        <item>女</item>
+        <item>无</item>
+    </string-array>
+    <string-array name="list_sprite_heights">
+        <item>背面，雌性</item>
+        <item>背面，雄性</item>
+        <item>正面，雌性</item>
+        <item>正面，雄性</item>
+    </string-array>
+    <string-array name="list_rock_smash_tables">
+        <item>默认</item>
+        <item>Ruins of Alph</item>
+        <item>Cliff Cave</item>
+    </string-array>
+    <string-array name="list_safari_groups">
+        <item>草丛</item>
+        <item>冲浪</item>
+        <item>旧钓竿</item>
+        <item>好钓竿</item>
+        <item>厉害钓竿</item>
+    </string-array>
+    <string-array name="list_times_of_day">
+        <item>早晨</item>
+        <item>白天</item>
+        <item>夜晚</item>
+    </string-array>
+    <string-array name="list_safari_areas">
+        <item>平原</item>
+        <item>草甸</item>
+        <item>稀树草原</item>
+        <item>山峰</item>
+        <item>岩石海滩</item>
+        <item>湿地</item>
+        <item>森林</item>
+        <item>沼泽</item>
+        <item>泥沼</item>
+        <item>荒地</item>
+        <item>山地</item>
+        <item>沙漠</item>
+    </string-array>
+    <string-array name="list_safari_object_types">
+        <item>无要求</item>
+        <item>平原</item>
+        <item>森林</item>
+        <item>山峰</item>
+        <item>水边</item>
+    </string-array>
+    <string-array name="list_sign_types">
+        <item>其他</item>
+        <item>公告板</item>
+        <item>隐藏道具</item>
+    </string-array>
+    <string-array name="list_overworld_types">
+        <item>普通</item>
+        <item>训练家</item>
+        <item>道具</item>
+    </string-array>
+    <string-array name="list_event_kinds">
+        <item>物体</item>
+        <item>传送点</item>
+        <item>触发器</item>
+        <item>告示牌</item>
+    </string-array>
+    <string-array name="list_level_script_types">
+        <item>切换地图</item>
+        <item>画面重置</item>
+        <item>读取游戏</item>
+    </string-array>
+    <string-array name="list_photo_icons">
+        <item>山景</item>
+        <item>海</item>
+        <item>黄色平原</item>
+        <item>崎岖地形</item>
+        <item>洞穴（内部）</item>
+        <item>建筑（外部）</item>
+        <item>建筑（内部）</item>
+        <item>草地</item>
+        <item>森林</item>
+        <item>湖</item>
+    </string-array>
+    <string-array name="list_bug_contest_sets">
+        <item>组 0：没有全国图鉴、星期日、星期一</item>
+        <item>组 1：星期二、星期三</item>
+        <item>组 2：星期四、星期五</item>
+        <item>组 3：星期六</item>
+    </string-array>
+    <string-array name="list_encounter_groups">
+        <item>草丛，早晨</item>
+        <item>草丛，白天</item>
+        <item>草丛，夜晚</item>
+        <item>冲浪</item>
+        <item>碎岩</item>
+        <item>旧钓竿</item>
+        <item>好钓竿</item>
+        <item>厉害钓竿</item>
+    </string-array>
+    <string-array name="list_map_permissions">
+        <item>自行车</item>
+        <item>奔跑（未使用）</item>
+        <item>Escape Rope</item>
+        <item>Fly</item>
+        <item>拨打电话</item>
+        <item>接听电话</item>
+        <item>收音机信号</item>
+    </string-array>
+    <string-array name="list_usage_kinds">
+        <item>标志</item>
+        <item>变量</item>
+        <item>道具</item>
+        <item>训练家</item>
+        <item>地图精灵图条目</item>
+    </string-array>
+    <string-array name="list_evolution_methods">
+        <item>无</item>
+        <item>亲密度</item>
+        <item>亲密度（白天）</item>
+        <item>亲密度（夜晚）</item>
+        <item>升级</item>
+        <item>通信交换</item>
+        <item>携带道具通信交换</item>
+        <item>使用道具</item>
+        <item>升级，攻击 &gt; 防御</item>
+        <item>升级，攻击 = 防御</item>
+        <item>升级，攻击 &lt; 防御</item>
+        <item>升级，性格值低</item>
+        <item>升级，性格值高</item>
+        <item>升级（Ninjask）</item>
+        <item>升级（Shedinja）</item>
+        <item>美丽</item>
+        <item>使用道具（雄性）</item>
+        <item>使用道具（雌性）</item>
+        <item>携带道具（白天）</item>
+        <item>携带道具（夜晚）</item>
+        <item>学会招式</item>
+        <item>队伍中有指定宝可梦</item>
+        <item>升级（雄性）</item>
+        <item>升级（雌性）</item>
+        <item>在 Mt. Coronet 升级</item>
+        <item>在 Eterna Forest 升级</item>
+        <item>在 Route 217 升级</item>
+    </string-array>
 </resources>

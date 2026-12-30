@@ -1,5 +1,6 @@
 package io.github.legendaryredfox.foxhg.app
 
+import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import io.github.legendaryredfox.foxhg.app.resources.*
@@ -196,11 +197,13 @@ private fun RosterCard(model: EncounterEditorModel, d: EncounterData, species: L
     var adding by remember { mutableStateOf<EncounterGroup?>(null) }
     var message by remember(model.editor.selectedIndex) { mutableStateOf<String?>(null) }
     SectionCard(stringResource(Res.string.encounter_pok_mon_in_this_area), subtitle = stringResource(Res.string.encounter_each_group_has_fixed_slots_with_fi)) {
+        val groupNames = stringArrayResource(Res.array.list_encounter_groups)
         EncounterGroup.entries.forEach { group ->
+            val groupName = groupNames[group.ordinal]
             val roster = group.roster(d)
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(group.label, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                    Text(groupName, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
                     OutlinedButton(onClick = { adding = group }, modifier = Modifier.testTag("add:${group.name}")) { Text(stringResource(Res.string.encounter_add_pok_mon)) }
                 }
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
@@ -209,7 +212,7 @@ private fun RosterCard(model: EncounterEditorModel, d: EncounterData, species: L
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Chip("${species.getOrNull(e.species) ?: e.species}  ${e.percent}%")
                             TextButton(
-                                onClick = { message = if (model.removeSpecies(group, e.species)) null else tr(Res.string.encounter_cannot_remove_the_last_pok_mon_of, group.label.lowercase()) },
+                                onClick = { message = if (model.removeSpecies(group, e.species)) null else tr(Res.string.encounter_cannot_remove_the_last_pok_mon_of, groupName.lowercase()) },
                                 enabled = roster.size > 1,
                                 modifier = Modifier.testTag("remove:${group.name}:${e.species}"),
                             ) { Text(stringResource(Res.string.learnset_remove)) }
@@ -223,7 +226,7 @@ private fun RosterCard(model: EncounterEditorModel, d: EncounterData, species: L
     adding?.let { group ->
         AddDialog(group, species, onAdd = { id, percent ->
             val ok = model.addSpecies(group, id, percent)
-            message = if (ok) null else tr(Res.string.encounter_could_not_add_x_to_x_already_there, species.getOrNull(id) ?: id, group.label.lowercase())
+            message = if (ok) null else tr(Res.string.encounter_could_not_add_x_to_x_already_there, species.getOrNull(id) ?: id, trList(Res.array.list_encounter_groups)[group.ordinal].lowercase())
             adding = null
         }, onDismiss = { adding = null })
     }
@@ -235,7 +238,7 @@ private fun AddDialog(group: EncounterGroup, species: List<String>, onAdd: (Int,
     var percent by remember { mutableStateOf(10) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.encounter_add_a_pok_mon_to_x, group.label.lowercase())) },
+        title = { Text(stringResource(Res.string.encounter_add_a_pok_mon_to_x, trList(Res.array.list_encounter_groups)[group.ordinal].lowercase())) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SpeciesPicker(stringResource(Res.string.evolution_species), chosen, species, { chosen = it }, Modifier.fillMaxWidth())

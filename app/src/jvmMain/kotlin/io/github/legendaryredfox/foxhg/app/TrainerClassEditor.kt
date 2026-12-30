@@ -1,5 +1,6 @@
 package io.github.legendaryredfox.foxhg.app
 
+import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 import io.github.legendaryredfox.foxhg.app.resources.*
 import androidx.compose.foundation.layout.Arrangement
@@ -101,7 +102,7 @@ class TrainerClassEditorModel(private val project: RomProject, private val onCha
     var lastAdded: Int by mutableStateOf(-1)
         private set
 
-    fun label(index: Int): String = "%03d  %s".format(index, names?.trainerClasses?.getOrNull(index) ?: "Class $index")
+    fun label(index: Int): String = "%03d  %s".format(index, names?.trainerClasses?.getOrNull(index) ?: tr(Res.string.fallback_class_x, index))
 
     fun setGender(index: Int, gender: Int) {
         val updated = (table ?: return).with(index, gender)
@@ -126,9 +127,10 @@ fun TrainerClassEditor(model: TrainerClassEditorModel, modifier: Modifier = Modi
             EncounterMusicCard(model)
             SectionCard(stringResource(Res.string.trainer_class_trainer_class_gender), subtitle = stringResource(Res.string.trainer_class_used_for_battle_text_and_sprites_c)) {
                 val rows = table.genders.indices.filter { model.search.isBlank() || model.label(it).contains(model.search.trim(), ignoreCase = true) }
+                val genderNames = stringArrayResource(Res.array.list_trainer_class_genders)
                 rows.chunked(2).forEach { pair ->
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        for (i in pair) PickerField(model.label(i), table.genders[i], TrainerClassGenders.NAMES, { v -> model.setGender(i, v) }, Modifier.width(280.dp))
+                        for (i in pair) PickerField(model.label(i), table.genders[i], genderNames, { v -> model.setGender(i, v) }, Modifier.width(280.dp))
                     }
                 }
             }
@@ -166,7 +168,7 @@ private fun AddClassCard(model: TrainerClassEditorModel) {
         if (open) FieldFlow {
             LabeledText(stringResource(Res.string.trainer_class_add_name), name, tag = "New class name") { name = it }
             PickerField(stringResource(Res.string.trainer_class_add_copy), template, model.names?.trainerClasses ?: emptyList(), { template = it }, Modifier.width(240.dp), tag = "Copy the picture of")
-            PickerField(stringResource(Res.string.trainer_class_add_gender), gender, TrainerClassGenders.NAMES, { gender = it }, Modifier.width(140.dp), tag = "New class gender")
+            PickerField(stringResource(Res.string.trainer_class_add_gender), gender, stringArrayResource(Res.array.list_trainer_class_genders), { gender = it }, Modifier.width(140.dp), tag = "New class gender")
             NumberField(stringResource(Res.string.trainer_class_add_prize), multiplier, 0..65535, { multiplier = it }, Modifier.width(140.dp))
             SoundPicker(stringResource(Res.string.trainer_class_add_music), music, 0..65535, { music = it }, Modifier.width(260.dp), tag = "New class music")
             OutlinedButton(onClick = {

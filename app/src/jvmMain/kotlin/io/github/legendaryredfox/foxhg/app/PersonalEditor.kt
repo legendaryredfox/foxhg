@@ -25,9 +25,8 @@ import io.github.legendaryredfox.foxhg.app.ui.StatBar
 import io.github.legendaryredfox.foxhg.app.ui.ToggleChip
 import io.github.legendaryredfox.foxhg.core.data.personal.PersonalData
 
-private fun growthRates() = listOf(
-    tr(Res.string.personal_medium_fast), tr(Res.string.personal_erratic), tr(Res.string.personal_fluctuating), tr(Res.string.personal_medium_slow), tr(Res.string.personal_fast), tr(Res.string.personal_slow),
-)
+/** The six growth rates a species can have; the last two of the list are not used by the game. */
+private fun growthRates() = trList(Res.array.list_growth_rates).take(6)
 
 private fun eggGroups() = listOf(
     "-", tr(Res.string.personal_monster), tr(Res.string.personal_water_1), tr(Res.string.personal_bug), tr(Res.string.personal_flying), tr(Res.string.personal_field), tr(Res.string.personal_fairy), tr(Res.string.personal_grass),

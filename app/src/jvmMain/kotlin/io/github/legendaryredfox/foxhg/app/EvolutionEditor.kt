@@ -1,6 +1,7 @@
 package io.github.legendaryredfox.foxhg.app
 
 import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 import io.github.legendaryredfox.foxhg.app.resources.*
 import androidx.compose.foundation.layout.Arrangement
@@ -71,7 +72,7 @@ private fun Detail(model: RecordEditorModel<EvolutionData>, data: EvolutionData)
     val species = names?.species ?: emptyList()
     val items = names?.items ?: emptyList()
     val moves = names?.moves ?: emptyList()
-    val methods = EvolutionMethod.entries.map { it.label }
+    val methods = stringArrayResource(Res.array.list_evolution_methods)
     EditorHeader(model.selectedIndex.toString(), nameOf(model.label(model.selectedIndex)), trailing = {
         CsvButtons(model, EvolutionData.CSV, "evolutions")
         PokemonPortraits(model.selectedIndex)

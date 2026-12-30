@@ -1,5 +1,6 @@
 package io.github.legendaryredfox.foxhg.app
 
+import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 import io.github.legendaryredfox.foxhg.app.resources.*
 import androidx.compose.foundation.layout.Arrangement
@@ -69,7 +70,7 @@ fun GrowthEditor(model: GrowthEditorModel, modifier: Modifier = Modifier) {
         SectionCard(stringResource(Res.string.personal_growth_rate), subtitle = stringResource(Res.string.growth_which_species_use_which_rate_is_se)) {
             @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                GrowthCurve.NAMES.forEachIndexed { r, name -> ToggleChip(name, model.rate == r, { model.rate = r }) }
+                stringArrayResource(Res.array.list_growth_rates).forEachIndexed { r, name -> ToggleChip(name, model.rate == r, { model.rate = r }) }
             }
             ToggleChip(stringResource(Res.string.growth_shift_later_levels), model.shiftLater, { model.shiftLater = it })
         }

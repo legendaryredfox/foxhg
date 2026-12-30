@@ -1,5 +1,6 @@
 package io.github.legendaryredfox.foxhg.app
 
+import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 import io.github.legendaryredfox.foxhg.app.resources.*
 import androidx.compose.foundation.layout.padding
@@ -52,7 +53,7 @@ fun MoveEditor(model: RecordEditorModel<MoveData>, modifier: Modifier = Modifier
         SectionCard(stringResource(Res.string.move_battle)) {
             FieldFlow {
                 PickerField(stringResource(Res.string.move_type), m.type, types, { v -> model.update { it.copy(type = v) } })
-                PickerField(stringResource(Res.string.move_category), m.category, MoveData.CATEGORIES, { v -> model.update { it.copy(category = v) } }, Modifier.width(160.dp))
+                PickerField(stringResource(Res.string.move_category), m.category, stringArrayResource(Res.array.list_move_categories), { v -> model.update { it.copy(category = v) } }, Modifier.width(160.dp))
                 NumberField(stringResource(Res.string.move_power), m.power, 0..255, { v -> model.update { it.copy(power = v) } })
                 NumberField(stringResource(Res.string.move_accuracy_0_always_hits), m.accuracy, 0..255, { v -> model.update { it.copy(accuracy = v) } }, Modifier.width(190.dp))
                 NumberField(stringResource(Res.string.move_pp), m.pp, 0..255, { v -> model.update { it.copy(pp = v) } })

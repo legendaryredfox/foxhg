@@ -1,5 +1,6 @@
 package io.github.legendaryredfox.foxhg.app
 
+import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 import io.github.legendaryredfox.foxhg.app.resources.*
 import androidx.compose.foundation.layout.Arrangement
@@ -58,7 +59,7 @@ class ScriptLabels(project: RomProject) {
     private val names = project.names
 
     private fun mapName(header: Int): String =
-        headers.getOrNull(header)?.let { names?.locations?.getOrNull(it.locationName) }?.takeIf { it.isNotBlank() } ?: "Map $header"
+        headers.getOrNull(header)?.let { names?.locations?.getOrNull(it.locationName) }?.takeIf { it.isNotBlank() } ?: tr(Res.string.fallback_map_x, header)
 
     /** The text bank (a file of the message NARC) the script file's first map reads its messages from, or null. */
     fun textBank(file: Int): Int? = scriptUsers(file).firstOrNull()?.let { headers[it].textArchive }
@@ -244,7 +245,8 @@ private fun LevelScriptForm(file: LevelScript, scriptFiles: List<Int>, set: (Lev
                 Text(stringResource(Res.string.script_variable_triggers_below_are_listed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
                 val types = LevelScript.TYPES.keys.sorted()
-                PickerField(stringResource(Res.string.script_when), types.indexOf(t.type).coerceAtLeast(0), types.map { LevelScript.TYPES.getValue(it) }, { v -> set(file.copy(triggers = file.triggers.toMutableList().also { it[i] = t.copy(type = types[v]) })) }, Modifier.width(180.dp))
+                val typeNames = stringArrayResource(Res.array.list_level_script_types)
+                PickerField(stringResource(Res.string.script_when), types.indexOf(t.type).coerceAtLeast(0), typeNames, { v -> set(file.copy(triggers = file.triggers.toMutableList().also { it[i] = t.copy(type = types[v]) })) }, Modifier.width(180.dp))
                 NumberField(stringResource(Res.string.event_script), t.script, 0..65535, { v -> set(file.copy(triggers = file.triggers.toMutableList().also { it[i] = t.copy(script = v) })) }, Modifier.width(110.dp))
                 TextButton(onClick = { set(file.copy(triggers = file.triggers.filterIndexed { k, _ -> k != i })) }) { Text(stringResource(Res.string.learnset_remove)) }
             }

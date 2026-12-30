@@ -1030,10 +1030,6 @@
     <string name="patch_toolbox_x_turned_off_ctrl_z_brings_it_back">"%1$s" turned off. Ctrl+Z brings it back; the ROM changes when it is built.</string>
     <string name="patch_toolbox_x_failed_x">"%1$s" failed: %2$s</string>
     <string name="patch_toolbox_apply_x">Apply "%1$s"?</string>
-    <string name="personal_medium_fast">Medium Fast</string>
-    <string name="personal_erratic">Erratic</string>
-    <string name="personal_fluctuating">Fluctuating</string>
-    <string name="personal_medium_slow">Medium Slow</string>
     <string name="personal_monster">Monster</string>
     <string name="personal_water_1">Water 1</string>
     <string name="personal_human_like">Human-Like</string>
@@ -1084,8 +1080,6 @@
         <item quantity="one">%1$d evolution</item>
         <item quantity="other">%1$d evolutions</item>
     </plurals>
-    <string name="personal_fast">Fast</string>
-    <string name="personal_slow">Slow</string>
     <string name="personal_bug">Bug</string>
     <string name="personal_flying">Flying</string>
     <string name="personal_field">Field</string>
@@ -1406,4 +1400,273 @@
         <item quantity="one">%1$d script</item>
         <item quantity="other">%1$d scripts</item>
     </plurals>
+    <string name="fallback_form_x">Form %1$s</string>
+    <string name="fallback_item_x">Item %1$s</string>
+    <string name="fallback_move_x">Move %1$s</string>
+    <string name="fallback_class_x">Class %1$s</string>
+    <string name="fallback_trainer_x">Trainer %1$s</string>
+    <string name="fallback_map_x">Map %1$s</string>
+    <string name="fallback_type_x">Type %1$s</string>
+    <string name="fallback_area_x">Area %1$s</string>
+    <string name="fallback_set_x">Set %1$s</string>
+    <string-array name="list_natures">
+        <item>Hardy</item>
+        <item>Lonely</item>
+        <item>Brave</item>
+        <item>Adamant</item>
+        <item>Naughty</item>
+        <item>Bold</item>
+        <item>Docile</item>
+        <item>Relaxed</item>
+        <item>Impish</item>
+        <item>Lax</item>
+        <item>Timid</item>
+        <item>Hasty</item>
+        <item>Serious</item>
+        <item>Jolly</item>
+        <item>Naive</item>
+        <item>Modest</item>
+        <item>Mild</item>
+        <item>Quiet</item>
+        <item>Bashful</item>
+        <item>Rash</item>
+        <item>Calm</item>
+        <item>Gentle</item>
+        <item>Sassy</item>
+        <item>Careful</item>
+        <item>Quirky</item>
+    </string-array>
+    <string-array name="list_stats">
+        <item>HP</item>
+        <item>Attack</item>
+        <item>Defense</item>
+        <item>Speed</item>
+        <item>Sp. Atk</item>
+        <item>Sp. Def</item>
+    </string-array>
+    <string-array name="list_johto_badges">
+        <item>Zephyr</item>
+        <item>Hive</item>
+        <item>Plain</item>
+        <item>Fog</item>
+        <item>Storm</item>
+        <item>Mineral</item>
+        <item>Glacier</item>
+        <item>Rising</item>
+    </string-array>
+    <string-array name="list_kanto_badges">
+        <item>Boulder</item>
+        <item>Cascade</item>
+        <item>Thunder</item>
+        <item>Rainbow</item>
+        <item>Soul</item>
+        <item>Marsh</item>
+        <item>Volcano</item>
+        <item>Earth</item>
+    </string-array>
+    <string-array name="list_bag_pockets">
+        <item>Items</item>
+        <item>Key items</item>
+        <item>TMs &amp; HMs</item>
+        <item>Mail</item>
+        <item>Medicine</item>
+        <item>Berries</item>
+        <item>Poké Balls</item>
+        <item>Battle items</item>
+    </string-array>
+    <string-array name="list_item_pockets">
+        <item>Items</item>
+        <item>Medicine</item>
+        <item>Poké Balls</item>
+        <item>TMs &amp; HMs</item>
+        <item>Berries</item>
+        <item>Mail</item>
+        <item>Battle items</item>
+        <item>Key items</item>
+    </string-array>
+    <string-array name="list_battle_pockets">
+        <item>Poké Balls</item>
+        <item>Battle items</item>
+        <item>HP restore</item>
+        <item>Status healers</item>
+        <item>PP restore</item>
+    </string-array>
+    <string-array name="list_battle_use">
+        <item>None</item>
+        <item>Ball</item>
+        <item>Healing</item>
+        <item>Escape</item>
+    </string-array>
+    <string-array name="list_move_categories">
+        <item>Physical</item>
+        <item>Special</item>
+        <item>Status</item>
+    </string-array>
+    <string-array name="list_growth_rates">
+        <item>Medium Fast</item>
+        <item>Erratic</item>
+        <item>Fluctuating</item>
+        <item>Medium Slow</item>
+        <item>Fast</item>
+        <item>Slow</item>
+        <item>Unused 1</item>
+        <item>Unused 2</item>
+    </string-array>
+    <string-array name="list_trainer_flags">
+        <item>AI: Basic</item>
+        <item>AI: Evaluate Attack</item>
+        <item>AI: Expert</item>
+        <item>AI: Setup</item>
+        <item>AI: Risky</item>
+        <item>AI: Prioritize Extremes</item>
+        <item>AI: Baton Pass</item>
+        <item>AI: Tag Strategy</item>
+        <item>AI: Check HP</item>
+        <item>AI: Weather</item>
+        <item>AI: Harassment</item>
+        <item>Double Battle</item>
+    </string-array>
+    <string-array name="list_trainer_class_genders">
+        <item>Male</item>
+        <item>Female</item>
+        <item>Neither</item>
+    </string-array>
+    <string-array name="list_sprite_heights">
+        <item>Back, female</item>
+        <item>Back, male</item>
+        <item>Front, female</item>
+        <item>Front, male</item>
+    </string-array>
+    <string-array name="list_rock_smash_tables">
+        <item>Default</item>
+        <item>Ruins of Alph</item>
+        <item>Cliff Cave</item>
+    </string-array>
+    <string-array name="list_safari_groups">
+        <item>Tall grass</item>
+        <item>Surfing</item>
+        <item>Old Rod</item>
+        <item>Good Rod</item>
+        <item>Super Rod</item>
+    </string-array>
+    <string-array name="list_times_of_day">
+        <item>Morning</item>
+        <item>Day</item>
+        <item>Night</item>
+    </string-array>
+    <string-array name="list_safari_areas">
+        <item>Plains</item>
+        <item>Meadow</item>
+        <item>Savannah</item>
+        <item>Peak</item>
+        <item>Rocky Beach</item>
+        <item>Wetland</item>
+        <item>Forest</item>
+        <item>Swamp</item>
+        <item>Marshland</item>
+        <item>Wasteland</item>
+        <item>Mountain</item>
+        <item>Desert</item>
+    </string-array>
+    <string-array name="list_safari_object_types">
+        <item>No requirement</item>
+        <item>Plains</item>
+        <item>Forest</item>
+        <item>Peak</item>
+        <item>Waterside</item>
+    </string-array>
+    <string-array name="list_sign_types">
+        <item>Miscellaneous</item>
+        <item>Board</item>
+        <item>Hidden item</item>
+    </string-array>
+    <string-array name="list_overworld_types">
+        <item>Normal</item>
+        <item>Trainer</item>
+        <item>Item</item>
+    </string-array>
+    <string-array name="list_event_kinds">
+        <item>Object</item>
+        <item>Warp</item>
+        <item>Trigger</item>
+        <item>Sign</item>
+    </string-array>
+    <string-array name="list_level_script_types">
+        <item>Map change</item>
+        <item>Screen reset</item>
+        <item>Game load</item>
+    </string-array>
+    <string-array name="list_photo_icons">
+        <item>Mountain landscape</item>
+        <item>Sea</item>
+        <item>Yellow plain</item>
+        <item>Rough terrain</item>
+        <item>Cave (interior)</item>
+        <item>Building (exterior)</item>
+        <item>Building (interior)</item>
+        <item>Grassland</item>
+        <item>Forest</item>
+        <item>Lake</item>
+    </string-array>
+    <string-array name="list_bug_contest_sets">
+        <item>Set 0: no National Dex, Sunday, Monday</item>
+        <item>Set 1: Tuesday, Wednesday</item>
+        <item>Set 2: Thursday, Friday</item>
+        <item>Set 3: Saturday</item>
+    </string-array>
+    <string-array name="list_encounter_groups">
+        <item>Grass, morning</item>
+        <item>Grass, day</item>
+        <item>Grass, night</item>
+        <item>Surfing</item>
+        <item>Rock smash</item>
+        <item>Old rod</item>
+        <item>Good rod</item>
+        <item>Super rod</item>
+    </string-array>
+    <string-array name="list_map_permissions">
+        <item>Bicycle</item>
+        <item>Running (unused)</item>
+        <item>Escape Rope</item>
+        <item>Fly</item>
+        <item>Outgoing calls</item>
+        <item>Incoming calls</item>
+        <item>Radio signal</item>
+    </string-array>
+    <string-array name="list_usage_kinds">
+        <item>Flag</item>
+        <item>Variable</item>
+        <item>Item</item>
+        <item>Trainer</item>
+        <item>Overworld sprite entry</item>
+    </string-array>
+    <string-array name="list_evolution_methods">
+        <item>None</item>
+        <item>Friendship</item>
+        <item>Friendship (day)</item>
+        <item>Friendship (night)</item>
+        <item>Level up</item>
+        <item>Trade</item>
+        <item>Trade holding item</item>
+        <item>Use item</item>
+        <item>Level, Atk &gt; Def</item>
+        <item>Level, Atk = Def</item>
+        <item>Level, Atk &lt; Def</item>
+        <item>Level, personality low</item>
+        <item>Level, personality high</item>
+        <item>Level (Ninjask)</item>
+        <item>Level (Shedinja)</item>
+        <item>Beauty</item>
+        <item>Use item (male)</item>
+        <item>Use item (female)</item>
+        <item>Hold item (day)</item>
+        <item>Hold item (night)</item>
+        <item>Knows move</item>
+        <item>Species in party</item>
+        <item>Level (male)</item>
+        <item>Level (female)</item>
+        <item>Level up at Mt. Coronet</item>
+        <item>Level up at Eterna Forest</item>
+        <item>Level up at Route 217</item>
+    </string-array>
 </resources>

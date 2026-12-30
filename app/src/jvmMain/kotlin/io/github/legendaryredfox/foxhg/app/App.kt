@@ -489,7 +489,7 @@ private fun Welcome(model: AppModel, modifier: Modifier) {
 private fun createMatrixEditor(project: io.github.legendaryredfox.foxhg.core.project.RomProject, onChanged: () -> Unit, first: Int): MatrixEditorModel {
     val names = project.names
     val headers = (io.github.legendaryredfox.foxhg.core.data.mapheader.MapHeaderTable.load(project) as? io.github.legendaryredfox.foxhg.core.FoxResult.Ok)?.value ?: emptyList()
-    val headerNames = headers.mapIndexed { i, h -> names?.locations?.getOrNull(h.locationName)?.takeIf { it.isNotBlank() } ?: "Map $i" }
+    val headerNames = headers.mapIndexed { i, h -> names?.locations?.getOrNull(h.locationName)?.takeIf { it.isNotBlank() } ?: tr(Res.string.fallback_map_x, i) }
     val usedBy = HashMap<Int, MutableList<String>>()
     headers.forEachIndexed { i, h -> usedBy.getOrPut(h.matrix) { mutableListOf() } += headerNames[i] }
     val holder = arrayOfNulls<RecordEditorModel<io.github.legendaryredfox.foxhg.core.data.matrix.GameMatrix>>(1)

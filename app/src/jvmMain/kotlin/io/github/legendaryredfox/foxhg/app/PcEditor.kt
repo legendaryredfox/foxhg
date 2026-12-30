@@ -1,5 +1,6 @@
 package io.github.legendaryredfox.foxhg.app
 
+import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 import io.github.legendaryredfox.foxhg.app.resources.*
 import androidx.compose.foundation.layout.Arrangement
@@ -104,7 +105,7 @@ fun SavePcScreen(model: SaveEditorModel, names: GameNames?, loadRules: () -> Sav
                 NumberField(stringResource(Res.string.party_experience), mon.experience.toInt(), 0..2_000_000, { v -> edit { it.withExperience(v.toLong()) } }, Modifier.width(130.dp))
                 NumberField(stringResource(Res.string.personal_friendship), mon.friendship, 0..255, { v -> edit { it.withFriendship(v) } }, Modifier.width(100.dp))
                 rules?.level(mon.species, mon.experience)?.let { Chip(stringResource(Res.string.growth_level_x, it)) }
-                Chip(stringResource(Res.string.pokemon_nature_x, BattleTowerSet.NATURES.getOrElse(mon.nature) { "?" }))
+                Chip(stringResource(Res.string.pokemon_nature_x, stringArrayResource(Res.array.list_natures).getOrElse(mon.nature) { "?" }))
                 Chip(stringResource(Res.string.party_ot_x, mon.otName))
                 if (mon.isEgg) Chip(stringResource(Res.string.party_egg), emphasis = true)
             }
@@ -119,10 +120,10 @@ fun SavePcScreen(model: SaveEditorModel, names: GameNames?, loadRules: () -> Sav
         }
         SectionCard(stringResource(Res.string.party_ivs_and_evs)) {
             FieldFlow {
-                BattleTowerSet.EV_STATS.forEachIndexed { i, name -> NumberField(stringResource(Res.string.party_iv_x, name), mon.ivs[i], 0..31, { v -> edit { it.withIv(i, v) } }, Modifier.width(100.dp), tag = "IV $i") }
+                stringArrayResource(Res.array.list_stats).forEachIndexed { i, name -> NumberField(stringResource(Res.string.party_iv_x, name), mon.ivs[i], 0..31, { v -> edit { it.withIv(i, v) } }, Modifier.width(100.dp), tag = "IV $i") }
             }
             FieldFlow {
-                BattleTowerSet.EV_STATS.forEachIndexed { i, name -> NumberField(stringResource(Res.string.party_ev_x, name), mon.evs[i], 0..255, { v -> edit { it.withEv(i, v) } }, Modifier.width(100.dp), tag = "EV $i") }
+                stringArrayResource(Res.array.list_stats).forEachIndexed { i, name -> NumberField(stringResource(Res.string.party_ev_x, name), mon.evs[i], 0..255, { v -> edit { it.withEv(i, v) } }, Modifier.width(100.dp), tag = "EV $i") }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedButton(onClick = { model.withdrawFromPc(box, slot, rules) }, modifier = Modifier.testTag("pc-withdraw")) { Text(stringResource(Res.string.pc_move_to_the_party)) }

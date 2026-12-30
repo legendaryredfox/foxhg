@@ -54,7 +54,7 @@ class MartEditorModel(private val project: RomProject, private val onChanged: ()
 
     fun price(item: Int): Int? = prices.getOrNull(item)
 
-    fun itemName(item: Int): String = names?.items?.getOrNull(item) ?: "Item $item"
+    fun itemName(item: Int): String = names?.items?.getOrNull(item) ?: tr(Res.string.fallback_item_x, item)
 
     fun label(row: Int): String {
         val m = marts ?: return ""

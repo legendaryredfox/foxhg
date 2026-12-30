@@ -1,5 +1,6 @@
 package io.github.legendaryredfox.foxhg.app
 
+import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 import io.github.legendaryredfox.foxhg.app.resources.*
 import androidx.compose.foundation.layout.Arrangement
@@ -59,9 +60,10 @@ class RockSmashEditorModel(private val project: RomProject, private val onChange
 @Composable
 fun RockSmashEditor(model: RockSmashEditorModel, modifier: Modifier = Modifier) {
     val names = model.sites.names?.items ?: emptyList()
+    val tableNames = stringArrayResource(Res.array.list_rock_smash_tables)
     RecordListDetail(
         model.sites, modifier,
-        rowDetail = { i -> model.sites.records.getOrNull(i)?.takeIf { it.odds > 0 }?.let { "${it.odds}% " + RockSmashSite.TABLE_NAMES.getOrElse(it.type) { "?" }.substringBefore(" ") } },
+        rowDetail = { i -> model.sites.records.getOrNull(i)?.takeIf { it.odds > 0 }?.let { "${it.odds}% " + tableNames.getOrElse(it.type) { "?" }.substringBefore(" ") } },
     ) { site ->
         val index = model.sites.selectedIndex
         EditorHeader(index.toString(), nameOf(model.sites.label(index)))
@@ -71,7 +73,7 @@ fun RockSmashEditor(model: RockSmashEditorModel, modifier: Modifier = Modifier) 
         ) {
             FieldFlow {
                 NumberField(stringResource(Res.string.rock_smash_drop_chance), site.odds, 0..100, { v -> model.sites.update { it.copy(odds = v) } }, Modifier.width(130.dp), tag = "Odds")
-                PickerField(stringResource(Res.string.rock_smash_item_table), site.type, RockSmashSite.TABLE_NAMES, { v -> model.sites.update { it.copy(type = v) } }, Modifier.width(200.dp))
+                PickerField(stringResource(Res.string.rock_smash_item_table), site.type, tableNames, { v -> model.sites.update { it.copy(type = v) } }, Modifier.width(200.dp))
             }
             Text(
                 stringResource(Res.string.rock_smash_0_turns_drops_off),
@@ -80,7 +82,7 @@ fun RockSmashEditor(model: RockSmashEditorModel, modifier: Modifier = Modifier) 
         }
         model.itemsError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         model.items?.let { tables ->
-            RockSmashSite.TABLE_NAMES.forEachIndexed { t, name ->
+            tableNames.forEachIndexed { t, name ->
                 SectionCard(
                     stringResource(Res.string.rock_smash_x_table, name),
                     subtitle = stringResource(Res.string.rock_smash_shared_by_every_map_that_uses_it_s),

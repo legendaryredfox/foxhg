@@ -1,5 +1,6 @@
 package io.github.legendaryredfox.foxhg.app
 
+import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 import io.github.legendaryredfox.foxhg.app.resources.*
 import androidx.compose.foundation.clickable
@@ -95,8 +96,9 @@ fun EventEditor(model: RecordEditorModel<EventFile>, labels: EventLabels, modifi
                 summary = { if (it.variable != 0) tr(Res.string.event_script_x_when_var_x_is_x, it.script, it.variable, it.expectedValue) else tr(Res.string.event_script_x, it.script) },
                 create = { file.triggers.lastOrNull() ?: Trigger(0, 0, 0, 1, 1, 0, 0, 0) },
             ) { t, set -> TriggerForm(t, set) }
+            val signTypes = stringArrayResource(Res.array.list_sign_types)
             EventSection(tr(Res.string.event_signs_boards_and_hidden_items), null, file.spawnables, { model.update { f -> f.copy(spawnables = it) } }, csv = Spawnable.CSV,
-                summary = { sp -> tr(Res.string.event_x_script_x, Spawnable.TYPES.getOrElse(sp.type) { n -> tr(Res.string.event_type_x, n) }, sp.script) },
+                summary = { sp -> tr(Res.string.event_x_script_x, signTypes.getOrElse(sp.type) { n -> tr(Res.string.event_type_x, n) }, sp.script) },
                 create = { file.spawnables.lastOrNull() ?: Spawnable(0, 0, 0, 0, 0, 0, 0, 0, 0) },
             ) { s, set -> SpawnableForm(s, set) }
         }
@@ -169,7 +171,7 @@ internal fun OverworldForm(o: OverworldEvent, set: (OverworldEvent) -> Unit) = F
     NumberField(stringResource(Res.string.event_sprite_entry), o.spriteEntry, 0..65535, { set(o.copy(spriteEntry = it)) })
     NumberField(stringResource(Res.string.event_script_65535_alias), o.script, 0..65535, { set(o.copy(script = it)) }, Modifier.width(170.dp))
     NumberField(stringResource(Res.string.move_type), o.type, 0..65535, { set(o.copy(type = it)) })
-    Chip(OverworldEvent.TYPES[o.type] ?: stringResource(Res.string.event_other))
+    Chip(stringArrayResource(Res.array.list_overworld_types).getOrNull(OverworldEvent.TYPES.keys.indexOf(o.type)) ?: stringResource(Res.string.event_other))
     NumberField(stringResource(Res.string.trainer_flag_bulk_flag), o.flag, 0..65535, { set(o.copy(flag = it)) })
     NumberField(stringResource(Res.string.event_movement), o.movement, 0..65535, { set(o.copy(movement = it)) })
     NumberField(stringResource(Res.string.new_save_facing), o.orientation, 0..65535, { set(o.copy(orientation = it)) })
@@ -204,7 +206,7 @@ internal fun TriggerForm(t: Trigger, set: (Trigger) -> Unit) = FieldFlow {
 
 @Composable
 internal fun SpawnableForm(s: Spawnable, set: (Spawnable) -> Unit) = FieldFlow {
-    PickerField(stringResource(Res.string.move_type), s.type.coerceAtMost(Spawnable.TYPES.lastIndex), Spawnable.TYPES, { set(s.copy(type = it)) })
+    PickerField(stringResource(Res.string.move_type), s.type.coerceAtMost(Spawnable.TYPES.lastIndex), stringArrayResource(Res.array.list_sign_types), { set(s.copy(type = it)) })
     NumberField(stringResource(Res.string.event_script), s.script, 0..65535, { set(s.copy(script = it)) })
     NumberField(stringResource(Res.string.new_save_facing), s.direction, 0..65535, { set(s.copy(direction = it)) })
     PositionFields(s.x, s.y, { set(s.copy(x = it)) }, { set(s.copy(y = it)) })

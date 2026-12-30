@@ -1,5 +1,6 @@
 package io.github.legendaryredfox.foxhg.app
 
+import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 import io.github.legendaryredfox.foxhg.app.resources.*
 import androidx.compose.foundation.layout.Arrangement
@@ -70,9 +71,9 @@ fun BugContestEditor(model: BugContestEditorModel, modifier: Modifier = Modifier
         SectionCard(stringResource(Res.string.bug_contest_set), subtitle = stringResource(Res.string.bug_contest_which_set_the_national_park_uses_t)) {
             @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                BugContestTable.SET_NAMES.forEachIndexed { s, name -> ToggleChip(stringResource(Res.string.bug_contest_set_x, s), model.set == s, { model.set = s }) }
+                for (s in BugContestTable.SET_NAMES.indices) { ToggleChip(stringResource(Res.string.bug_contest_set_x, s), model.set == s, { model.set = s }) }
             }
-            Text(BugContestTable.SET_NAMES[model.set], style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringArrayResource(Res.array.list_bug_contest_sets)[model.set], style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         SectionCard(
             stringResource(Res.string.group_pokemon),

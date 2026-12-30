@@ -1,5 +1,6 @@
 package io.github.legendaryredfox.foxhg.app
 
+import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 import io.github.legendaryredfox.foxhg.app.resources.*
 import androidx.compose.foundation.layout.Arrangement
@@ -41,12 +42,13 @@ fun SaveBagScreen(model: SaveEditorModel, names: GameNames?, modifier: Modifier 
         }
         var pocketIndex by remember { mutableStateOf(0) }
         val pocket = BagPocket.entries[pocketIndex]
+        val pocketNames = stringArrayResource(Res.array.list_bag_pockets)
         val itemNames = remember(names) { names?.items ?: List(BagData.MAX_ITEM + 1) { "#$it" } }
         SectionCard(stringResource(Res.string.bag_pockets)) {
             @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 BagPocket.entries.forEachIndexed { i, p ->
-                    val label = "${p.label} ${bag.items(p).size}/${p.capacity}"
+                    val label = "${pocketNames[i]} ${bag.items(p).size}/${p.capacity}"
                     if (i == pocketIndex) Button(onClick = { pocketIndex = i }, modifier = Modifier.testTag("bag-pocket:$i")) { Text(label) }
                     else OutlinedButton(onClick = { pocketIndex = i }, modifier = Modifier.testTag("bag-pocket:$i")) { Text(label) }
                 }
@@ -54,7 +56,7 @@ fun SaveBagScreen(model: SaveEditorModel, names: GameNames?, modifier: Modifier 
         }
         fun replace(list: List<BagSlot>) = model.updateBag { it.withItems(pocket, list) }
         val list = bag.items(pocket)
-        SectionCard(pocket.label, subtitle = stringResource(Res.string.bag_each_item_once_1_to_x_of_it_the_ga, pocket.maxQuantity)) {
+        SectionCard(pocketNames[pocketIndex], subtitle = stringResource(Res.string.bag_each_item_once_1_to_x_of_it_the_ga, pocket.maxQuantity)) {
             if (list.isEmpty()) Text(stringResource(Res.string.pc_empty), style = MaterialTheme.typography.bodyMedium)
             list.forEachIndexed { i, slot ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -66,7 +68,7 @@ fun SaveBagScreen(model: SaveEditorModel, names: GameNames?, modifier: Modifier 
         }
         var newItem by remember(pocketIndex) { mutableStateOf(1) }
         var newQuantity by remember(pocketIndex) { mutableStateOf(1) }
-        SectionCard(stringResource(Res.string.bag_add_to_x, pocket.label), subtitle = stringResource(Res.string.bag_an_item_the_pocket_already_has_get)) {
+        SectionCard(stringResource(Res.string.bag_add_to_x, pocketNames[pocketIndex]), subtitle = stringResource(Res.string.bag_an_item_the_pocket_already_has_get)) {
             FieldFlow {
                 ItemPicker(stringResource(Res.string.evolution_item), newItem, itemNames, { newItem = it }, Modifier.width(240.dp))
                 NumberField(stringResource(Res.string.ground_item_quantity), newQuantity, 1..pocket.maxQuantity, { newQuantity = it }, Modifier.width(110.dp), tag = "New quantity")

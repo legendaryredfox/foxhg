@@ -98,13 +98,13 @@ class RecordEditorModel<T>(
 
     companion object {
         fun speciesLabel(names: GameNames?): (Int) -> String = { i ->
-            "%03d  %s".format(i, names?.species?.getOrNull(i) ?: if (i == 0) "-----" else "Form $i")
+            "%03d  %s".format(i, names?.species?.getOrNull(i) ?: if (i == 0) "-----" else tr(Res.string.fallback_form_x, i))
         }
 
-        fun itemLabel(names: GameNames?): (Int) -> String = { i -> "%03d  %s".format(i, names?.items?.getOrNull(i) ?: "Item $i") }
+        fun itemLabel(names: GameNames?): (Int) -> String = { i -> "%03d  %s".format(i, names?.items?.getOrNull(i) ?: tr(Res.string.fallback_item_x, i)) }
 
         fun tradeLabel(names: GameNames?): (Int) -> String = { i -> "%02d  %s".format(i, names?.tradeNames?.getOrNull(i) ?: "Trade $i") }
 
-        fun moveLabel(names: GameNames?): (Int) -> String = { i -> "%03d  %s".format(i, names?.moves?.getOrNull(i) ?: "Move $i") }
+        fun moveLabel(names: GameNames?): (Int) -> String = { i -> "%03d  %s".format(i, names?.moves?.getOrNull(i) ?: tr(Res.string.fallback_move_x, i)) }
     }
 }

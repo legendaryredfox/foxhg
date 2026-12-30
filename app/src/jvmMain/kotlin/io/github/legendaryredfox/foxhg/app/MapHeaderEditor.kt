@@ -1,5 +1,6 @@
 package io.github.legendaryredfox.foxhg.app
 
+import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 import io.github.legendaryredfox.foxhg.app.resources.*
 import androidx.compose.foundation.layout.Arrangement
@@ -102,8 +103,9 @@ private fun Detail(model: MapHeaderEditorModel, h: MapHeader, onOpen: (EditorKin
     SectionCard(stringResource(Res.string.map_header_permissions), subtitle = stringResource(Res.string.map_header_what_the_player_may_do_on_this_map)) {
         @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
         androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            val permissionNames = stringArrayResource(Res.array.list_map_permissions)
             MapHeader.Permission.entries.forEach { p ->
-                ToggleChip(p.label, h.permissions and (1 shl p.bit) != 0, { on -> model.update { it.withPermission(p, on) } })
+                ToggleChip(permissionNames[p.ordinal], h.permissions and (1 shl p.bit) != 0, { on -> model.update { it.withPermission(p, on) } })
             }
         }
     }

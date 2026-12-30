@@ -2,6 +2,8 @@ package io.github.legendaryredfox.foxhg.app
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -80,5 +82,19 @@ class AppLanguageUiEndToEndTest {
         onNodeWithText("道具").assertIsDisplayed()
         open("Items")
         assertEquals(EditorKind.ITEMS, model.selected, "the editor opens by its tag whatever the language")
+    }
+
+    @Test
+    fun theListsOfTheGameFollowTheChosenLanguage() = withHeartGoldApp { model, _ ->
+        open("Growth rates")
+        onNodeWithText("Medium Fast").assertIsDisplayed()
+        open("Safari Zone")
+        onNodeWithText("Tall grass").assertIsDisplayed()
+        chooseLanguage(model, AppLanguage.PORTUGUESE_BR)
+        waitLoaded()
+        onNodeWithText("Grama alta").assertIsDisplayed()
+        onAllNodesWithText("Planície", substring = true).onFirst().assertIsDisplayed()
+        open("Growth rates")
+        onNodeWithText("Médio Rápido").assertIsDisplayed()
     }
 }

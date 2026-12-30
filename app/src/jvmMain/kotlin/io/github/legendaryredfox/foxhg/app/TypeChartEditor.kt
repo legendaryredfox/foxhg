@@ -47,7 +47,7 @@ class TypeChartEditorModel(private val project: RomProject, private val onChange
     /** The types shown: every type but "???" (9). */
     val types: List<Int> = (0 until TypeChart.TYPES).filter { it != 9 }
 
-    fun typeName(type: Int): String = names?.types?.getOrNull(type) ?: "Type $type"
+    fun typeName(type: Int): String = names?.types?.getOrNull(type) ?: tr(Res.string.fallback_type_x, type)
 
     fun isEdited(attacker: Int, defender: Int): Boolean = chart?.multiplier(attacker, defender) != original?.multiplier(attacker, defender)
 

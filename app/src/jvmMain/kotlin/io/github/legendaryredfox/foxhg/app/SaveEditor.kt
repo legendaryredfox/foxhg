@@ -1,6 +1,7 @@
 package io.github.legendaryredfox.foxhg.app
 
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 import io.github.legendaryredfox.foxhg.app.resources.*
 import androidx.compose.foundation.layout.Arrangement
@@ -217,9 +218,6 @@ class SaveEditorModel(val path: Path, file: SaveFile) {
     }
 }
 
-private val JOHTO_BADGES = listOf("Zephyr", "Hive", "Plain", "Fog", "Storm", tr(Res.string.personal_mineral), "Glacier", "Rising")
-private val KANTO_BADGES = listOf("Boulder", "Cascade", "Thunder", "Rainbow", "Soul", "Marsh", "Volcano", "Earth")
-
 /** What the save file is: its blocks with their counters and checks, and the chunks of the general block. */
 @Composable
 fun SaveFileScreen(model: SaveEditorModel, modifier: Modifier = Modifier) {
@@ -282,12 +280,12 @@ fun SavePlayerScreen(model: SaveEditorModel, modifier: Modifier = Modifier) {
             Text(stringResource(Res.string.save_johto), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
             androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                JOHTO_BADGES.forEachIndexed { i, name -> ToggleChip(name, player.johtoBadges and (1 shl i) != 0, { on -> model.updatePlayer { it.copy(johtoBadges = if (on) it.johtoBadges or (1 shl i) else it.johtoBadges and (1 shl i).inv()) } }) }
+                stringArrayResource(Res.array.list_johto_badges).forEachIndexed { i, name -> ToggleChip(name, player.johtoBadges and (1 shl i) != 0, { on -> model.updatePlayer { it.copy(johtoBadges = if (on) it.johtoBadges or (1 shl i) else it.johtoBadges and (1 shl i).inv()) } }) }
             }
             Text(stringResource(Res.string.map_header_kanto), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
             androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                KANTO_BADGES.forEachIndexed { i, name -> ToggleChip(name, player.kantoBadges and (1 shl i) != 0, { on -> model.updatePlayer { it.copy(kantoBadges = if (on) it.kantoBadges or (1 shl i) else it.kantoBadges and (1 shl i).inv()) } }) }
+                stringArrayResource(Res.array.list_kanto_badges).forEachIndexed { i, name -> ToggleChip(name, player.kantoBadges and (1 shl i) != 0, { on -> model.updatePlayer { it.copy(kantoBadges = if (on) it.kantoBadges or (1 shl i) else it.kantoBadges and (1 shl i).inv()) } }) }
             }
         }
         SectionCard(stringResource(Res.string.save_play_time_and_progress)) {

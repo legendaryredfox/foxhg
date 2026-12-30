@@ -57,7 +57,7 @@ class TrainerMessageEditorModel(private val project: RomProject, private val onC
 
     val trainerCount: Int get() = messages?.offsets?.size ?: 0
 
-    fun trainerName(trainer: Int): String = names?.trainerNames?.getOrNull(trainer)?.takeIf { it.isNotBlank() } ?: "Trainer $trainer"
+    fun trainerName(trainer: Int): String = names?.trainerNames?.getOrNull(trainer)?.takeIf { it.isNotBlank() } ?: tr(Res.string.fallback_trainer_x, trainer)
 
     fun label(trainer: Int): String = "%03d  %s".format(trainer, trainerName(trainer))
 

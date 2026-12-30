@@ -33,11 +33,21 @@ Names of Pokémon, moves, items and places are not translated here: they come fr
 | ability | habilidade | habilidad | 特性 |
 | nature | natureza | naturaleza | 性格 |
 | shiny | shiny | shiny | 闪光 |
+| badge | insígnia | medalla | 徽章 |
+| growth rate | taxa de crescimento | tasa de crecimiento | 成长速度 |
+| friendship | amizade | amistad | 亲密度 |
+| tall grass | grama alta | hierba alta | 草丛 |
 | undo / redo | desfazer / refazer | deshacer / rehacer | 撤销 / 重做 |
 
 Rules: keep `ROM`, `HP`, `CSV`, `ARM9`, `NARC`, file names and numbers as they are; keep move, ability and item names in English where the text
 names a specific one (`Rock Smash`, `Pickup`); use the game's own word where the game has one in that language (Pokédex, badges). A string that
 needs a number uses a plural resource (`plural_*`), never `"word" + "s"`.
+
+The game's own lists that the ROM does not name (natures, stats, badges, bag pockets, growth rates, evolution methods, AI flags...) are
+`<string-array name="list_*">` resources, in the order of the game's numbers: never reorder one, since the editors pick by position.
+`AppLanguageTest` compares the English ones with the lists of `core`. In Brazilian Portuguese the natures keep their English names, as
+players know them; fossils, roaming Pokémon and place names stay in English in every language. A number the ROM has no name for shows
+a `fallback_*_x` string (`Form 12`, `Item 600`).
 
 Status: English is the source. Brazilian Portuguese is drafted and waits for the author's review; Spanish and Simplified Chinese are drafts
 that have not been read by a native speaker (the settings window says so for them).

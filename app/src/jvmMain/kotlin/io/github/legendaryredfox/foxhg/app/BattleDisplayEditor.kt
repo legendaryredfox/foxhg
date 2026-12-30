@@ -1,5 +1,6 @@
 package io.github.legendaryredfox.foxhg.app
 
+import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 import io.github.legendaryredfox.foxhg.app.resources.*
 import androidx.compose.foundation.layout.Row
@@ -55,7 +56,7 @@ class BattleDisplayEditorModel(private val project: RomProject, private val onCh
         }
 
     fun label(index: Int): String =
-        "%03d  %s".format(index, names?.species?.getOrNull(index) ?: if (index == 0) "-----" else "Form $index")
+        "%03d  %s".format(index, names?.species?.getOrNull(index) ?: if (index == 0) "-----" else tr(Res.string.fallback_form_x, index))
 
     fun rows(): List<Int> {
         val q = search.trim()
@@ -122,7 +123,7 @@ private fun Form(model: BattleDisplayEditorModel, d: BattleDisplay) {
     }
     SectionCard(stringResource(Res.string.battle_display_sprite_heights), subtitle = stringResource(Res.string.battle_display_0_to_255_per_battle_sprite_a_slot)) {
         FieldFlow {
-            BattleDisplay.HEIGHT_NAMES.forEachIndexed { slot, name ->
+            stringArrayResource(Res.array.list_sprite_heights).forEachIndexed { slot, name ->
                 val height = d.heights[slot]
                 if (height == null) {
                     Text(stringResource(Res.string.battle_display_x_no_sprite, name), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

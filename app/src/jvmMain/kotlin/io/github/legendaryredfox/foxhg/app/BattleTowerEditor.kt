@@ -1,5 +1,6 @@
 package io.github.legendaryredfox.foxhg.app
 
+import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 import io.github.legendaryredfox.foxhg.app.resources.*
 import androidx.compose.foundation.layout.Arrangement
@@ -83,12 +84,12 @@ fun BattleTowerSetEditor(model: RecordEditorModel<BattleTowerSet>, modifier: Mod
     val species = names?.species ?: emptyList()
     val moves = names?.moves ?: emptyList()
     RecordListDetail(model, modifier, leading = { i -> model.records.getOrNull(i)?.let { PokemonIcon(it.species) } }) { s ->
-        EditorHeader(model.selectedIndex.toString(), species.getOrNull(s.species) ?: "Set ${model.selectedIndex}")
+        EditorHeader(model.selectedIndex.toString(), species.getOrNull(s.species) ?: stringResource(Res.string.fallback_set_x, model.selectedIndex))
         SectionCard(stringResource(Res.string.group_pokemon)) {
             FieldFlow {
                 SpeciesPicker(stringResource(Res.string.evolution_species), s.species, species, { v -> model.update { it.copy(species = v) } }, Modifier.width(240.dp))
                 NumberField(stringResource(Res.string.trainer_form), s.form, 0..255, { v -> model.update { it.copy(form = v) } }, Modifier.width(80.dp))
-                PickerField(stringResource(Res.string.battle_tower_nature), s.nature.coerceIn(0, BattleTowerSet.NATURES.lastIndex), BattleTowerSet.NATURES, { v -> model.update { it.copy(nature = v) } }, Modifier.width(160.dp))
+                PickerField(stringResource(Res.string.battle_tower_nature), s.nature.coerceIn(0, BattleTowerSet.NATURES.lastIndex), stringArrayResource(Res.array.list_natures), { v -> model.update { it.copy(nature = v) } }, Modifier.width(160.dp))
                 ItemPicker(stringResource(Res.string.starter_held_item), s.item, names?.items ?: emptyList(), { v -> model.update { it.copy(item = v) } }, Modifier.width(240.dp))
             }
         }
@@ -100,7 +101,7 @@ fun BattleTowerSetEditor(model: RecordEditorModel<BattleTowerSet>, modifier: Mod
         SectionCard(stringResource(Res.string.battle_tower_maximum_evs), subtitle = stringResource(Res.string.battle_tower_the_stats_that_get_255_evs)) {
             @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                BattleTowerSet.EV_STATS.forEachIndexed { stat, name -> ToggleChip(name, s.hasEv(stat), { on -> model.update { it.withEv(stat, on) } }) }
+                stringArrayResource(Res.array.list_stats).forEachIndexed { stat, name -> ToggleChip(name, s.hasEv(stat), { on -> model.update { it.withEv(stat, on) } }) }
             }
         }
     }

@@ -1,6 +1,7 @@
 package io.github.legendaryredfox.foxhg.app
 
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 import io.github.legendaryredfox.foxhg.app.resources.*
 import androidx.compose.foundation.Canvas
@@ -444,7 +445,8 @@ private fun EventPanel(model: MapEditorModel, usage: MapUsage?) {
     ) {
         if (file == null || usage == null) return@SectionCard
         FieldFlow {
-            EventKind.entries.forEach { kind -> OutlinedButton(onClick = { model.addEvent(usage, kind, model.hover) }) { Text(stringResource(Res.string.map_add_x, kind.label.lowercase())) } }
+            val kindNames = stringArrayResource(Res.array.list_event_kinds)
+            EventKind.entries.forEach { kind -> OutlinedButton(onClick = { model.addEvent(usage, kind, model.hover) }) { Text(stringResource(Res.string.map_add_x, kindNames[kind.ordinal].lowercase())) } }
         }
         val selected = model.selectedEvent
         if (selected == null) {
@@ -454,7 +456,7 @@ private fun EventPanel(model: MapEditorModel, usage: MapUsage?) {
         val (kind, index) = selected
         val (gx, gy) = file.positionOf(kind, index) ?: return@SectionCard
         FieldFlow {
-            Chip(stringResource(Res.string.map_x_x_of_x, kind.label, index + 1, file.count(kind)), emphasis = true)
+            Chip(stringResource(Res.string.map_x_x_of_x, stringArrayResource(Res.array.list_event_kinds)[kind.ordinal], index + 1, file.count(kind)), emphasis = true)
             Text(stringResource(Res.string.map_tile_x_x_2, gx % MapFile.SIZE, gy % MapFile.SIZE), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedButton(onClick = { model.duplicateSelected(usage) }) { Text(stringResource(Res.string.map_duplicate)) }
             OutlinedButton(onClick = { model.removeSelected(usage) }) { Text(stringResource(Res.string.learnset_remove)) }

@@ -58,7 +58,7 @@ class HiddenItemEditorModel(private val project: RomProject, private val onChang
 
     val selected: HiddenItem? get() = table?.entries?.getOrNull(selectedIndex)
 
-    fun itemName(item: Int): String = names?.items?.getOrNull(item) ?: "Item $item"
+    fun itemName(item: Int): String = names?.items?.getOrNull(item) ?: tr(Res.string.fallback_item_x, item)
 
     fun label(position: Int): String {
         val e = table?.entries?.getOrNull(position) ?: return "%03d".format(position)

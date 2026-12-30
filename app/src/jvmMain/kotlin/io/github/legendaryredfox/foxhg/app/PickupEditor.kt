@@ -58,7 +58,7 @@ fun PickupEditor(model: PickupEditorModel, modifier: Modifier = Modifier) {
     }
     val table = model.table ?: return
     val items = model.names?.items ?: emptyList()
-    fun name(id: Int) = items.getOrNull(id) ?: "Item $id"
+    fun name(id: Int) = items.getOrNull(id) ?: tr(Res.string.fallback_item_x, id)
     val rolls = table.commonRolls()
     val activation = table.activationPercent
     fun percent(rolls: Int) = "%.2f%%".format(activation * rolls / 100.0)

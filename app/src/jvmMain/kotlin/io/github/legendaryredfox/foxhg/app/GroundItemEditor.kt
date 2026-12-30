@@ -58,7 +58,7 @@ class GroundItemEditorModel(private val project: RomProject, private val onChang
 
     val selected: GroundItem? get() = balls.getOrNull(selectedIndex)
 
-    fun itemName(item: Int): String = names?.items?.getOrNull(item) ?: "Item $item"
+    fun itemName(item: Int): String = names?.items?.getOrNull(item) ?: tr(Res.string.fallback_item_x, item)
 
     /** The places (location names, else map numbers) of the maps whose events use [ball]. */
     fun where(ball: GroundItem): String = ball.usedBy.flatMap { mapsOfEventFile[it].orEmpty() }.map { header ->

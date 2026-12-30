@@ -1,5 +1,6 @@
 package io.github.legendaryredfox.foxhg.app
 
+import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 import io.github.legendaryredfox.foxhg.app.resources.*
 import androidx.compose.foundation.layout.Arrangement
@@ -102,7 +103,7 @@ fun TrainerFlagBulkEditor(model: TrainerFlagBulkEditorModel, modifier: Modifier 
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(Res.string.trainer_flag_bulk_trainer_battle_flags), style = MaterialTheme.typography.headlineSmall)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
-            PickerField(stringResource(Res.string.trainer_flag_bulk_flag), model.flag, TrainerFlagBulk.NAMES, { model.flag = it }, Modifier.width(240.dp))
+            PickerField(stringResource(Res.string.trainer_flag_bulk_flag), model.flag, stringArrayResource(Res.array.list_trainer_flags), { model.flag = it }, Modifier.width(240.dp))
             SearchBox(model.search, { model.search = it }, stringResource(Res.string.trainer_flag_bulk_search_trainers_or_classes), Modifier.width(280.dp))
             Chip(stringResource(Res.string.trainer_flag_bulk_x_trainers_have_it, model.count()))
         }

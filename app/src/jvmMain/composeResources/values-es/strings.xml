@@ -1030,10 +1030,6 @@
     <string name="patch_toolbox_x_turned_off_ctrl_z_brings_it_back">"%1$s" desactivado. Ctrl+Z lo recupera; la ROM cambia cuando se genera.</string>
     <string name="patch_toolbox_x_failed_x">"%1$s" falló: %2$s</string>
     <string name="patch_toolbox_apply_x">¿Aplicar "%1$s"?</string>
-    <string name="personal_medium_fast">Medio Rápido</string>
-    <string name="personal_erratic">Errático</string>
-    <string name="personal_fluctuating">Fluctuante</string>
-    <string name="personal_medium_slow">Medio Lento</string>
     <string name="personal_monster">Monstruo</string>
     <string name="personal_water_1">Agua 1</string>
     <string name="personal_human_like">Humanoide</string>
@@ -1084,8 +1080,6 @@
         <item quantity="one">%1$d evolución</item>
         <item quantity="other">%1$d evoluciones</item>
     </plurals>
-    <string name="personal_fast">Rápido</string>
-    <string name="personal_slow">Lento</string>
     <string name="personal_bug">Bicho</string>
     <string name="personal_flying">Volador</string>
     <string name="personal_field">Campo</string>
@@ -1406,4 +1400,273 @@
         <item quantity="one">%1$d script</item>
         <item quantity="other">%1$d scripts</item>
     </plurals>
+    <string name="fallback_form_x">Forma %1$s</string>
+    <string name="fallback_item_x">Objeto %1$s</string>
+    <string name="fallback_move_x">Movimiento %1$s</string>
+    <string name="fallback_class_x">Clase %1$s</string>
+    <string name="fallback_trainer_x">Entrenador %1$s</string>
+    <string name="fallback_map_x">Mapa %1$s</string>
+    <string name="fallback_type_x">Tipo %1$s</string>
+    <string name="fallback_area_x">Área %1$s</string>
+    <string name="fallback_set_x">Conjunto %1$s</string>
+    <string-array name="list_natures">
+        <item>Fuerte</item>
+        <item>Huraña</item>
+        <item>Audaz</item>
+        <item>Firme</item>
+        <item>Pícara</item>
+        <item>Osada</item>
+        <item>Dócil</item>
+        <item>Plácida</item>
+        <item>Agitada</item>
+        <item>Floja</item>
+        <item>Miedosa</item>
+        <item>Activa</item>
+        <item>Seria</item>
+        <item>Alegre</item>
+        <item>Ingenua</item>
+        <item>Modesta</item>
+        <item>Afable</item>
+        <item>Mansa</item>
+        <item>Tímida</item>
+        <item>Alocada</item>
+        <item>Serena</item>
+        <item>Amable</item>
+        <item>Grosera</item>
+        <item>Cauta</item>
+        <item>Rara</item>
+    </string-array>
+    <string-array name="list_stats">
+        <item>PS</item>
+        <item>Ataque</item>
+        <item>Defensa</item>
+        <item>Velocidad</item>
+        <item>Atq. Esp.</item>
+        <item>Def. Esp.</item>
+    </string-array>
+    <string-array name="list_johto_badges">
+        <item>Céfiro</item>
+        <item>Colmena</item>
+        <item>Planicie</item>
+        <item>Niebla</item>
+        <item>Tormenta</item>
+        <item>Mineral</item>
+        <item>Glaciar</item>
+        <item>Dragón</item>
+    </string-array>
+    <string-array name="list_kanto_badges">
+        <item>Roca</item>
+        <item>Cascada</item>
+        <item>Trueno</item>
+        <item>Arcoíris</item>
+        <item>Alma</item>
+        <item>Pantano</item>
+        <item>Volcán</item>
+        <item>Tierra</item>
+    </string-array>
+    <string-array name="list_bag_pockets">
+        <item>Objetos</item>
+        <item>Objetos clave</item>
+        <item>MT y MO</item>
+        <item>Cartas</item>
+        <item>Medicinas</item>
+        <item>Bayas</item>
+        <item>Poké Balls</item>
+        <item>Objetos de combate</item>
+    </string-array>
+    <string-array name="list_item_pockets">
+        <item>Objetos</item>
+        <item>Medicinas</item>
+        <item>Poké Balls</item>
+        <item>MT y MO</item>
+        <item>Bayas</item>
+        <item>Cartas</item>
+        <item>Objetos de combate</item>
+        <item>Objetos clave</item>
+    </string-array>
+    <string-array name="list_battle_pockets">
+        <item>Poké Balls</item>
+        <item>Objetos de combate</item>
+        <item>Restaura PS</item>
+        <item>Cura estados</item>
+        <item>Restaura PP</item>
+    </string-array>
+    <string-array name="list_battle_use">
+        <item>Ninguno</item>
+        <item>Ball</item>
+        <item>Curación</item>
+        <item>Huida</item>
+    </string-array>
+    <string-array name="list_move_categories">
+        <item>Físico</item>
+        <item>Especial</item>
+        <item>Estado</item>
+    </string-array>
+    <string-array name="list_growth_rates">
+        <item>Medio Rápido</item>
+        <item>Errático</item>
+        <item>Fluctuante</item>
+        <item>Medio Lento</item>
+        <item>Rápido</item>
+        <item>Lento</item>
+        <item>Sin usar 1</item>
+        <item>Sin usar 2</item>
+    </string-array>
+    <string-array name="list_trainer_flags">
+        <item>IA: Básica</item>
+        <item>IA: Evaluar ataque</item>
+        <item>IA: Experta</item>
+        <item>IA: Preparación</item>
+        <item>IA: Arriesgada</item>
+        <item>IA: Priorizar extremos</item>
+        <item>IA: Baton Pass</item>
+        <item>IA: Estrategia en pareja</item>
+        <item>IA: Comprobar PS</item>
+        <item>IA: Clima</item>
+        <item>IA: Hostigar</item>
+        <item>Combate doble</item>
+    </string-array>
+    <string-array name="list_trainer_class_genders">
+        <item>Masculino</item>
+        <item>Femenino</item>
+        <item>Ninguno</item>
+    </string-array>
+    <string-array name="list_sprite_heights">
+        <item>Espalda, hembra</item>
+        <item>Espalda, macho</item>
+        <item>Frente, hembra</item>
+        <item>Frente, macho</item>
+    </string-array>
+    <string-array name="list_rock_smash_tables">
+        <item>Estándar</item>
+        <item>Ruins of Alph</item>
+        <item>Cliff Cave</item>
+    </string-array>
+    <string-array name="list_safari_groups">
+        <item>Hierba alta</item>
+        <item>Surfeando</item>
+        <item>Caña Vieja</item>
+        <item>Caña Buena</item>
+        <item>Supercaña</item>
+    </string-array>
+    <string-array name="list_times_of_day">
+        <item>Mañana</item>
+        <item>Día</item>
+        <item>Noche</item>
+    </string-array>
+    <string-array name="list_safari_areas">
+        <item>Llanura</item>
+        <item>Pradera</item>
+        <item>Sabana</item>
+        <item>Cumbre</item>
+        <item>Playa rocosa</item>
+        <item>Humedal</item>
+        <item>Bosque</item>
+        <item>Pantano</item>
+        <item>Ciénaga</item>
+        <item>Páramo</item>
+        <item>Montaña</item>
+        <item>Desierto</item>
+    </string-array>
+    <string-array name="list_safari_object_types">
+        <item>Sin requisito</item>
+        <item>Llanura</item>
+        <item>Bosque</item>
+        <item>Cumbre</item>
+        <item>Orilla</item>
+    </string-array>
+    <string-array name="list_sign_types">
+        <item>Varios</item>
+        <item>Tablón</item>
+        <item>Objeto oculto</item>
+    </string-array>
+    <string-array name="list_overworld_types">
+        <item>Normal</item>
+        <item>Entrenador</item>
+        <item>Objeto</item>
+    </string-array>
+    <string-array name="list_event_kinds">
+        <item>Objeto</item>
+        <item>Warp</item>
+        <item>Activador</item>
+        <item>Cartel</item>
+    </string-array>
+    <string-array name="list_level_script_types">
+        <item>Cambio de mapa</item>
+        <item>Reinicio de pantalla</item>
+        <item>Cargar partida</item>
+    </string-array>
+    <string-array name="list_photo_icons">
+        <item>Paisaje de montaña</item>
+        <item>Mar</item>
+        <item>Llanura amarilla</item>
+        <item>Terreno abrupto</item>
+        <item>Cueva (interior)</item>
+        <item>Edificio (exterior)</item>
+        <item>Edificio (interior)</item>
+        <item>Pradera</item>
+        <item>Bosque</item>
+        <item>Lago</item>
+    </string-array>
+    <string-array name="list_bug_contest_sets">
+        <item>Conjunto 0: sin la National Dex, domingo, lunes</item>
+        <item>Conjunto 1: martes, miércoles</item>
+        <item>Conjunto 2: jueves, viernes</item>
+        <item>Conjunto 3: sábado</item>
+    </string-array>
+    <string-array name="list_encounter_groups">
+        <item>Hierba, mañana</item>
+        <item>Hierba, día</item>
+        <item>Hierba, noche</item>
+        <item>Surfeando</item>
+        <item>Rock Smash</item>
+        <item>Caña Vieja</item>
+        <item>Caña Buena</item>
+        <item>Supercaña</item>
+    </string-array>
+    <string-array name="list_map_permissions">
+        <item>Bicicleta</item>
+        <item>Correr (sin usar)</item>
+        <item>Escape Rope</item>
+        <item>Fly</item>
+        <item>Hacer llamadas</item>
+        <item>Recibir llamadas</item>
+        <item>Señal de radio</item>
+    </string-array>
+    <string-array name="list_usage_kinds">
+        <item>Flag</item>
+        <item>Variable</item>
+        <item>Objeto</item>
+        <item>Entrenador</item>
+        <item>Entrada de sprite del mapa</item>
+    </string-array>
+    <string-array name="list_evolution_methods">
+        <item>Ninguno</item>
+        <item>Amistad</item>
+        <item>Amistad (día)</item>
+        <item>Amistad (noche)</item>
+        <item>Subir de nivel</item>
+        <item>Intercambio</item>
+        <item>Intercambio con objeto</item>
+        <item>Usar objeto</item>
+        <item>Nivel, Atq &gt; Def</item>
+        <item>Nivel, Atq = Def</item>
+        <item>Nivel, Atq &lt; Def</item>
+        <item>Nivel, personalidad baja</item>
+        <item>Nivel, personalidad alta</item>
+        <item>Nivel (Ninjask)</item>
+        <item>Nivel (Shedinja)</item>
+        <item>Belleza</item>
+        <item>Usar objeto (macho)</item>
+        <item>Usar objeto (hembra)</item>
+        <item>Llevar objeto (día)</item>
+        <item>Llevar objeto (noche)</item>
+        <item>Conoce el movimiento</item>
+        <item>Especie en el equipo</item>
+        <item>Nivel (macho)</item>
+        <item>Nivel (hembra)</item>
+        <item>Subir de nivel en Mt. Coronet</item>
+        <item>Subir de nivel en Eterna Forest</item>
+        <item>Subir de nivel en Route 217</item>
+    </string-array>
 </resources>

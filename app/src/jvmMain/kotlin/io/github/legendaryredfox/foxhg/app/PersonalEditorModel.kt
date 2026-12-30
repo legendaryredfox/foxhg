@@ -45,7 +45,7 @@ class PersonalEditorModel(private val project: RomProject, private val onChanged
         }
 
     fun label(index: Int): String =
-        "%03d  %s".format(index, names?.species?.getOrNull(index) ?: if (index == 0) "-----" else "Form $index")
+        "%03d  %s".format(index, names?.species?.getOrNull(index) ?: if (index == 0) "-----" else tr(Res.string.fallback_form_x, index))
 
     /** Rows matching the search text (by name or number). */
     fun rows(): List<Int> {

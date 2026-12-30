@@ -1,5 +1,6 @@
 package io.github.legendaryredfox.foxhg.app
 
+import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 import io.github.legendaryredfox.foxhg.app.resources.*
 import androidx.compose.foundation.layout.Arrangement
@@ -45,7 +46,7 @@ class ResearchEditorModel(private val project: RomProject) {
 
     fun search() {
         when (val r = Usages.find(project, kind, id)) {
-            is FoxResult.Ok -> { results = r.value; error = null; searched = "${kind.label} $id${nameOf(kind, id)?.let { " ($it)" } ?: ""}" }
+            is FoxResult.Ok -> { results = r.value; error = null; searched = "${trList(Res.array.list_usage_kinds)[kind.ordinal]} $id${nameOf(kind, id)?.let { " ($it)" } ?: ""}" }
             is FoxResult.Err -> { results = null; error = r.text() }
         }
     }
@@ -64,7 +65,7 @@ fun ResearchEditor(model: ResearchEditorModel, onOpen: (EditorKind, Int) -> Unit
         Text(stringResource(Res.string.editor_research), style = MaterialTheme.typography.headlineSmall)
         SectionCard(stringResource(Res.string.research_find_uses), subtitle = stringResource(Res.string.research_every_script_command_and_event_tha)) {
             FieldFlow {
-                for (k in UsageKind.entries) ToggleChip(k.label, model.kind == k, { model.kind = k }, Modifier.testTag("research-kind:${k.name}"))
+                for (k in UsageKind.entries) ToggleChip(stringArrayResource(Res.array.list_usage_kinds)[k.ordinal], model.kind == k, { model.kind = k }, Modifier.testTag("research-kind:${k.name}"))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 NumberField(stringResource(Res.string.research_number), model.id, 0..65535, { model.id = it }, Modifier.width(130.dp), tag = "Research number")

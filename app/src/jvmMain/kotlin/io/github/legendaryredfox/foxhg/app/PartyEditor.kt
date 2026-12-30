@@ -1,5 +1,6 @@
 package io.github.legendaryredfox.foxhg.app
 
+import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 import io.github.legendaryredfox.foxhg.app.resources.*
 import androidx.compose.foundation.layout.Arrangement
@@ -63,8 +64,6 @@ class SaveRules(private val personal: List<PersonalData>, private val curves: Li
     }
 }
 
-private val STAT_NAMES = BattleTowerSet.EV_STATS
-
 /** A Pokemon with its level, experience and stats made to agree under [rules] (when a ROM gives them). */
 internal fun Pokemon.settled(rules: SaveRules?): Pokemon {
     val base = rules?.baseStats(species) ?: return this
@@ -116,7 +115,7 @@ fun SavePartyScreen(model: SaveEditorModel, names: GameNames?, loadRules: () -> 
                 }, Modifier.width(90.dp))
                 NumberField(stringResource(Res.string.party_experience), mon.experience.toInt(), 0..2_000_000, { v -> edit { it.withExperience(v.toLong()) } }, Modifier.width(130.dp))
                 NumberField(stringResource(Res.string.personal_friendship), mon.friendship, 0..255, { v -> edit { it.withFriendship(v) } }, Modifier.width(100.dp))
-                Chip(stringResource(Res.string.pokemon_nature_x, BattleTowerSet.NATURES.getOrElse(mon.nature) { "?" }))
+                Chip(stringResource(Res.string.pokemon_nature_x, stringArrayResource(Res.array.list_natures).getOrElse(mon.nature) { "?" }))
                 Chip(stringResource(Res.string.party_ot_x, mon.otName))
                 if (mon.isEgg) Chip(stringResource(Res.string.party_egg), emphasis = true)
             }
@@ -131,12 +130,12 @@ fun SavePartyScreen(model: SaveEditorModel, names: GameNames?, loadRules: () -> 
         }
         SectionCard(stringResource(Res.string.party_ivs_and_evs), subtitle = stringResource(Res.string.party_ivs_0_to_31_evs_0_to_255_each_the)) {
             FieldFlow {
-                STAT_NAMES.forEachIndexed { i, name ->
+                stringArrayResource(Res.array.list_stats).forEachIndexed { i, name ->
                     NumberField(stringResource(Res.string.party_iv_x, name), mon.ivs[i], 0..31, { v -> edit { it.withIv(i, v).settled(rules) } }, Modifier.width(100.dp), tag = "IV $i")
                 }
             }
             FieldFlow {
-                STAT_NAMES.forEachIndexed { i, name ->
+                stringArrayResource(Res.array.list_stats).forEachIndexed { i, name ->
                     NumberField(stringResource(Res.string.party_ev_x, name), mon.evs[i], 0..255, { v -> edit { it.withEv(i, v).settled(rules) } }, Modifier.width(100.dp), tag = "EV $i")
                 }
             }
