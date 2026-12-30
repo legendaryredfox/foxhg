@@ -1669,4 +1669,32 @@
         <item>Subir de nivel en Eterna Forest</item>
         <item>Subir de nivel en Route 217</item>
     </string-array>
+    <string name="editor_banner">Título e icono</string>
+    <string name="banner_what_the_ds_menu_shows">Lo que el menú de la DS y los menús de las flashcards muestran para la ROM. No cambia nada dentro del juego.</string>
+    <string name="banner_icon">Icono</string>
+    <string name="banner_icon_subtitle">Un PNG de 32x32 píxeles con hasta 15 colores y transparencia.</string>
+    <string name="banner_export_icon">Exportar icono…</string>
+    <string name="banner_replace_icon">Reemplazar icono…</string>
+    <string name="banner_exported_icon_to_x">Icono exportado a %1$s</string>
+    <string name="banner_x_is_not_a_picture">%1$s no es una imagen que foxhg pueda leer</string>
+    <string name="banner_titles">Títulos</string>
+    <string name="banner_titles_subtitle">La consola muestra el título de su propio idioma: hasta %1$s líneas y %2$s caracteres, normalmente el nombre del juego y, en la última línea, quién lo hizo.</string>
+    <string name="banner_copy_to_all">Copiar el título en inglés a todos los idiomas</string>
+    <string name="err_banner_none">La ROM no tiene título ni icono (sin banner)</string>
+    <string name="err_banner_version">Versión de banner desconocida: %1$s</string>
+    <string name="err_banner_title_long">El título tiene %1$s caracteres, el máximo es %2$s</string>
+    <string name="err_banner_title_lines">El título tiene %1$s líneas, el máximo es %2$s</string>
+    <string name="err_banner_title_character">El menú de la DS no puede mostrar el carácter %1$s del título</string>
+    <string name="err_banner_icon_size">El icono debe ser de %1$sx%1$s píxeles, esta imagen es de %2$sx%3$s</string>
+    <string name="err_banner_icon_colors">La imagen tiene %1$s colores tras redondear a los colores de la DS, el máximo es %2$s y transparencia</string>
+    <string-array name="list_banner_languages">
+        <item>Japonés</item>
+        <item>Inglés</item>
+        <item>Francés</item>
+        <item>Alemán</item>
+        <item>Italiano</item>
+        <item>Español</item>
+        <item>Chino</item>
+        <item>Coreano</item>
+    </string-array>
 </resources>

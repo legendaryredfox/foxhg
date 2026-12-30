@@ -11,6 +11,7 @@ import io.github.legendaryredfox.foxhg.core.compression.Blz
 import io.github.legendaryredfox.foxhg.core.game.GameNames
 import io.github.legendaryredfox.foxhg.core.game.GameText
 import io.github.legendaryredfox.foxhg.core.narc.Narc
+import io.github.legendaryredfox.foxhg.core.nds.Banner
 import io.github.legendaryredfox.foxhg.core.nds.NdsBuilder
 import io.github.legendaryredfox.foxhg.core.nds.NdsRom
 import io.github.legendaryredfox.foxhg.core.nds.RomEdits
@@ -33,6 +34,10 @@ sealed interface EditTarget {
     data class Overlay(val id: Int) : EditTarget {
         override val label: String get() = "overlay $id"
     }
+
+    data object Banner : EditTarget {
+        override val label: String get() = "banner"
+    }
 }
 
 /**
@@ -48,6 +53,7 @@ class RomProject(
     initialEdits: Map<String, ByteArray> = emptyMap(),
     initialArm9: ByteArray? = null,
     initialOverlays: Map<Int, ByteArray> = emptyMap(),
+    initialBanner: ByteArray? = null,
 ) {
     /** Where this ROM's game and language keep their data. A ROM with no layout opens read-only and has no editors, so it gets the English HGSS one only to have something. */
     val layout: GameLayout = GameLayouts.of(rom.header.profile) ?: HgssEnglishLayout
@@ -55,6 +61,7 @@ class RomProject(
     private val edits = LinkedHashMap<String, ByteArray>(initialEdits)
     private var arm9Edit: ByteArray? = initialArm9
     private val overlayEdits = LinkedHashMap<Int, ByteArray>(initialOverlays)
+    private var bannerEdit: ByteArray? = initialBanner
     private val originalOverlays = HashMap<Int, FoxResult<ByteArray>>()
     private val originalArm9: FoxResult<ByteArray> by lazy { Arm9.decompressed(rom) }
 
@@ -143,6 +150,7 @@ class RomProject(
         val savedEdits = LinkedHashMap(edits)
         val savedArm9 = arm9Edit
         val savedOverlays = LinkedHashMap(overlayEdits)
+        val savedBanner = bannerEdit
         val savedUndo = undoSteps.toList()
         val savedRedo = redoSteps.toList()
         val savedVersion = historyVersion
@@ -151,6 +159,7 @@ class RomProject(
             edits.clear(); edits.putAll(savedEdits)
             arm9Edit = savedArm9
             overlayEdits.clear(); overlayEdits.putAll(savedOverlays)
+            bannerEdit = savedBanner
             undoSteps.clear(); undoSteps.addAll(savedUndo)
             redoSteps.clear(); redoSteps.addAll(savedRedo)
             historyVersion = savedVersion
@@ -163,6 +172,7 @@ class RomProject(
         is EditTarget.File -> edits[target.path.trim('/')]
         EditTarget.Arm9 -> arm9Edit
         is EditTarget.Overlay -> overlayEdits[target.id]
+        EditTarget.Banner -> bannerEdit
     }
 
     /** Sets [target] without journaling. Stored arrays are never modified in place, so the journal can share them. */
@@ -175,6 +185,7 @@ class RomProject(
             }
             EditTarget.Arm9 -> arm9Edit = bytes
             is EditTarget.Overlay -> if (bytes == null) overlayEdits.remove(target.id) else overlayEdits[target.id] = bytes
+            EditTarget.Banner -> bannerEdit = bytes
         }
     }
 
@@ -201,7 +212,7 @@ class RomProject(
     }
 
     val editedPaths: Set<String> get() = edits.keys
-    val isDirty: Boolean get() = edits.isNotEmpty() || arm9Edit != null || overlayEdits.isNotEmpty()
+    val isDirty: Boolean get() = edits.isNotEmpty() || arm9Edit != null || overlayEdits.isNotEmpty() || bannerEdit != null
 
     /** The ARM9 edit (decompressed image), or null when the ARM9 is as in the ROM. */
     val editedArm9: ByteArray? get() = arm9Edit?.copyOf()
@@ -275,6 +286,35 @@ class RomProject(
         record(EditTarget.Arm9, before)
     }
 
+    /** The edited banner as stored, or null when it is as in the ROM. */
+    val editedBanner: ByteArray? get() = bannerEdit?.copyOf()
+
+    /** The icon and titles the DS menu shows, including edits. */
+    @kotlin.jvm.Synchronized
+    fun readBanner(): FoxResult<Banner> = bannerEdit?.let { Banner.parse(it) } ?: Banner.of(rom)
+
+    /** Stores [banner]; identical to the ROM's own means no edit. */
+    @kotlin.jvm.Synchronized
+    fun writeBanner(banner: Banner): FoxResult<Unit> {
+        val original = when (val o = Banner.of(rom)) {
+            is FoxResult.Ok -> o.value.toBytes()
+            is FoxResult.Err -> return o
+        }
+        val bytes = banner.toBytes()
+        if (bytes.size != original.size) return FoxResult.Err("The banner must stay ${original.size} bytes, got ${bytes.size}")
+        val before = bannerEdit
+        bannerEdit = if (bytes.contentEquals(original)) null else bytes
+        record(EditTarget.Banner, before)
+        return FoxResult.Ok(Unit)
+    }
+
+    @kotlin.jvm.Synchronized
+    fun revertBanner() {
+        val before = bannerEdit
+        bannerEdit = null
+        record(EditTarget.Banner, before)
+    }
+
     private var namesCache: GameNames? = null
     private var namesLoaded = false
 
@@ -328,10 +368,12 @@ class RomProject(
     fun revertAll() {
         val changes = edits.map { (path, bytes) -> Change(EditTarget.File(path), bytes, null) } +
             listOfNotNull(arm9Edit?.let { Change(EditTarget.Arm9, it, null) }) +
-            overlayEdits.map { (id, bytes) -> Change(EditTarget.Overlay(id), bytes, null) }
+            overlayEdits.map { (id, bytes) -> Change(EditTarget.Overlay(id), bytes, null) } +
+            listOfNotNull(bannerEdit?.let { Change(EditTarget.Banner, it, null) })
         edits.clear()
         arm9Edit = null
         overlayEdits.clear()
+        bannerEdit = null
         namesLoaded = false
         push(changes)
     }
@@ -367,7 +409,13 @@ class RomProject(
                 is FoxResult.Err -> return packed
             }.also { prepareStep() }
         }
-        return NdsBuilder.build(rom, source, RomEdits(byId, storedArm9), sink) { progress(0.3 + 0.7 * it) }
+        val banner = bannerEdit?.let {
+            when (val parsed = Banner.parse(it)) {
+                is FoxResult.Ok -> parsed.value
+                is FoxResult.Err -> return parsed
+            }
+        }
+        return NdsBuilder.build(rom, source, RomEdits(byId, storedArm9, banner), sink) { progress(0.3 + 0.7 * it) }
     }
 
     companion object {
@@ -385,9 +433,10 @@ class RomProject(
             edits: Map<String, ByteArray> = emptyMap(),
             arm9: ByteArray? = null,
             overlays: Map<Int, ByteArray> = emptyMap(),
+            banner: ByteArray? = null,
         ): FoxResult<RomProject> =
             when (val rom = NdsRom.open(source)) {
-                is FoxResult.Ok -> FoxResult.Ok(RomProject(rom.value, source, edits, arm9, overlays))
+                is FoxResult.Ok -> FoxResult.Ok(RomProject(rom.value, source, edits, arm9, overlays, banner))
                 is FoxResult.Err -> rom
             }
     }

@@ -16,7 +16,7 @@ import kotlin.io.path.relativeTo
 
 /**
  * A project on disk: `<dir>/project.properties` (path of the ROM), `<dir>/files/<rom path>` for every file the
- * user changed and `<dir>/arm9.bin` (decompressed) when the ARM9 was changed, and `<dir>/overlays/<id>.bin` (decompressed) for each changed overlay. Nothing else is stored, so a project is a few megabytes at most and the ROM is never copied.
+ * user changed and `<dir>/arm9.bin` (decompressed) when the ARM9 was changed, and `<dir>/overlays/<id>.bin` (decompressed) for each changed overlay, and `<dir>/banner.bin` when the title or icon was changed. Nothing else is stored, so a project is a few megabytes at most and the ROM is never copied.
  * Writes go to a temporary file first and are renamed into place.
  */
 object ProjectStore {
@@ -24,6 +24,7 @@ object ProjectStore {
     private const val FILES = "files"
     private const val OVERLAYS = "overlays"
     private const val ARM9_FILE = "arm9.bin" // the decompressed ARM9 image, only when edited
+    private const val BANNER_FILE = "banner.bin" // the icon and titles of the DS menu, only when edited
     private const val HISTORY_FILE = "history.bin" // the undo and redo steps, see UndoSnapshot
 
     fun isProject(directory: Path): Boolean = directory.resolve(PROPERTIES).exists()
@@ -101,6 +102,9 @@ object ProjectStore {
         val arm9File = directory.resolve(ARM9_FILE)
         val arm9 = project.editedArm9
         if (arm9 != null) atomicWrite(arm9File, arm9) else arm9File.deleteIfExists()
+        val bannerFile = directory.resolve(BANNER_FILE)
+        val banner = project.editedBanner
+        if (banner != null) atomicWrite(bannerFile, banner) else bannerFile.deleteIfExists()
         val overlaysDir = directory.resolve(OVERLAYS)
         val overlays = project.editedOverlayImages()
         for ((id, bytes) in overlays) atomicWrite(overlaysDir.resolve("$id.bin"), bytes)
@@ -145,6 +149,8 @@ object ProjectStore {
         }
         val arm9Path = directory.resolve(ARM9_FILE)
         val arm9 = if (arm9Path.exists()) Files.readAllBytes(arm9Path) else null
+        val bannerPath = directory.resolve(BANNER_FILE)
+        val banner = if (bannerPath.exists()) Files.readAllBytes(bannerPath) else null
         val overlays = LinkedHashMap<Int, ByteArray>()
         val overlaysDir = directory.resolve(OVERLAYS)
         if (overlaysDir.exists()) {
@@ -156,7 +162,7 @@ object ProjectStore {
         }
         val source = FileRomSource(romPath)
         try {
-            when (val project = RomProject.open(source, edits, arm9, overlays)) {
+            when (val project = RomProject.open(source, edits, arm9, overlays, banner)) {
                 is FoxResult.Ok -> {
                     properties["compressArm9"]?.toBooleanStrictOrNull()?.let { project.value.compressArm9 = it }
                     // The undo history is a convenience: a missing, damaged or out-of-date file just means no history.

@@ -74,6 +74,7 @@ private fun EditorKind.titleResource(): StringResource = when (this) {
     EditorKind.TOOLBOX -> Res.string.editor_toolbox
     EditorKind.FILES -> Res.string.editor_files
     EditorKind.OVERLAYS -> Res.string.editor_overlays
+    EditorKind.BANNER -> Res.string.editor_banner
     EditorKind.SAVE_PLAYER -> Res.string.editor_save_player
     EditorKind.SAVE_PARTY -> Res.string.editor_save_party
     EditorKind.SAVE_PC -> Res.string.editor_save_pc

@@ -1649,4 +1649,32 @@
         <item>在 Eterna Forest 升级</item>
         <item>在 Route 217 升级</item>
     </string-array>
+    <string name="editor_banner">标题和图标</string>
+    <string name="banner_what_the_ds_menu_shows">DS 菜单和烧录卡菜单为该 ROM 显示的内容。不会改变游戏内部的任何内容。</string>
+    <string name="banner_icon">图标</string>
+    <string name="banner_icon_subtitle">32x32 像素的 PNG，最多 15 种颜色加透明色。</string>
+    <string name="banner_export_icon">导出图标…</string>
+    <string name="banner_replace_icon">替换图标…</string>
+    <string name="banner_exported_icon_to_x">图标已导出到 %1$s</string>
+    <string name="banner_x_is_not_a_picture">%1$s 不是 foxhg 能读取的图片</string>
+    <string name="banner_titles">标题</string>
+    <string name="banner_titles_subtitle">主机显示其自身语言的标题：最多 %1$s 行、%2$s 个字符，通常是游戏名称，最后一行是制作者。</string>
+    <string name="banner_copy_to_all">将英语标题复制到所有语言</string>
+    <string name="err_banner_none">ROM 没有标题和图标（没有 banner）</string>
+    <string name="err_banner_version">未知的 banner 版本 %1$s</string>
+    <string name="err_banner_title_long">标题有 %1$s 个字符，最多 %2$s 个</string>
+    <string name="err_banner_title_lines">标题有 %1$s 行，最多 %2$s 行</string>
+    <string name="err_banner_title_character">DS 菜单无法显示标题的第 %1$s 个字符</string>
+    <string name="err_banner_icon_size">图标必须是 %1$sx%1$s 像素，这张图片是 %2$sx%3$s</string>
+    <string name="err_banner_icon_colors">图片在转换为 DS 颜色后有 %1$s 种颜色，最多 %2$s 种加透明色</string>
+    <string-array name="list_banner_languages">
+        <item>日语</item>
+        <item>英语</item>
+        <item>法语</item>
+        <item>德语</item>
+        <item>意大利语</item>
+        <item>西班牙语</item>
+        <item>中文</item>
+        <item>韩语</item>
+    </string-array>
 </resources>

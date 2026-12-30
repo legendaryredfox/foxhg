@@ -19,6 +19,7 @@ import io.github.legendaryredfox.foxhg.core.data.rocksmash.RockSmashSite
 import io.github.legendaryredfox.foxhg.core.data.safari.SafariZoneFile
 import io.github.legendaryredfox.foxhg.core.data.trainer.TrainerFlagBulk
 import io.github.legendaryredfox.foxhg.core.data.trainerclass.TrainerClassGenders
+import io.github.legendaryredfox.foxhg.core.nds.Banner
 import io.github.legendaryredfox.foxhg.core.save.BagPocket
 import io.github.legendaryredfox.foxhg.core.script.LevelScript
 import java.nio.file.Files
@@ -86,6 +87,7 @@ class AppLanguageTest {
     @Test
     fun theEnglishListsAreTheListsOfCoreInTheSameOrder() {
         val expected: Map<StringArrayResource, List<String>> = mapOf(
+            Res.array.list_banner_languages to Banner.Language.entries.map { it.label },
             Res.array.list_natures to BattleTowerSet.NATURES,
             Res.array.list_stats to BattleTowerSet.EV_STATS,
             Res.array.list_bag_pockets to BagPocket.entries.map { it.label },

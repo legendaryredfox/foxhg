@@ -2,6 +2,8 @@ package io.github.legendaryredfox.foxhg.core.project
 
 import io.github.legendaryredfox.foxhg.core.FoxResult
 import io.github.legendaryredfox.foxhg.core.nds.ByteArrayRomSource
+import io.github.legendaryredfox.foxhg.core.nds.Banner
+import io.github.legendaryredfox.foxhg.core.testing.SyntheticBanner
 import io.github.legendaryredfox.foxhg.core.testing.SyntheticRom
 import java.nio.file.Files
 import kotlin.io.path.deleteRecursively
@@ -103,6 +105,41 @@ class ProjectStoreTest {
             val second = (ProjectStore.load(projectDir) as FoxResult.Ok).value
             assertEquals(chosen, second.project.compressArm9)
             second.source.close()
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun theBannerIsSavedWithItsUndoStepAndGoesAwayWhenReverted() {
+        val dir = Files.createTempDirectory("foxhg-banner")
+        try {
+            val rom = dir.resolve("a.nds")
+            Files.write(rom, SyntheticBanner.into(SyntheticRom.build(listOf("one" to ByteArray(100) { 1 }))))
+            val projectDir = dir.resolve("p")
+            ProjectStore.create(projectDir, rom)
+            fun load() = (ProjectStore.load(projectDir) as FoxResult.Ok).value
+            fun title(p: RomProject) = (p.readBanner() as FoxResult.Ok).value.title(Banner.Language.ENGLISH)
+
+            val first = load()
+            val changed = ((first.project.readBanner() as FoxResult.Ok).value.withTitle(Banner.Language.ENGLISH, "Fox") as FoxResult.Ok).value
+            assertIs<FoxResult.Ok<Unit>>(first.project.writeBanner(changed))
+            assertTrue(first.project.isDirty)
+            assertIs<FoxResult.Ok<Unit>>(ProjectStore.save(projectDir, first.project))
+            first.source.close()
+
+            val second = load()
+            assertEquals("Fox", title(second.project))
+            assertEquals(listOf<EditTarget>(EditTarget.Banner), second.project.undo())
+            assertEquals("Title", title(second.project))
+            assertTrue(!second.project.isDirty)
+            assertEquals(listOf<EditTarget>(EditTarget.Banner), second.project.redo())
+            assertEquals("Fox", title(second.project))
+            second.project.revertAll()
+            assertEquals("Title", title(second.project))
+            assertIs<FoxResult.Ok<Unit>>(ProjectStore.save(projectDir, second.project))
+            second.source.close()
+            assertTrue(!Files.exists(projectDir.resolve("banner.bin")))
         } finally {
             dir.deleteRecursively()
         }

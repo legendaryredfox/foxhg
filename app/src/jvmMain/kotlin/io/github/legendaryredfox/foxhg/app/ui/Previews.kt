@@ -36,13 +36,15 @@ import io.github.legendaryredfox.foxhg.core.graphics.Icons
 import io.github.legendaryredfox.foxhg.core.graphics.RgbaImage
 import java.awt.image.BufferedImage
 
+fun RgbaImage.toBufferedImage(): BufferedImage = BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB).also { it.setRGB(0, 0, width, height, argb, 0, width) }
+
+fun RgbaImage.toBitmap(): ImageBitmap = toBufferedImage().toComposeImageBitmap()
+
 /** Pictures of the game for the editors, as bitmaps ready to draw. Decoded once per picture. */
 class IconBitmaps(private val icons: Icons) {
     private val cache = HashMap<String, ImageBitmap?>()
 
-    private fun bitmap(image: RgbaImage?): ImageBitmap? = image?.let {
-        BufferedImage(it.width, it.height, BufferedImage.TYPE_INT_ARGB).also { b -> b.setRGB(0, 0, it.width, it.height, it.argb, 0, it.width) }.toComposeImageBitmap()
-    }
+    private fun bitmap(image: RgbaImage?): ImageBitmap? = image?.toBitmap()
 
     fun pokemon(species: Int): ImageBitmap? = cache.getOrPut("p$species") { bitmap(icons.pokemon(species)) }
     fun item(item: Int): ImageBitmap? = cache.getOrPut("i$item") { bitmap(icons.item(item)) }

@@ -232,4 +232,20 @@ class BootFixtures {
     fun arm9Recompressed() = arm9Fixture("arm9-recompressed.nds", compress = true)
 
     private val recompressed = HashMap<Int, ByteArray>()
+
+    /** Another title and icon in the banner; the game must start as before. */
+    @Test
+    fun banner() {
+        val dir = outDir ?: return
+        if (!Files.exists(romPath)) return
+        FileRomSource(romPath).use { source ->
+            val project = open(source)
+            val old = (project.readBanner() as FoxResult.Ok).value
+            val titled = (old.withTitle(io.github.legendaryredfox.foxhg.core.nds.Banner.Language.ENGLISH, "Fox Gold\nA fan") as FoxResult.Ok).value
+            val icon = io.github.legendaryredfox.foxhg.core.graphics.RgbaImage(32, 32, IntArray(1024) { if ((it / 32 + it) / 8 % 2 == 0) 0xFFFF8000.toInt() else 0 })
+            check(project.writeBanner((titled.withIcon(icon) as FoxResult.Ok).value) is FoxResult.Ok)
+            Files.createDirectories(dir)
+            build(project, dir.resolve("banner.nds"))
+        }
+    }
 }

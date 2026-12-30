@@ -24,6 +24,18 @@ Add an entry here whenever a layout, offset or quirk is confirmed.
 - FAT entries never overlap and gaps between files are 0..29 bytes of padding.
 - 129 ARM9 overlays, no ARM7 overlays.
 
+## Banner (icon and titles of the DS menu)
+
+- At the offset in header 0x68; `Banner` in `core/nds`. u16 version, u16 checksums at 2, 4 and 6 (one for each version from 1 to 3), the icon at 0x20
+  (32x32, 4 bits a pixel, 8x8 tiles, low half byte first), 16 colours at 0x220 (the first is transparent), titles from 0x240: 0x100 bytes
+  each, UTF-16, lines split by 0x0A, zero filled, in the order Japanese, English, French, German, Italian, Spanish (version 1, 0x840 bytes),
+  then Chinese (version 2, 0x940) and Korean (version 3, 0xA40).
+- The checksum is the CRC-16 of the header, over 0x20 to the end of the last title of its version. HeartGold English is version 1, its stored value
+  matches, and all six titles are `Pokémon HeartGold` / `Nintendo` (`RealRomBannerTest`). Versions 2, 3 and 0x103 (DSi, animated icon) follow GBATEK
+  (1 to 3 also match `nitrorom` in pret, which writes the same checksums) and were tried only on made-up data, **[UNVERIFIED]** on a real ROM.
+- A new banner is written over the old one with the same size. In a build with a new title and icon every other byte of the ROM is unchanged, and it
+  shows the same frame as vanilla after 2400 frames in DeSmuME. How the DS menu or a flash card shows it was not checked, **[UNVERIFIED]**.
+
 ## NARC
 
 - Header 16 bytes (`NARC`, BOM `FFFE`, version `0100`, total size, header size 0x10, 3 sections), then `BTAF`

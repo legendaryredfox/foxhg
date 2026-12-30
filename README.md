@@ -204,8 +204,7 @@ próprio jogo. O que se sabe que não está pronto ou não foi conferido está m
 - A edição de mapas em 3D é feita por etapas: o visualizador, a edição de construções e a exibição da superfície de caminhada funcionam; iluminação, sombras,
   animação de água, placas de superfície inclinadas, rotação e escala, e a escrita de modelos novos ainda faltam.
 - A reprodução de sons foi conferida quanto a duração e volume, ainda não de ouvido; alguns recursos do SDAT (streams, portamento, sweeps) são ignorados.
-- Ainda não: o editor de Fly, o editor de overlays e a caixa de ferramentas de patches do ARM9, extras de encontros exclusivos do SoulSilver,
-  troca do ARM7 e do banner, outros jogos Pokémon.
+- Ainda não: extras de encontros exclusivos do SoulSilver, troca do ARM7, outros jogos Pokémon.
 
 Especificação: [`docs/spec.md`](docs/spec.md) · Plano e situação: [`docs/plan.md`](docs/plan.md)
 
@@ -441,8 +440,7 @@ game itself. Things that are known not to be done or not checked are marked in [
 - 3D map editing is staged: the viewer, building editing and walking-surface display work; lighting, shadows, water animation, sloped
   surface plates, rotation and scale, and writing new models are still to do.
 - Sound playback is checked for length and level, not yet by ear; some SDAT features (streams, portamento, sweeps) are skipped.
-- Not yet: the Fly editor, the overlay editor and ARM9 patch toolbox, SoulSilver-only encounter extras,
-  replacing the ARM7 and the banner, other Pokémon games.
+- Not yet: SoulSilver-only encounter extras, replacing the ARM7, other Pokémon games.
 
 Spec: [`docs/spec.md`](docs/spec.md) · Plan and status: [`docs/plan.md`](docs/plan.md)
 

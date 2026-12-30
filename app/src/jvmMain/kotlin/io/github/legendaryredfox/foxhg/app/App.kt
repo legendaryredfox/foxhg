@@ -206,7 +206,7 @@ private fun StatusBar(model: AppModel) {
             else -> Text(model.status ?: stringResource(Res.string.status_ready), color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         }
         model.project?.let { p ->
-            val edited = p.editedPaths.size + p.editedOverlays.size + if (p.editedArm9 != null) 1 else 0
+            val edited = p.editedPaths.size + p.editedOverlays.size + listOfNotNull(p.editedArm9, p.editedBanner).size
             if (model.revision >= 0) Text(if (edited == 0) stringResource(Res.string.status_no_changes) else pluralStringResource(Res.plurals.files_changed, edited, edited), color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         }
         model.romPath?.let { Text(it.fileName.toString(), color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
@@ -369,6 +369,9 @@ private fun Content(model: AppModel, modifier: Modifier) {
         }
         selected == EditorKind.OVERLAYS -> Loading(project, "overlays", { OverlayEditorModel(project, onChanged = model::projectChanged) }) { editor ->
             OverlayEditor(editor, model, modifier.padding(16.dp))
+        }
+        selected == EditorKind.BANNER -> Loading(project, "banner", { BannerEditorModel(project, onChanged = model::projectChanged) }) { editor ->
+            BannerEditor(editor, model, modifier.padding(16.dp))
         }
         selected == EditorKind.TEXT -> Loading(project, tr(Res.string.app_text_archives), {
             MessageEditorModel(project, onChanged = model::projectChanged).also { m ->

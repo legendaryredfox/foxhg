@@ -7,10 +7,10 @@ import io.github.legendaryredfox.foxhg.core.u32
 
 /**
  * Replacement contents for files, keyed by FAT id, and optionally a new ARM9 as it must be stored in the ROM
- * (see `Arm9.forRom`). A new ARM9 moves everything after it.
+ * (see `Arm9.forRom`) and a new [banner] of the same size. A new ARM9 moves everything after it.
  */
-class RomEdits(val files: Map<Int, ByteArray> = emptyMap(), val arm9: ByteArray? = null) {
-    val isEmpty: Boolean get() = files.isEmpty() && arm9 == null
+class RomEdits(val files: Map<Int, ByteArray> = emptyMap(), val arm9: ByteArray? = null, val banner: Banner? = null) {
+    val isEmpty: Boolean get() = files.isEmpty() && arm9 == null && banner == null
 }
 
 /**
@@ -25,7 +25,9 @@ class RomEdits(val files: Map<Int, ByteArray> = emptyMap(), val arm9: ByteArray?
  * A replaced ARM9 is handled first, through [Arm9ReplacedSource]: the ROM is viewed with the new ARM9 in place and
  * everything after it shifted, then the file edits apply on that view.
  *
- * Not yet handled (plan.md M1): replacing the ARM7 binary and the banner, compacting freed space.
+ * A replaced banner is written over the old one; its size cannot change.
+ *
+ * Not yet handled (plan.md M1): replacing the ARM7 binary, compacting freed space.
  */
 object NdsBuilder {
     const val ALIGNMENT = 0x200L
@@ -45,7 +47,7 @@ object NdsBuilder {
                 is FoxResult.Ok -> r.value
                 is FoxResult.Err -> return FoxResult.Err("Rebuilt layout is invalid: ${r.message}")
             }
-            return build(shifted, view, RomEdits(edits.files), sink, force = true, progress)
+            return build(shifted, view, RomEdits(edits.files, banner = edits.banner), sink, force = true, progress)
         }
         return build(rom, source, edits, sink, force = false, progress)
     }
@@ -54,10 +56,18 @@ object NdsBuilder {
         for (id in edits.files.keys) {
             if (id < 0 || id >= rom.fileCount) return FoxResult.Err("File id $id is not in the ROM")
         }
+        val banner = edits.banner?.toBytes()
+        if (banner != null) {
+            when (val old = Banner.of(rom)) {
+                is FoxResult.Ok -> if (old.value.version != edits.banner.version) return FoxResult.Err("The banner must stay version ${old.value.version}, got ${edits.banner.version}")
+                is FoxResult.Err -> return old
+            }
+        }
         copy(source, sink, progress)
         if (edits.isEmpty && !force) return FoxResult.Ok(Unit.also { progress(1.0) })
 
         val header = rom.header
+        if (banner != null) sink.write(header.bannerOffset, banner)
         val fat = source.read(header.fileAllocationTable.offset, header.fileAllocationTable.size.toInt())
         val starts = LongArray(rom.fileCount) { fat.u32(it * 8) }
         val ends = LongArray(rom.fileCount) { fat.u32(it * 8 + 4) }

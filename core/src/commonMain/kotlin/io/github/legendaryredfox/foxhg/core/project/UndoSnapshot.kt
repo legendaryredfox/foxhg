@@ -15,7 +15,7 @@ class UndoChange(val target: EditTarget, val before: ByteArray?, val after: Byte
  * step is a list of changes; [undo] is oldest first, [redo] is in the order the redo stack holds it (the next redo last).
  *
  * Format: `FHGH`, u32 version (1), u32 undo steps, u32 redo steps, then every step: u32 changes, then every change:
- * u8 kind (0 file, 1 ARM9, 2 overlay), the file path (u16 length, UTF-8) or the overlay id (u32), then twice (before,
+ * u8 kind (0 file, 1 ARM9, 2 overlay, 3 banner), the file path (u16 length, UTF-8) or the overlay id (u32), then twice (before,
  * after) u8 present and, when present, u32 length and the bytes.
  */
 class UndoSnapshot(val undo: List<List<UndoChange>>, val redo: List<List<UndoChange>>) {
@@ -32,6 +32,7 @@ class UndoSnapshot(val undo: List<List<UndoChange>>, val redo: List<List<UndoCha
                     is EditTarget.File -> { out.u8(0); val p = t.path.encodeToByteArray(); out.u16(p.size); out.bytes(p) }
                     EditTarget.Arm9 -> out.u8(1)
                     is EditTarget.Overlay -> { out.u8(2); out.u32(t.id.toLong()) }
+                    EditTarget.Banner -> out.u8(3)
                 }
                 for (side in listOf(c.before, c.after)) {
                     if (side == null) out.u8(0) else { out.u8(1); out.u32(side.size.toLong()); out.bytes(side) }
@@ -68,19 +69,23 @@ class UndoSnapshot(val undo: List<List<UndoChange>>, val redo: List<List<UndoCha
             FoxResult.Err("history.bin is truncated")
         }
 
+        private fun unknownKind() = FoxResult.Err("history.bin has a change of an unknown kind")
+
         private fun read(b: ByteArray): FoxResult<UndoSnapshot> {
             if (b.size < 16 || b.decodeToString(0, 4) != "FHGH") return FoxResult.Err("Not an undo history file")
             if (b.u32(4) != 1L) return FoxResult.Err("Unknown undo history version ${b.u32(4)}")
             val undoCount = b.u32(8).toInt()
             val redoCount = b.u32(12).toInt()
             var p = 16
-            fun step(): List<UndoChange> {
+            fun step(): List<UndoChange>? {
                 val count = b.u32(p).toInt(); p += 4
                 return (0 until count).map {
                     val target = when (b.u8(p++)) {
                         0 -> { val n = b.u16(p); p += 2; EditTarget.File(b.decodeToString(p, p + n)).also { p += n } }
                         1 -> EditTarget.Arm9
-                        else -> EditTarget.Overlay(b.u32(p).toInt()).also { p += 4 }
+                        2 -> EditTarget.Overlay(b.u32(p).toInt()).also { p += 4 }
+                        3 -> EditTarget.Banner
+                        else -> return null
                     }
                     fun side(): ByteArray? {
                         if (b.u8(p++) == 0) return null
@@ -92,8 +97,8 @@ class UndoSnapshot(val undo: List<List<UndoChange>>, val redo: List<List<UndoCha
                     UndoChange(target, before, side())
                 }
             }
-            val undo = (0 until undoCount).map { step() }
-            val redo = (0 until redoCount).map { step() }
+            val undo = (0 until undoCount).map { step() ?: return unknownKind() }
+            val redo = (0 until redoCount).map { step() ?: return unknownKind() }
             return FoxResult.Ok(UndoSnapshot(undo, redo))
         }
     }

@@ -50,6 +50,7 @@ enum class EditorKind(val group: String, val title: String, val implemented: Boo
     TOOLBOX("Tools", "ROM toolbox", implemented = true),
     FILES("Tools", "Files", implemented = true),
     OVERLAYS("Tools", "Overlays", implemented = true),
+    BANNER("Tools", "Title and icon", implemented = true),
     SAVE_PLAYER(SAVE_GROUP, "Player", implemented = true),
     SAVE_PARTY(SAVE_GROUP, "Party", implemented = true),
     SAVE_PC(SAVE_GROUP, "PC boxes", implemented = true),

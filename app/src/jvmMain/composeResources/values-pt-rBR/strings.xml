@@ -9,9 +9,9 @@
     <string name="group_save">Arquivo de save</string>
     <string name="group_coming_soon">Em breve</string>
     <string name="editor_personal">Dados base</string>
-    <string name="editor_learnset">Movimentos aprendidos</string>
+    <string name="editor_learnset">Golpes aprendidos</string>
     <string name="editor_evolutions">Evoluções</string>
-    <string name="editor_egg_moves">Movimentos de ovo</string>
+    <string name="editor_egg_moves">Golpes de ovo</string>
     <string name="editor_type_chart">Tabela de tipos</string>
     <string name="editor_growth">Taxas de crescimento</string>
     <string name="editor_pickup">Pickup</string>
@@ -1668,5 +1668,33 @@
         <item>Subir de nível em Mt. Coronet</item>
         <item>Subir de nível em Eterna Forest</item>
         <item>Subir de nível em Route 217</item>
+    </string-array>
+    <string name="editor_banner">Título e ícone</string>
+    <string name="banner_what_the_ds_menu_shows">O que o menu do DS e os menus de flashcards mostram para a ROM. Não muda nada dentro do jogo.</string>
+    <string name="banner_icon">Ícone</string>
+    <string name="banner_icon_subtitle">Um PNG de 32x32 pixels com até 15 cores e transparência.</string>
+    <string name="banner_export_icon">Exportar ícone…</string>
+    <string name="banner_replace_icon">Substituir ícone…</string>
+    <string name="banner_exported_icon_to_x">Ícone exportado para %1$s</string>
+    <string name="banner_x_is_not_a_picture">%1$s não é uma imagem que o foxhg consiga ler</string>
+    <string name="banner_titles">Títulos</string>
+    <string name="banner_titles_subtitle">O console mostra o título do próprio idioma: até %1$s linhas e %2$s caracteres, normalmente o nome do jogo e, na última linha, quem o fez.</string>
+    <string name="banner_copy_to_all">Copiar o título em inglês para todos os idiomas</string>
+    <string name="err_banner_none">A ROM não tem título e ícone (sem banner)</string>
+    <string name="err_banner_version">Versão de banner desconhecida: %1$s</string>
+    <string name="err_banner_title_long">O título tem %1$s caracteres, o máximo é %2$s</string>
+    <string name="err_banner_title_lines">O título tem %1$s linhas, o máximo é %2$s</string>
+    <string name="err_banner_title_character">O menu do DS não consegue mostrar o caractere %1$s do título</string>
+    <string name="err_banner_icon_size">O ícone precisa ter %1$sx%1$s pixels, esta imagem tem %2$sx%3$s</string>
+    <string name="err_banner_icon_colors">A imagem tem %1$s cores depois de arredondar para as cores do DS, o máximo é %2$s e transparência</string>
+    <string-array name="list_banner_languages">
+        <item>Japonês</item>
+        <item>Inglês</item>
+        <item>Francês</item>
+        <item>Alemão</item>
+        <item>Italiano</item>
+        <item>Espanhol</item>
+        <item>Chinês</item>
+        <item>Coreano</item>
     </string-array>
 </resources>
