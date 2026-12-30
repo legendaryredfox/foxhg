@@ -33,3 +33,11 @@ MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVE
 CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
+
+## Noto Sans CJK (SIL Open Font License 1.1)
+
+- Source: https://github.com/notofonts/noto-cjk, version 2.004, © 2014-2021 Adobe, license text in `LICENSES/OFL-1.1.txt` and next to the
+  font. Noto is a trademark of Google Inc.
+- Used in: `app/src/jvmMain/resources/fonts/foxhg-cjk.otf`, the Regular weight of the simplified Chinese face cut down to 9,718 characters by
+  `scripts/gen-fallback-font.py`. The app uses it only on a system with no Chinese, Japanese or Korean font. The font file stays under the
+  OFL, not the GPL.

@@ -10,7 +10,9 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -100,6 +102,8 @@ private fun defaultDark(): Boolean = when (System.getenv("FOXHG_THEME")?.lowerca
 
 @Composable
 fun FoxTheme(dark: Boolean? = null, content: @Composable () -> Unit) {
+    val fonts = LocalFontFamilyResolver.current
+    remember(fonts) { CjkFont.register(fonts) } // before the first text is laid out
     MaterialTheme(
         colorScheme = if (dark ?: defaultDark()) DarkColors else LightColors,
         typography = FoxTypography,
