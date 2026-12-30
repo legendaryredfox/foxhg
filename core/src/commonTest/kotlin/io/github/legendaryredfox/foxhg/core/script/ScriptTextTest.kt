@@ -1,6 +1,7 @@
 package io.github.legendaryredfox.foxhg.core.script
 
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.u32
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -41,6 +42,19 @@ class ScriptTextTest {
         val again = (ScriptFile.parse(bytes) as FoxResult.Ok).value
         val jumps = again.items.filterIsInstance<ScriptItem.Instruction>().mapNotNull { it.command.target }
         assertEquals(listOf("function_1", "action_1"), jumps.map { it.toString() })
+    }
+
+    @Test
+    fun aMovementListStaysAtAnEvenOffsetWhateverComesBeforeIt() {
+        val header = 6 // one entry and the 0xFD13 marker
+        for ((code, size) in listOf("" to 0, "    SetFlag 1\n" to 4, "    NPCMsg 1\n" to 3)) for (pad in listOf(null, 0, 1, 2, 3)) {
+            val padLine = pad?.let { "    .pad $it\n" } ?: ""
+            val bytes = file("script_1:\n$code    ApplyMovement 255, action_1\n    End\n${padLine}action_1:\n    FaceNorth 2\n    End\n").toBytes()
+            val list = bytes.size - 8
+            assertEquals(0, list % 2, "the list after '$code' and .pad $pad")
+            val jump = header + size + 4 // the parameter of ApplyMovement, relative to its own end
+            assertEquals(list, jump + 4 + bytes.u32(jump).toInt(), "ApplyMovement goes to the list after '$code' and .pad $pad")
+        }
     }
 
     @Test

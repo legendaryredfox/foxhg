@@ -17,7 +17,7 @@ import io.github.legendaryredfox.foxhg.core.foxErr
  * action_1:                  ; a movement list: movement name and repeat count, ended by End
  *     FaceNorth 1
  *     End
- * .pad 2                     ; zero bytes
+ * .pad 2                     ; zero bytes (one less before a movement list that would be at an odd offset)
  * ```
  *
  * Commands use the names of the script command database. Numbers are decimal or `0x` hexadecimal. `;` and `//` start a

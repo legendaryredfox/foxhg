@@ -24,13 +24,20 @@ data class Movement(val id: Int, val count: Int)
 /** An item of the file body, in file order. */
 sealed interface ScriptItem {
     /** What a jump or the header refers to. */
-    data class Label(val ref: LabelRef) : ScriptItem
+    data class Label(val ref: LabelRef) : ScriptItem {
+        /** Whether this opens a movement list. The game reads the lists as u16 pairs, so they must sit at an even offset. */
+        fun isAction(): Boolean = ref.kind == LabelRef.Kind.ACTION
+    }
+
     data class Instruction(val command: ScriptCommand) : ScriptItem
 
     /** A step of the movement list that the preceding `action_N` label opens. */
     data class Move(val movement: Movement) : ScriptItem
 
-    /** Zero bytes between chunks (alignment before a movement list, padding at the end of the file). */
+    /**
+     * Zero bytes between chunks (alignment before a movement list, padding at the end of the file). Before a movement list it is written one
+     * byte shorter when the list would be at an odd offset.
+     */
     data class Pad(val bytes: Int) : ScriptItem
 }
 
@@ -72,14 +79,17 @@ data class ScriptFile(val items: List<ScriptItem>) {
         out.u16(HEADER_END)
         val offsets = HashMap<LabelRef, Int>()
         val fixups = ArrayList<Pair<Int, LabelRef>>()
-        var previous: ScriptItem? = null
-        for (item in items) {
+        for ((index, item) in items.withIndex()) {
             when (item) {
                 is ScriptItem.Label -> {
-                    if (item.ref.kind == LabelRef.Kind.ACTION && out.size % 2 == 1 && previous !is ScriptItem.Pad) out.u8(0)
+                    if (item.isAction() && out.size % 2 == 1) out.u8(0)
                     offsets[item.ref] = out.size
                 }
-                is ScriptItem.Pad -> repeat(item.bytes) { out.u8(0) }
+                is ScriptItem.Pad -> {
+                    // An edit before the padding of a movement list may leave it one byte too long: the list must stay at an even offset.
+                    val tooLong = item.bytes > 0 && (out.size + item.bytes) % 2 == 1 && (items.getOrNull(index + 1) as? ScriptItem.Label)?.isAction() == true
+                    repeat(if (tooLong) item.bytes - 1 else item.bytes) { out.u8(0) }
+                }
                 is ScriptItem.Move -> { out.u16(item.movement.id); out.u16(item.movement.count) }
                 is ScriptItem.Instruction -> {
                     val c = item.command
@@ -96,7 +106,6 @@ data class ScriptFile(val items: List<ScriptItem>) {
                     }
                 }
             }
-            previous = item
         }
         for ((at, ref) in fixups) out.patchU32(at, (offsets.getValue(ref) - (at + 4)).toLong() and 0xFFFFFFFFL)
         for (n in 1..scripts) {

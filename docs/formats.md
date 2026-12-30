@@ -438,7 +438,9 @@ egg moves `a/2/2/9`, moves `a/0/1/1`, items `a/0/1/7`, scripts `a/0/1/2`, events
   `0x17/0x18/0x19/0x1C/0x1D` (param 1, after a u8), `0x5E ApplyMovement` (param 1, after a u16, goes to a movement list).
   `0x02 End`, `0x16 GoTo` and `0x1B Return` end a chunk of code.
 - A movement list is `(u16 id, u16 count)` pairs ending with id `0xFE` (4 bytes, count 0). Lists sit among the code and must
-  be halfword aligned (a zero byte pads before them). Some lists, and some code (an unconditional `GoTo` after another), are
+  be halfword aligned (the game reads them as pairs of u16, `MovementScriptCommand` in the decomp, and its sources align them with `.balign 4, 0`).
+  When an edit changes the length of the code before a list, the writer adds a zero byte, or drops one from the padding before the list
+  (`ScriptAlignmentRealRomTest`: every script made 3 bytes longer, 2550 lists). Some lists, and some code (an unconditional `GoTo` after another), are
   referenced by nothing; the parser finds them by following jumps first, then walking the body in order, guessing that a
   movement list starts where code cannot. Whatever it guesses must write back to the same bytes, or the file stays raw.
 - Because scripts share code and fall through into each other, the model is one flat list of items (labels, commands,
