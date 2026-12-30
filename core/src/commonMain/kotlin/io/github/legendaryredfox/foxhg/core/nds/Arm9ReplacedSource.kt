@@ -21,9 +21,11 @@ class Arm9ReplacedSource private constructor(
     private val header: ByteArray,
     private val fatOffset: Long,
     private val fat: ByteArray,
+    /** Bytes of padding at the end of the original that are left out, so a full cartridge image does not outgrow its chip. */
+    private val droppedPadding: Long,
 ) : RomSource {
     private val delta = newTailStart - oldTailStart
-    override val size: Long = original.size + delta
+    override val size: Long = original.size + delta - droppedPadding
 
     override fun read(offset: Long, length: Int): ByteArray {
         require(offset >= 0 && length >= 0 && offset + length <= size) { "read $offset+$length outside $size" }
@@ -89,9 +91,17 @@ class Arm9ReplacedSource private constructor(
                     fat.putU32(i * 8 + 4, end + delta)
                 }
             }
+            val dropped = if (delta > 0 && endsInPadding(rom, source, delta)) delta else 0L
             return FoxResult.Ok(
-                Arm9ReplacedSource(source, newArm9, footer, h.arm9.offset, oldTailStart, newTailStart, header, h.fileAllocationTable.offset, fat),
+                Arm9ReplacedSource(source, newArm9, footer, h.arm9.offset, oldTailStart, newTailStart, header, h.fileAllocationTable.offset, fat, dropped),
             )
+        }
+
+        /** Whether the last [length] bytes of the image are 0xFF and lie after everything the ROM uses. */
+        private fun endsInPadding(rom: NdsRom, source: RomSource, length: Long): Boolean {
+            val from = source.size - length
+            val lastFile = (0 until rom.fileCount).maxOfOrNull { rom.file(it)?.end ?: source.size } ?: 0L
+            return from >= maxOf(rom.header.usedRomSize, lastFile) && source.read(from, length.toInt()).all { it == 0xFF.toByte() }
         }
 
         private fun alignUp(v: Long) = (v + ALIGN - 1) / ALIGN * ALIGN

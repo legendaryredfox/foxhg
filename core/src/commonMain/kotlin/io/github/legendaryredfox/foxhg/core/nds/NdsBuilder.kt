@@ -20,6 +20,8 @@ class RomEdits(val files: Map<Int, ByteArray> = emptyMap(), val arm9: ByteArray?
  * - A replacement that fits its old slot is written in place; the rest of the slot is cleared to 0xFF.
  * - A larger replacement (or one whose slot is shared by another FAT entry) is appended after the last file,
  *   aligned to [ALIGNMENT]; its old slot is cleared if nothing else points into it.
+ * - When appending would need a bigger chip, the files are packed instead: they keep their order and close the gaps the
+ *   moved ones leave ([PackedLayout]). It is only used when it saves a chip size, because it moves almost every file.
  * - The FAT, the used ROM size (0x80), the chip capacity (0x14) and the header CRC (0x15E) are updated as needed.
  *
  * A replaced ARM9 is handled first, through [Arm9ReplacedSource]: the ROM is viewed with the new ARM9 in place and
@@ -27,11 +29,12 @@ class RomEdits(val files: Map<Int, ByteArray> = emptyMap(), val arm9: ByteArray?
  *
  * A replaced banner is written over the old one; its size cannot change.
  *
- * Not yet handled (plan.md M1): replacing the ARM7 binary, compacting freed space.
+ * Not handled: replacing the ARM7 binary.
  */
 object NdsBuilder {
     const val ALIGNMENT = 0x200L
     private const val CAPACITY_UNIT = 0x20000L
+    private const val COPY_CHUNK = 1L shl 20
 
     /** The cartridge capacity byte is a shift of [CAPACITY_UNIT]; a header claiming more is corrupt. */
     private const val MAX_CAPACITY = 15
@@ -63,34 +66,42 @@ object NdsBuilder {
                 is FoxResult.Err -> return old
             }
         }
-        copy(source, sink, progress)
-        if (edits.isEmpty && !force) return FoxResult.Ok(Unit.also { progress(1.0) })
+        if (edits.isEmpty && !force) {
+            copy(source, sink, 0, source.size, 0, progress)
+            return FoxResult.Ok(Unit.also { progress(1.0) })
+        }
 
         val header = rom.header
-        if (banner != null) sink.write(header.bannerOffset, banner)
         val fat = source.read(header.fileAllocationTable.offset, header.fileAllocationTable.size.toInt())
-        val starts = LongArray(rom.fileCount) { fat.u32(it * 8) }
-        val ends = LongArray(rom.fileCount) { fat.u32(it * 8 + 4) }
-        // Appended files go after everything the ROM holds, so a trimmed or odd ROM whose files pass the size in the header loses nothing.
-        var cursor = alignUp(maxOf(header.usedRomSize, ends.max()))
+        val old = FileSlots(LongArray(rom.fileCount) { fat.u32(it * 8) }, LongArray(rom.fileCount) { fat.u32(it * 8 + 4) })
+        val headerBytes = source.read(0, NdsHeader.SIZE)
+        val oldCapacity = headerBytes[0x14].toInt() and 0xFF
 
-        for ((id, data) in edits.files.toSortedMap()) {
-            val oldStart = starts[id]
-            val oldEnd = ends[id]
-            val shared = (0 until rom.fileCount).any { it != id && starts[it] < oldEnd && oldStart < ends[it] && ends[it] > starts[it] }
-            if (!shared && data.size <= oldEnd - oldStart) {
-                sink.write(oldStart, data)
-                clear(sink, oldStart + data.size, oldEnd)
-                ends[id] = oldStart + data.size
-            } else {
-                val newStart = cursor
-                sink.write(newStart, data)
-                if (!shared) clear(sink, oldStart, oldEnd)
-                starts[id] = newStart
-                ends[id] = newStart + data.size
-                cursor = alignUp(newStart + data.size)
+        val appended = appendedSlots(header, old, edits)
+        val appendedCapacity = capacityFor(oldCapacity, maxOf(header.usedRomSize, appended.lastEnd))
+        val packed = if (appendedCapacity > oldCapacity) {
+            PackedLayout.of(rom, source, old, edits)?.takeIf { capacityFor(oldCapacity, it.usedEnd) < appendedCapacity }
+        } else null
+
+        val slots: FileSlots
+        val usedEnd: Long
+        if (packed != null) {
+            slots = packed.slots
+            usedEnd = packed.usedEnd
+            writePacked(source, sink, old, packed, edits, progress)
+        } else {
+            slots = appended
+            usedEnd = maxOf(header.usedRomSize, appended.lastEnd)
+            copy(source, sink, 0, source.size, 0, progress)
+            for ((id, data) in edits.files.toSortedMap()) {
+                sink.write(slots.starts[id], data)
+                if (slots.starts[id] == old.starts[id]) clear(sink, slots.ends[id], old.ends[id])
+                else if (!old.isShared(id)) clear(sink, old.starts[id], old.ends[id])
             }
         }
+        val starts = slots.starts
+        val ends = slots.ends
+        if (banner != null) sink.write(header.bannerOffset, banner)
 
         val newFat = ByteArray(fat.size)
         for (i in 0 until rom.fileCount) {
@@ -102,17 +113,58 @@ object NdsBuilder {
         updateOverlayTable(rom, source, sink, header.arm9Overlays, rom.arm9Overlays, starts, ends, edits)
         updateOverlayTable(rom, source, sink, header.arm7Overlays, rom.arm7Overlays, starts, ends, edits)
 
-        val usedEnd = maxOf(header.usedRomSize, ends.max())
-        val headerBytes = source.read(0, NdsHeader.SIZE)
+        val capacity = capacityFor(oldCapacity, usedEnd)
         headerBytes.putU32(0x80, usedEnd)
-        var capacity = headerBytes[0x14].toInt() and 0xFF
-        while (capacity < MAX_CAPACITY && CAPACITY_UNIT shl capacity < usedEnd) capacity++
         headerBytes[0x14] = capacity.toByte()
         headerBytes.putU16(Crc16.HEADER_CRC_OFFSET, Crc16.compute(headerBytes, 0, Crc16.HEADER_CRC_LENGTH))
         sink.write(0, headerBytes)
         sink.extendTo(CAPACITY_UNIT shl capacity)
         progress(1.0)
         return FoxResult.Ok(Unit)
+    }
+
+    /** The capacity byte for a ROM that uses [usedEnd] bytes, never below [current]. */
+    private fun capacityFor(current: Int, usedEnd: Long): Int {
+        var capacity = current
+        while (capacity < MAX_CAPACITY && CAPACITY_UNIT shl capacity < usedEnd) capacity++
+        return capacity
+    }
+
+    /** Edited files stay in their slot when they fit and it is theirs alone; the others go after everything the ROM holds. */
+    private fun appendedSlots(header: NdsHeader, old: FileSlots, edits: RomEdits): FileSlots {
+        val slots = old.copy()
+        // After the last file and not only the size in the header, so a trimmed or odd ROM whose files pass it loses nothing.
+        var cursor = alignUp(maxOf(header.usedRomSize, old.lastEnd))
+        for ((id, data) in edits.files.toSortedMap()) {
+            if (!old.fits(id, data.size)) {
+                slots.starts[id] = cursor
+                cursor = alignUp(cursor + data.size)
+            }
+            slots.ends[id] = slots.starts[id] + data.size
+        }
+        return slots
+    }
+
+    /** The part before the packed files is copied with its edits in place, then every packed file is written in its new slot. */
+    private fun writePacked(source: RomSource, sink: RomSink, old: FileSlots, packed: PackedLayout, edits: RomEdits, progress: (Double) -> Unit) {
+        val total = packed.usedEnd.toDouble()
+        copy(source, sink, 0, packed.from, 0) { progress(it * packed.from / total) }
+        for ((id, data) in edits.files.toSortedMap()) {
+            if (old.starts[id] >= packed.from) continue
+            if (packed.slots.starts[id] == old.starts[id]) {
+                sink.write(old.starts[id], data)
+                clear(sink, packed.slots.ends[id], old.ends[id])
+            } else if (!old.isShared(id)) clear(sink, old.starts[id], old.ends[id])
+        }
+        var end = packed.from
+        for (id in packed.order) {
+            val start = packed.slots.starts[id]
+            clear(sink, end, start)
+            val data = edits.files[id]
+            if (data != null) sink.write(start, data) else copy(source, sink, old.starts[id], old.ends[id], start) {}
+            end = packed.slots.ends[id]
+            progress(0.95 * end / total)
+        }
     }
 
     /**
@@ -140,15 +192,14 @@ object NdsBuilder {
         sink.write(region.offset, table)
     }
 
-    /** Copying is almost all of the work; it reports up to 0.95 and the file edits finish the rest. */
-    private fun copy(source: RomSource, sink: RomSink, progress: (Double) -> Unit) {
-        val chunk = 1 shl 20
-        var offset = 0L
-        while (offset < source.size) {
-            val n = minOf(chunk.toLong(), source.size - offset).toInt()
-            sink.write(offset, source.read(offset, n))
+    /** Copies [from] until [to] of the source to [target]. Copying is almost all of the work; it reports up to 0.95 and the file edits finish the rest. */
+    private fun copy(source: RomSource, sink: RomSink, from: Long, to: Long, target: Long, progress: (Double) -> Unit) {
+        var offset = from
+        while (offset < to) {
+            val n = minOf(COPY_CHUNK, to - offset).toInt()
+            sink.write(target + offset - from, source.read(offset, n))
             offset += n
-            progress(0.95 * offset / source.size)
+            progress(0.95 * (offset - from) / (to - from))
         }
     }
 
@@ -156,5 +207,5 @@ object NdsBuilder {
         if (to > from) sink.write(from, ByteArray((to - from).toInt()) { 0xFF.toByte() })
     }
 
-    private fun alignUp(value: Long) = (value + ALIGNMENT - 1) / ALIGNMENT * ALIGNMENT
+    internal fun alignUp(value: Long) = (value + ALIGNMENT - 1) / ALIGNMENT * ALIGNMENT
 }

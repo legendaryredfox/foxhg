@@ -52,8 +52,8 @@ Add an entry here whenever a layout, offset or quirk is confirmed.
   0xBE400) shifts by a multiple of 0x200. Header offsets (0x30 ARM7, 0x40 FNT, 0x48 FAT, 0x50/0x58 overlay tables, 0x68
   banner, 0x80 used size), the ARM9 size (0x2C), every FAT entry and the header CRC are adjusted; the shifted ROM is a lazy
   `RomSource` view, so file edits then apply on top of it.
-- Vanilla ARM9: 762,644 bytes packed, 1,122,040 plain, 759,892 with `Blz.compress`. A plain ARM9 grows the ROM by 359,424
-  bytes (134,217,728 -> 134,577,152).
+- Vanilla ARM9: 762,644 bytes packed, 1,122,040 plain, 759,892 with `Blz.compress`. A plain ARM9 moves the rest by
+  359,424 bytes; the 0xFF padding at the end takes the growth, so the image stays at 134,217,728 bytes, the size of its chip.
 - **Boot-tested:** both the plain and the recompressed ARM9 builds (no other change) reach the same intro frame as vanilla
   after 2400 frames in DeSmuME. All 513 files are byte-identical after the shift (`RealRomArm9Test`).
 
@@ -61,6 +61,14 @@ Add an entry here whenever a layout, offset or quirk is confirmed.
 
 - `NdsBuilder` patches a copy of the original image. Unedited build has the same SHA-256 as the input
   (`RealRomBuildTest`). Edited builds keep ARM9 and untouched files identical and re-open cleanly.
+- An edited file that fits its slot stays there; a bigger one goes after the last file. HeartGold has 7,571,908 bytes free there, and four files are
+  bigger than that: the maps `a/0/6/5` (19,536,660 bytes), `a/0/0/4` and `pbr/pokegra.narc` (11,778,676 each) and `data/sound/gs_sound_data.sdat` (8,660,096). Moving any of them to
+  the end needs a 256 MB chip even if it grew by one byte.
+- So when appending would need a bigger chip, the files after the banner are packed instead (`PackedLayout`): same order, 0x200-aligned, no holes.
+  An overlay that no longer fits before the ARM7 goes last. Packing is not used when files share bytes or when there is data between the files that is not
+  0xFF or zero, because that data would be lost; then the ROM grows as before.
+- **Tested:** a ROM with a map file 4096 bytes bigger stays at 128 MB, reaches the same intro frame as vanilla after 2400 frames in DeSmuME, and a saved
+  game continues in a Poké Mart (`PackedRomInGameEmulatorTest`). Not tried on a real DS, **[UNVERIFIED]**.
 
 ## BLZ ("bottom LZ") code compression
 
@@ -74,8 +82,8 @@ Add an entry here whenever a layout, offset or quirk is confirmed.
 - Our compressor round-trips (ARM9, a large overlay) and passes the in-place check. Total packed size of the 127
   overlays: 2,291,932 bytes original, 2,291,736 with `Blz.compress`.
 - **Boot-tested:** a ROM with all 127 overlays replaced by our recompressed versions reaches the same intro frame as
-  vanilla after 2400 frames in DeSmuME (`scripts/boot-test.sh`, byte-identical screenshot). **[UNVERIFIED]** for the
-  ARM9: `NdsBuilder` cannot replace it yet.
+  vanilla after 2400 frames in DeSmuME (`scripts/boot-test.sh`, byte-identical screenshot). For the ARM9 see
+  "ARM9 replacement" above.
 - **Overlay table entries must match the file.** For a compressed overlay, the last word of its table entry is
   `flags << 24 | compressedSize` and equals the file size in all 127 cases; the loader relies on it. Replacing an
   overlay without updating it gives a white screen (seen in the emulator), so `NdsBuilder` updates it.

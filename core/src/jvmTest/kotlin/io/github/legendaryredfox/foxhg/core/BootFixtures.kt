@@ -248,4 +248,20 @@ class BootFixtures {
             build(project, dir.resolve("banner.nds"))
         }
     }
+
+    /** A map file that grew, so every file after the tables moves; the game must start as before. */
+    @Test
+    fun packedFiles() {
+        val dir = outDir ?: return
+        if (!Files.exists(romPath)) return
+        FileRomSource(romPath).use { source ->
+            val project = open(source)
+            val maps = project.rom.file("a/0/6/5")!!
+            Files.createDirectories(dir)
+            FileRomSink(dir.resolve("packed-files.nds")).use { sink ->
+                val edits = io.github.legendaryredfox.foxhg.core.nds.RomEdits(mapOf(maps.id to project.rom.read(maps) + ByteArray(4096)))
+                check(io.github.legendaryredfox.foxhg.core.nds.NdsBuilder.build(project.rom, source, edits, sink) is FoxResult.Ok)
+            }
+        }
+    }
 }
