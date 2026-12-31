@@ -583,6 +583,11 @@ egg moves `a/2/2/9`, moves `a/0/1/1`, items `a/0/1/7`, scripts `a/0/1/2`, events
   gym look right; 676 maps render in about 5 s.
 - Not drawn: translucent faces (shadows, alpha < 31) and the building models using the texture `wind` (a weather effect that is
   thin streaks in its static pose), lighting, animated water, building rotation and scale.
+- Replacing a texture (`Nsbtx.replace`) writes over its pixels and, when the picture has new colours, over its palette; the file keeps its size and
+  layout. The TEX0 block has the size of the palette data at +0x30 (in units of 8 bytes). A palette goes up to where the next one starts: 8 or 16
+  colours, rarely 24 or 32. Things found in all 4877 textures of the tilesets and buildings: the formats are 1, 2, 3, 4 and 6; the palette is almost always
+  called like the texture with `_pl` behind it or has the same name, but the model's material decides; some palettes have two names for the
+  same bytes, and some textures share theirs (186 of them); a few textures use more colours than their palette has, which are the first ones of the next palette.
 - Export (`GlbWriter`): the same scene as a binary glTF 2.0 file, one unit per tile, y up. The DS texture coordinates start at the top left like
   glTF's, so only the division by the texture size is needed. Repeat and flip become the wrap modes 10497 (repeat), 33648 (mirrored) and 33071
   (clamp). Triangles without area (strips have them) are dropped. The Khronos glTF validator finds no errors or warnings in maps 0, 1 and 300.

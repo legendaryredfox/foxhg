@@ -1691,4 +1691,29 @@
         <item>中文</item>
         <item>韩语</item>
     </string-array>
+    <string name="editor_textures">纹理</string>
+    <string name="texture_tilesets">地图图块集</string>
+    <string name="texture_buildings">建筑模型</string>
+    <string name="texture_set_x">纹理集 %1$s</string>
+    <string name="texture_used_by_x">使用者：%1$s</string>
+    <string name="texture_unused">没有地图头使用它</string>
+    <string name="texture_none">此文件没有纹理</string>
+    <string name="texture_pick">点击纹理即可导出或替换。</string>
+    <string name="texture_facts_x">%1$sx%2$s 像素，最多 %3$s 种颜色</string>
+    <string name="texture_one_transparent">其中一种为透明</string>
+    <string name="texture_alpha">支持多级透明度</string>
+    <string name="texture_palette">调色板</string>
+    <string name="texture_keep_palette">保留调色板</string>
+    <string name="texture_keep_explained">开启：图片使用调色板中最接近的颜色。关闭：带有新颜色的图片会更改调色板。</string>
+    <string name="texture_palette_shared_x">以下纹理使用相同的颜色，会随调色板改变：%1$s</string>
+    <string name="texture_data_shared_x">与以下纹理存储在一起，它们也会改变：%1$s</string>
+    <string name="texture_export">导出 PNG…</string>
+    <string name="texture_replace">用 PNG 替换…</string>
+    <string name="texture_revert">还原此文件</string>
+    <string name="texture_exported_to_x">已将纹理导出到 %1$s</string>
+    <string name="texture_replaced_x">已替换 %1$s</string>
+    <string name="texture_reduced_x">已替换 %1$s：%2$s 种颜色变为 %3$s 种</string>
+    <string name="err_texture_size">纹理为 %1$sx%2$s 像素，此图片为 %3$sx%4$s</string>
+    <string name="err_texture_format">无法替换格式为 %1$s 的纹理</string>
+    <string name="err_texture_transparent">此纹理没有透明色，但图片中有 %1$s 个像素是透明的</string>
 </resources>

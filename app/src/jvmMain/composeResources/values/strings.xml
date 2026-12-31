@@ -1711,4 +1711,29 @@
         <item>Chinese</item>
         <item>Korean</item>
     </string-array>
+    <string name="editor_textures">Textures</string>
+    <string name="texture_tilesets">Map tilesets</string>
+    <string name="texture_buildings">Building models</string>
+    <string name="texture_set_x">Texture set %1$s</string>
+    <string name="texture_used_by_x">Used by: %1$s</string>
+    <string name="texture_unused">No map header uses it</string>
+    <string name="texture_none">This file has no textures</string>
+    <string name="texture_pick">Click a texture to export or replace it.</string>
+    <string name="texture_facts_x">%1$sx%2$s pixels, up to %3$s colours</string>
+    <string name="texture_one_transparent">one of them transparent</string>
+    <string name="texture_alpha">with levels of transparency</string>
+    <string name="texture_palette">Palette</string>
+    <string name="texture_keep_palette">Keep the palette</string>
+    <string name="texture_keep_explained">On: the picture takes the nearest colours the palette has. Off: a picture with new colours changes the palette.</string>
+    <string name="texture_palette_shared_x">These textures use the same colours and change with the palette: %1$s</string>
+    <string name="texture_data_shared_x">Stored together with these textures, which change too: %1$s</string>
+    <string name="texture_export">Export PNG…</string>
+    <string name="texture_replace">Replace with PNG…</string>
+    <string name="texture_revert">Revert this file</string>
+    <string name="texture_exported_to_x">Exported the texture to %1$s</string>
+    <string name="texture_replaced_x">Replaced %1$s</string>
+    <string name="texture_reduced_x">Replaced %1$s: %2$s colours became %3$s</string>
+    <string name="err_texture_size">The texture is %1$sx%2$s pixels, this picture is %3$sx%4$s</string>
+    <string name="err_texture_format">Textures of format %1$s cannot be replaced</string>
+    <string name="err_texture_transparent">This texture has no transparent colour, but %1$s pixels of the picture are transparent</string>
 </resources>

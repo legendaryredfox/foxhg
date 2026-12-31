@@ -38,6 +38,14 @@ class Nsbmd private constructor(val materials: List<Material>, val shapes: List<
             FoxResult.Err("NSBMD is truncated or malformed")
         }
 
+        /** The name of the first model of a file, or null when it holds none. */
+        fun nameOf(bytes: ByteArray): String? = try {
+            (0 until bytes.u16(0xE)).map { bytes.u32(0x10 + it * 4).toInt() }.firstOrNull { bytes.decodeToString(it, it + 4) == "MDL0" }
+                ?.let { dictionary(bytes, it + 8).firstOrNull()?.name }?.takeIf { it.isNotBlank() }
+        } catch (e: IndexOutOfBoundsException) {
+            null
+        }
+
         private fun read(b: ByteArray): FoxResult<Nsbmd> {
             if (b.size < 0x14 || b.decodeToString(0, 4) != "BMD0") return FoxResult.Err("Not an NSBMD file")
             val blocks = b.u16(0xE)

@@ -65,6 +65,7 @@ private fun EditorKind.titleResource(): StringResource = when (this) {
     EditorKind.PHOTOS -> Res.string.editor_photos
     EditorKind.HEADERS -> Res.string.editor_headers
     EditorKind.MATRICES -> Res.string.editor_matrices
+    EditorKind.TEXTURES -> Res.string.editor_textures
     EditorKind.MAPS -> Res.string.editor_maps
     EditorKind.EVENTS -> Res.string.editor_events
     EditorKind.SCRIPTS -> Res.string.editor_scripts

@@ -1711,4 +1711,29 @@
         <item>Chinês</item>
         <item>Coreano</item>
     </string-array>
+    <string name="editor_textures">Texturas</string>
+    <string name="texture_tilesets">Tilesets de mapa</string>
+    <string name="texture_buildings">Modelos de construção</string>
+    <string name="texture_set_x">Conjunto de texturas %1$s</string>
+    <string name="texture_used_by_x">Usado por: %1$s</string>
+    <string name="texture_unused">Nenhum cabeçalho de mapa usa</string>
+    <string name="texture_none">Este arquivo não tem texturas</string>
+    <string name="texture_pick">Clique em uma textura para exportar ou substituir.</string>
+    <string name="texture_facts_x">%1$sx%2$s pixels, até %3$s cores</string>
+    <string name="texture_one_transparent">uma delas transparente</string>
+    <string name="texture_alpha">com níveis de transparência</string>
+    <string name="texture_palette">Paleta</string>
+    <string name="texture_keep_palette">Manter a paleta</string>
+    <string name="texture_keep_explained">Ligado: a imagem usa as cores mais próximas que a paleta tem. Desligado: uma imagem com cores novas muda a paleta.</string>
+    <string name="texture_palette_shared_x">Estas texturas usam as mesmas cores e mudam com a paleta: %1$s</string>
+    <string name="texture_data_shared_x">Guardada junto com estas texturas, que também mudam: %1$s</string>
+    <string name="texture_export">Exportar PNG…</string>
+    <string name="texture_replace">Substituir por PNG…</string>
+    <string name="texture_revert">Reverter este arquivo</string>
+    <string name="texture_exported_to_x">Textura exportada para %1$s</string>
+    <string name="texture_replaced_x">%1$s substituída</string>
+    <string name="texture_reduced_x">%1$s substituída: %2$s cores viraram %3$s</string>
+    <string name="err_texture_size">A textura tem %1$sx%2$s pixels, esta imagem tem %3$sx%4$s</string>
+    <string name="err_texture_format">Texturas do formato %1$s não podem ser substituídas</string>
+    <string name="err_texture_transparent">Esta textura não tem cor transparente, mas %1$s pixels da imagem são transparentes</string>
 </resources>

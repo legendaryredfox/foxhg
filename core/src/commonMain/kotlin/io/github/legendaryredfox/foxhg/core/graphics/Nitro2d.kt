@@ -49,6 +49,12 @@ class Nclr(val colors: IntArray) {
             val b = (c shr 10 and 0x1F) * 255 / 31
             return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
         }
+
+        /** The DS colour nearest to [argb] (its alpha is ignored); undoes [rgb555] exactly. */
+        fun to555(argb: Int): Int {
+            fun channel(shift: Int) = ((argb shr shift and 0xFF) * 31 + 127) / 255
+            return channel(16) or (channel(8) shl 5) or (channel(0) shl 10)
+        }
     }
 }
 

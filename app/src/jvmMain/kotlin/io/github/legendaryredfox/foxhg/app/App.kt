@@ -406,6 +406,12 @@ private fun Content(model: AppModel, modifier: Modifier) {
             KeepSelection(model, EditorKind.HEADERS, editor.selectedIndex)
             MapHeaderEditor(editor, modifier.padding(16.dp), onOpen = model::openAt)
         }
+        selected == EditorKind.TEXTURES -> Loading(project, tr(Res.string.editor_textures), {
+            TextureEditorModel(project, onChanged = model::projectChanged).also { m -> model.selectionMemory[EditorKind.TEXTURES]?.let(m::restore) }
+        }) { editor ->
+            KeepSelection(model, EditorKind.TEXTURES, editor.place)
+            TextureEditor(editor, model, modifier.padding(16.dp))
+        }
         selected == EditorKind.MATRICES -> Loading(project, "matrices", { createMatrixEditor(project, model::projectChanged, model.selectionMemory[EditorKind.MATRICES] ?: 0) }) { editor ->
             KeepSelection(model, EditorKind.MATRICES, editor.records.selectedIndex)
             MatrixEditor(editor, modifier.padding(16.dp))

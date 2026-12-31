@@ -1711,4 +1711,29 @@
         <item>Chino</item>
         <item>Coreano</item>
     </string-array>
+    <string name="editor_textures">Texturas</string>
+    <string name="texture_tilesets">Tilesets de mapa</string>
+    <string name="texture_buildings">Modelos de edificio</string>
+    <string name="texture_set_x">Conjunto de texturas %1$s</string>
+    <string name="texture_used_by_x">Usado por: %1$s</string>
+    <string name="texture_unused">Ninguna cabecera de mapa lo usa</string>
+    <string name="texture_none">Este archivo no tiene texturas</string>
+    <string name="texture_pick">Haz clic en una textura para exportarla o reemplazarla.</string>
+    <string name="texture_facts_x">%1$sx%2$s píxeles, hasta %3$s colores</string>
+    <string name="texture_one_transparent">uno de ellos transparente</string>
+    <string name="texture_alpha">con niveles de transparencia</string>
+    <string name="texture_palette">Paleta</string>
+    <string name="texture_keep_palette">Conservar la paleta</string>
+    <string name="texture_keep_explained">Activado: la imagen usa los colores más parecidos que tiene la paleta. Desactivado: una imagen con colores nuevos cambia la paleta.</string>
+    <string name="texture_palette_shared_x">Estas texturas usan los mismos colores y cambian con la paleta: %1$s</string>
+    <string name="texture_data_shared_x">Guardada junto con estas texturas, que también cambian: %1$s</string>
+    <string name="texture_export">Exportar PNG…</string>
+    <string name="texture_replace">Reemplazar con PNG…</string>
+    <string name="texture_revert">Revertir este archivo</string>
+    <string name="texture_exported_to_x">Textura exportada a %1$s</string>
+    <string name="texture_replaced_x">%1$s reemplazada</string>
+    <string name="texture_reduced_x">%1$s reemplazada: %2$s colores pasaron a ser %3$s</string>
+    <string name="err_texture_size">La textura mide %1$sx%2$s píxeles, esta imagen mide %3$sx%4$s</string>
+    <string name="err_texture_format">Las texturas del formato %1$s no se pueden reemplazar</string>
+    <string name="err_texture_transparent">Esta textura no tiene color transparente, pero %1$s píxeles de la imagen son transparentes</string>
 </resources>

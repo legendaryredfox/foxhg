@@ -1,7 +1,10 @@
 package io.github.legendaryredfox.foxhg.core.graphics
 
+import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.foxErr
 import io.github.legendaryredfox.foxhg.core.parsing
+import io.github.legendaryredfox.foxhg.core.putU16
 import io.github.legendaryredfox.foxhg.core.u16
 import io.github.legendaryredfox.foxhg.core.u32
 
@@ -16,10 +19,124 @@ class Nsbtx private constructor(
     private val palettes: List<Int>,
     private val textureNames: List<String>,
     private val paletteNames: List<String>,
+    /** Where the palette data ends in [bytes]. */
+    private val paletteEnd: Int,
 ) {
     private class Texture(val offset: Int, val format: Int, val width: Int, val height: Int, val transparentZero: Boolean)
 
     val textureCount: Int get() = textures.size
+
+    val names: List<String> get() = textureNames
+    val palettesByName: List<String> get() = paletteNames
+
+    /** What a texture can hold. [colors] is how many colours its format can use, 0 for direct colour. */
+    class Info(val name: String, val width: Int, val height: Int, val format: Int, val colors: Int, val hasTransparentColor: Boolean, val hasAlpha: Boolean)
+
+    fun info(texture: Int): Info = textures[texture].let {
+        Info(textureNames[texture], it.width, it.height, it.format, colorsOf(it.format), it.transparentZero && it.format in 2..4, it.format == 1 || it.format == 6)
+    }
+
+    /**
+     * The palette a texture is made for when no model says it: the one called like the texture with `_pl` behind it, else the one
+     * with the same name, else the only one; null when it cannot be told.
+     */
+    fun paletteByName(texture: Int): Int? = listOf(textureNames[texture] + "_pl", textureNames[texture]).map(paletteNames::indexOf).firstOrNull { it >= 0 }
+        ?: if (palettes.size == 1) 0 else null
+
+    /**
+     * Whether [texture], drawn with [its] palette, shows a colour that belongs to [palette]. Two palettes can be the same colours under
+     * two names, and a few textures use more colours than their palette has, which are those of the next one.
+     */
+    fun drawsWith(texture: Int, its: Int, palette: Int): Boolean {
+        val t = textures[texture]
+        if (colorsOf(t.format) == 0 || palettes.isEmpty()) return false
+        val from = palettes[its]
+        val own = palettes[palette] until palettes[palette] + paletteSize(palette) * 2
+        val bits = bitsOf(t.format)
+        val start = textureData + t.offset
+        val last = (0 until t.width * t.height).maxOf { i ->
+            (bytes[start + i * bits / 8].toInt() and 0xFF shr i * bits % 8) and colorsOf(t.format) - 1
+        }
+        return from <= own.last && own.first <= from + last * 2
+    }
+
+    /** The other textures that are stored in the same bytes as [texture], so they change with it. */
+    fun sharedWith(texture: Int): List<Int> {
+        fun range(i: Int) = textures[i].let { it.offset until it.offset + it.width * it.height * bitsOf(it.format) / 8 }
+        val own = range(texture)
+        return textures.indices.filter { i -> i != texture && range(i).let { it.first <= own.last && own.first <= it.last } }
+    }
+
+    /** How many colours belong to [palette] alone: up to where the next one starts. */
+    fun paletteSize(palette: Int): Int {
+        val start = palettes[palette]
+        return ((palettes.filter { it > start }.minOrNull() ?: paletteEnd) - start) / 2
+    }
+
+    /** A texture file with one texture replaced: the picture had [pictureColors] colours and [usedColors] are left of them. */
+    class Replaced(val bytes: ByteArray, val pictureColors: Int, val usedColors: Int, val paletteChanged: Boolean)
+
+    /**
+     * The file with the picture of [texture] replaced by [image], which must have its size; nothing in the file moves. Colours are
+     * rounded to those of the DS. When [palette] already holds them all it stays as it is. Otherwise its colours are replaced by those of
+     * the picture, the nearest [paletteSize] of them if it has more, or with [keepPalette] each pixel takes the nearest colour the
+     * palette has (the way to go when other textures use the palette too).
+     */
+    fun replace(texture: Int, palette: Int, image: RgbaImage, keepPalette: Boolean): FoxResult<Replaced> {
+        val t = textures[texture]
+        if (image.width != t.width || image.height != t.height) return foxErr(FoxErrorCode.TEXTURE_SIZE, t.width, t.height, image.width, image.height)
+        val current = image(texture, palette) ?: return foxErr(FoxErrorCode.TEXTURE_FORMAT, t.format)
+        val info = info(texture)
+        val levels = when (t.format) { 1 -> 7; 6 -> 31; else -> 1 }
+        fun level(argb: Int): Int = ((argb ushr 24) * levels + 127) / 255
+        // The colour and opacity each pixel can have in this format: two pixels that are equal here are stored alike.
+        fun key(argb: Int): Int = if (level(argb) == 0) TRANSPARENT else Nclr.to555(argb) or (level(argb) shl 16)
+        val keys = IntArray(image.argb.size) { key(image.argb[it]) }
+        val unchanged = BooleanArray(keys.size) { keys[it] == key(current.argb[it]) }
+        val used = keys.filter { it != TRANSPARENT }.groupingBy { it and 0x7FFF }.eachCount()
+        if (unchanged.all { it }) return FoxResult.Ok(Replaced(bytes.copyOf(), used.size, used.size, false))
+
+        val holes = keys.count { it == TRANSPARENT }
+        if (holes > 0 && t.format in 2..4 && !info.hasTransparentColor) return foxErr(FoxErrorCode.TEXTURE_TRANSPARENT, holes)
+
+        val out = bytes.copyOf()
+        val start = textureData + t.offset
+        if (t.format == 7) {
+            for (i in keys.indices) if (!unchanged[i]) out.putU16(start + i * 2, if (keys[i] == TRANSPARENT) 0 else keys[i] and 0x7FFF or 0x8000)
+            return FoxResult.Ok(Replaced(out, used.size, used.size, false))
+        }
+
+        val paletteAt = palettes[palette]
+        val first = if (info.hasTransparentColor) 1 else 0
+        // Colours the decoder can reach, which can run into the next palette; only the palette's own ones are ever written.
+        val readable = minOf(info.colors, (paletteEnd - paletteAt) / 2)
+        var colors = (first until readable).map { bytes.u16(paletteAt + it * 2) and 0x7FFF }
+        val rewrite = !keepPalette && !colors.containsAll(used.keys)
+        if (rewrite) {
+            val room = minOf(info.colors, paletteSize(palette)) - first
+            colors = ColorReduction.reduce(used, room)
+            colors.forEachIndexed { i, c -> out.putU16(paletteAt + (first + i) * 2, c) }
+        }
+        val indexOf = used.keys.associateWith { first + ColorReduction.nearest(it, colors) }
+        val bits = bitsOf(t.format)
+        for (i in keys.indices) {
+            if (unchanged[i] && !rewrite) continue
+            val index = if (keys[i] == TRANSPARENT) 0 else indexOf.getValue(keys[i] and 0x7FFF)
+            val opacity = if (keys[i] == TRANSPARENT) 0 else keys[i] shr 16
+            when (t.format) {
+                1 -> out[start + i] = (index or (opacity shl 5)).toByte()
+                6 -> out[start + i] = (index or (opacity shl 3)).toByte()
+                4 -> out[start + i] = index.toByte()
+                else -> {
+                    val at = start + i * bits / 8
+                    val shift = i * bits % 8
+                    val mask = (1 shl bits) - 1 shl shift
+                    out[at] = (out[at].toInt() and mask.inv() or (index shl shift)).toByte()
+                }
+            }
+        }
+        return FoxResult.Ok(Replaced(out, used.size, indexOf.values.distinct().size, rewrite))
+    }
 
     fun textureIndex(name: String): Int = textureNames.indexOf(name)
 
@@ -36,7 +153,7 @@ class Nsbtx private constructor(
         val paletteAt = palettes.getOrNull(palette) ?: palettes.firstOrNull() ?: if (t.format == 7) 0 else return null
         val start = textureData + t.offset
         val pixels = t.width * t.height
-        val bitsPerPixel = when (t.format) { 1, 6 -> 8; 2 -> 2; 3 -> 4; 4 -> 8; 7 -> 16; else -> return null }
+        val bitsPerPixel = bitsOf(t.format).takeIf { it > 0 } ?: return null
         if (start < 0 || start.toLong() + pixels * bitsPerPixel / 8 > bytes.size) return null
         fun color(i: Int): Int = if (paletteAt + i * 2 + 2 <= bytes.size) Nclr.rgb555(bytes.u16(paletteAt + i * 2)) else 0
         val out = IntArray(pixels) { k ->
@@ -62,6 +179,15 @@ class Nsbtx private constructor(
     private fun Int.withAlpha(level: Int, max: Int): Int = if (level == 0) 0 else (this and 0xFFFFFF) or ((level * 255 / max) shl 24)
 
     companion object {
+        /** No colour: a pixel that is not drawn. */
+        private const val TRANSPARENT = -1
+
+        /** Bits per pixel of a format, 0 for those that are not supported. */
+        private fun bitsOf(format: Int): Int = when (format) { 1, 4, 6 -> 8; 2 -> 2; 3 -> 4; 7 -> 16; else -> 0 }
+
+        /** Colours a pixel of a format can choose from, 0 when it needs no palette. */
+        private fun colorsOf(format: Int): Int = when (format) { 1 -> 32; 2 -> 4; 3 -> 16; 4 -> 256; 6 -> 8; else -> 0 }
+
         private fun names(bytes: ByteArray, at: Int, count: Int): List<String> = (0 until count).map { i ->
             val start = at + i * 16
             if (start + 16 > bytes.size) "" else bytes.decodeToString(start, start + 16).substringBefore('\u0000')
@@ -101,7 +227,8 @@ class Nsbtx private constructor(
             val palettes = (0 until paletteCount).map { paletteData + bytes.u16(paletteEntries + it * 4) * 8 }
             val textureNames = names(bytes, entries + textureCount * 8, textureCount)
             val paletteNames = names(bytes, paletteEntries + paletteCount * 4, paletteCount)
-            return FoxResult.Ok(Nsbtx(bytes, textureData, textures, palettes, textureNames, paletteNames))
+            val paletteEnd = minOf(bytes.size, paletteData + bytes.u16(block + 0x30) * 8)
+            return FoxResult.Ok(Nsbtx(bytes, textureData, textures, palettes, textureNames, paletteNames, paletteEnd))
         }
     }
 }

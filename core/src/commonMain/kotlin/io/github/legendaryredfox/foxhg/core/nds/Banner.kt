@@ -74,12 +74,12 @@ class Banner private constructor(private val data: ByteArray) {
      */
     fun withIcon(image: RgbaImage): FoxResult<Banner> {
         if (image.width != ICON_SIZE || image.height != ICON_SIZE) return foxErr(FoxErrorCode.BANNER_ICON_SIZE, ICON_SIZE, image.width, image.height)
-        val pixels = IntArray(image.argb.size) { val c = image.argb[it]; if (c ushr 24 < 0x80) TRANSPARENT else to555(c) }
+        val pixels = IntArray(image.argb.size) { val c = image.argb[it]; if (c ushr 24 < 0x80) TRANSPARENT else Nclr.to555(c) }
         val used = pixels.filter { it != TRANSPARENT }.distinct()
         if (used.size > COLORS - 1) return foxErr(FoxErrorCode.BANNER_ICON_COLORS, used.size, COLORS - 1)
         // Nothing to do for the same picture: the palette may hold a colour twice, and rewriting would change the bytes for no reason.
         val current = icon().argb
-        if (pixels.indices.all { i -> pixels[i] == if (current[i] ushr 24 == 0) TRANSPARENT else to555(current[i]) }) return FoxResult.Ok(this)
+        if (pixels.indices.all { i -> pixels[i] == if (current[i] ushr 24 == 0) TRANSPARENT else Nclr.to555(current[i]) }) return FoxResult.Ok(this)
 
         val out = data.copyOf()
         // The first colour is never drawn; it stays as it is.
@@ -116,11 +116,6 @@ class Banner private constructor(private val data: ByteArray) {
         private fun titleOffset(language: Language): Int = TITLES + language.ordinal * TITLE_UNITS * 2
 
         private fun pixelOffset(x: Int, y: Int): Int = BITMAP + (y / 8 * 4 + x / 8) * 32 + y % 8 * 4 + x % 8 / 2
-
-        private fun to555(argb: Int): Int {
-            fun channel(shift: Int) = ((argb shr shift and 0xFF) * 31 + 127) / 255
-            return channel(16) or (channel(8) shl 5) or (channel(0) shl 10)
-        }
 
         /** How many bytes a banner of [version] has, or null for a version foxhg does not know. */
         fun sizeOf(version: Int): Int? = when (version) {

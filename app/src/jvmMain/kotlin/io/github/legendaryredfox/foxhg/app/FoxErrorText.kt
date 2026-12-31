@@ -81,6 +81,9 @@ internal val FoxErrorCode.resource: StringResource
         FoxErrorCode.ROM_NO_FILE -> Res.string.err_rom_no_file
         FoxErrorCode.ROM_HAS_NO -> Res.string.err_rom_has_no
         FoxErrorCode.OVERLAY_SIZE -> Res.string.err_overlay_size
+        FoxErrorCode.TEXTURE_SIZE -> Res.string.err_texture_size
+        FoxErrorCode.TEXTURE_FORMAT -> Res.string.err_texture_format
+        FoxErrorCode.TEXTURE_TRANSPARENT -> Res.string.err_texture_transparent
         FoxErrorCode.BANNER_NONE -> Res.string.err_banner_none
         FoxErrorCode.BANNER_VERSION -> Res.string.err_banner_version
         FoxErrorCode.BANNER_TITLE_LONG -> Res.string.err_banner_title_long

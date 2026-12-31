@@ -42,6 +42,7 @@ enum class EditorKind(val group: String, val title: String, val implemented: Boo
     HEADERS("World", "Map headers", implemented = true),
     MATRICES("World", "Matrices", implemented = true),
     MAPS("World", "Maps", implemented = true),
+    TEXTURES("World", "Textures", implemented = true),
     EVENTS("World", "Events", implemented = true),
     SCRIPTS("Scripts and text", "Scripts", implemented = true),
     RESEARCH("Scripts and text", "Research", implemented = true),
