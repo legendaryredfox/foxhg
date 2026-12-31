@@ -2,6 +2,7 @@ package io.github.legendaryredfox.foxhg.app
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -52,5 +53,17 @@ class Map3dOverlayUiEndToEndTest {
         tap(onNodeWithTag("chip:3D collision"))
         onNodeWithTag("map3d").performScrollTo()
         waitForIdle()
+    }
+
+    @Test
+    fun theSceneIsExportedAsAGlbFile() = withHeartGoldApp(height = 1100) { _, project ->
+        val target = tempDir("foxhg-glb").resolve("map.glb")
+        open("Maps")
+        withChoosers(file = { _, _, extension -> assertEquals(".glb", extension); target }) { tap(onNodeWithTag("export-glb")) }
+        onNodeWithTag("export-glb-status").assertTextEquals("Wrote map.glb")
+        val bytes = java.nio.file.Files.readAllBytes(target)
+        assertEquals("glTF", bytes.decodeToString(0, 4))
+        val buildings = MapScenes(project).maps[0].buildings
+        assertTrue(buildings.isNotEmpty() && "building 1 (model ${buildings[0].modelId})" in bytes.decodeToString(), "the buildings are named")
     }
 }

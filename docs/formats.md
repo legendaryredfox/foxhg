@@ -583,6 +583,9 @@ egg moves `a/2/2/9`, moves `a/0/1/1`, items `a/0/1/7`, scripts `a/0/1/2`, events
   gym look right; 676 maps render in about 5 s.
 - Not drawn: translucent faces (shadows, alpha < 31) and the building models using the texture `wind` (a weather effect that is
   thin streaks in its static pose), lighting, animated water, building rotation and scale.
+- Export (`GlbWriter`): the same scene as a binary glTF 2.0 file, one unit per tile, y up. The DS texture coordinates start at the top left like
+  glTF's, so only the division by the texture size is needed. Repeat and flip become the wrap modes 10497 (repeat), 33648 (mirrored) and 33071
+  (clamp). Triangles without area (strips have them) are dropped. The Khronos glTF validator finds no errors or warnings in maps 0, 1 and 300.
 
 ## Pokémon pictures
 

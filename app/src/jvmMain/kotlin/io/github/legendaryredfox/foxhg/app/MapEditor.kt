@@ -111,6 +111,17 @@ class MapEditorModel(project: RomProject, onChanged: () -> Unit = {}) {
     /** Where the 3D view looks from; back to the default when another map is selected. */
     var camera by mutableStateOf(Camera3d())
 
+    /** Writes the 3D scene of map file [map] to [target] as a `.glb` and says what happened. */
+    fun exportGlb(map: Int, target: java.nio.file.Path): String {
+        val bytes = pictures.glb(map, maps.records.getOrNull(map)?.buildings ?: emptyList()) ?: return tr(Res.string.map3d_view_no_scene)
+        return try {
+            java.nio.file.Files.write(target, bytes)
+            tr(Res.string.app_wrote_x, target.fileName)
+        } catch (e: java.io.IOException) {
+            tr(Res.string.app_cannot_write_x_x, target.fileName, e.message)
+        }
+    }
+
     private fun buildings(): List<Building> = maps.selected?.buildings ?: emptyList()
 
     private fun setBuildings(list: List<Building>) = maps.update { it.withBuildings(list) }

@@ -31,10 +31,13 @@ import io.github.legendaryredfox.foxhg.core.data.map.MapUsages
 import io.github.legendaryredfox.foxhg.core.data.matrix.GameMatrix
 import io.github.legendaryredfox.foxhg.core.data.map.Building
 import io.github.legendaryredfox.foxhg.core.graphics.Camera3d
+import io.github.legendaryredfox.foxhg.core.graphics.GlbWriter
 import io.github.legendaryredfox.foxhg.core.graphics.Render3d
 import io.github.legendaryredfox.foxhg.core.graphics.MapScenes
 import io.github.legendaryredfox.foxhg.core.project.RomProject
 import java.awt.image.BufferedImage
+import java.io.ByteArrayOutputStream
+import javax.imageio.ImageIO
 
 /**
  * Pictures of maps for the lists: a top-down render of the map's 3D scene ([MapScenes]), or when a map has no scene a
@@ -110,6 +113,14 @@ class MapPictures(project: RomProject) {
         val sky = 0xFF8EC9E8.toInt()
         val argb = picture.image.argb
         return Render3dBitmap(toBitmap(width, height, IntArray(argb.size) { if (argb[it] ushr 24 != 0) argb[it] else sky }), picture)
+    }
+
+    /** The scene of map file [index] as a `.glb` file: terrain and [buildings] as they are now; null when the map has no scene. */
+    fun glb(index: Int, buildings: List<Building>): ByteArray? = synchronized(lock) { scenes.scene(index, buildings) }?.let { scene ->
+        GlbWriter.write(scene, { tag -> buildings.getOrNull(tag)?.let { "building ${tag + 1} (model ${it.modelId})" } ?: "terrain" }) { image ->
+            val picture = BufferedImage(image.width, image.height, BufferedImage.TYPE_INT_ARGB).also { it.setRGB(0, 0, image.width, image.height, image.argb, 0, image.width) }
+            ByteArrayOutputStream().also { ImageIO.write(picture, "png", it) }.toByteArray()
+        }
     }
 
     /** A rendered view with the data to find what is under a pixel. */

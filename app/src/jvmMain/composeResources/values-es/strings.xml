@@ -1209,6 +1209,8 @@
     <string name="learnset_took_x">Quitado de %1$s</string>
     <string name="learnset_replaced_x">Reemplazado en %1$s</string>
     <string name="map3d_view_reset_view">Restablecer vista</string>
+    <string name="map3d_view_export_model">Exportar modelo 3D (.glb)</string>
+    <string name="map3d_view_no_scene">Este mapa no tiene una escena 3D para exportar</string>
     <string name="map3d_view_collision">Colisión</string>
     <string name="map3d_view_walking_surface">Superficie para caminar</string>
     <string name="map3d_view_events">Eventos</string>

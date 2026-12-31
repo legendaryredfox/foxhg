@@ -75,6 +75,7 @@ O idioma padrão da interface do aplicativo é o português do Brasil. Também h
 - **Visão 3D do mapa:** terreno e construções renderizados com as texturas reais por um renderizador por software embutido (sem biblioteca
   de GPU). Gire, incline, mova e dê zoom; clique em uma construção para selecioná-la; sobreposições para eventos, colisão e a superfície
   de caminhada (BDHC).
+- **Exportar o mapa em 3D:** salve terreno e construções, com as texturas, em um arquivo `.glb` (glTF 2.0) para abrir em ferramentas 3D.
 - **Edição de construções:** adicione, mova (clicando no chão em 3D), duplique e remova construções, escolha um modelo em um navegador com
   os 340 modelos e suas prévias.
 - **Visão geral da matriz:** o mundo inteiro como uma única imagem renderizada.
@@ -311,6 +312,7 @@ and White 2), then Game Boy and Game Boy Advance, but none of those is supported
   - select, drag, add, duplicate and remove them on the canvas.
 - **3D map view:** terrain and buildings rendered with their real textures by a built-in software renderer (no GPU library). Turn, tilt,
   pan and zoom; click a building to select it; overlays for events, collision and the walking surface (BDHC).
+- **3D map export:** save terrain and buildings, textures included, as one `.glb` file (glTF 2.0) for 3D tools.
 - **Building editing:** add, move (click the ground in 3D), duplicate and remove buildings, pick a model from a browser of all 340 models
   with previews.
 - **Matrix overview:** the whole overworld as one rendered picture.

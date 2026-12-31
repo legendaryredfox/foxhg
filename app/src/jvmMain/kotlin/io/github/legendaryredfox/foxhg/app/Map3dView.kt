@@ -5,7 +5,8 @@ import io.github.legendaryredfox.foxhg.app.resources.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -39,6 +40,7 @@ import io.github.legendaryredfox.foxhg.app.ui.ToggleChip
 import io.github.legendaryredfox.foxhg.core.data.map.MapFile
 import io.github.legendaryredfox.foxhg.core.graphics.Camera3d
 import io.github.legendaryredfox.foxhg.core.graphics.Render3d
+import java.awt.FileDialog
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.tan
@@ -58,6 +60,7 @@ private const val VIEW_HEIGHT = 400
 fun Map3dView(model: MapEditorModel, map: Int) {
     val camera = model.camera
     var moving by remember { mutableStateOf(false) }
+    var exported by remember(map) { mutableStateOf<String?>(null) }
     val buildings = model.maps.records.getOrNull(map)?.buildings ?: emptyList()
     val selected = model.selectedBuilding ?: Render3d.NOTHING
     val rendered by produceState<MapPictures.Render3dBitmap?>(null, map, camera, moving, buildings, selected) {
@@ -149,13 +152,22 @@ fun Map3dView(model: MapEditorModel, map: Int) {
             if (model.show3dCollision && mapFile != null) drawCollision(r.picture, mapFile, heights, scale)
             if (events != null) drawMarkers(markers, events, model.selectedEvent, scale)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        @OptIn(ExperimentalLayoutApi::class)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             OutlinedButton(onClick = { model.camera = Camera3d() }, modifier = Modifier.testTag("reset-view")) { Text(stringResource(Res.string.map3d_view_reset_view)) }
+            OutlinedButton(
+                onClick = {
+                    val target = pickFile(tr(Res.string.map3d_view_export_model), FileDialog.SAVE, ".glb") ?: return@OutlinedButton
+                    exported = model.exportGlb(map, target)
+                },
+                modifier = Modifier.testTag("export-glb"),
+            ) { Text(stringResource(Res.string.map3d_view_export_model)) }
             ToggleChip(stringResource(Res.string.map3d_view_collision), model.show3dCollision, { model.show3dCollision = it }, Modifier.testTag("chip:3D collision"))
             ToggleChip(stringResource(Res.string.map3d_view_walking_surface), model.show3dSurface, { model.show3dSurface = it }, Modifier.testTag("chip:3D surface"))
             ToggleChip(stringResource(Res.string.map3d_view_events), model.show3dEvents, { model.show3dEvents = it }, Modifier.testTag("chip:3D events"))
-            val hint = if (model.moveBuildings) tr(Res.string.map3d_view_move_here_is_on_click_the_ground_t) else tr(Res.string.map3d_view_click_a_building_to_select_it)
-            Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        val hint = if (model.moveBuildings) tr(Res.string.map3d_view_move_here_is_on_click_the_ground_t) else tr(Res.string.map3d_view_click_a_building_to_select_it)
+        Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        exported?.let { Text(it, Modifier.testTag("export-glb-status"), style = MaterialTheme.typography.bodySmall) }
     }
 }
