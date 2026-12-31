@@ -281,6 +281,9 @@ class RomProjectTest {
         assertContentEquals(ByteArray(100) { 5 }, p.read("a/one"), "the earlier edit stays, the failed save's writes are gone")
         assertFalse(p.isEdited("a/two"))
         assertEquals(stepsBefore, p.undoTargets, "the journal is as it was")
+        assertTrue(runCatching { p.atomically<Unit> { p.write("a/two", ByteArray(300) { 8 }); error("broken") } }.isFailure)
+        assertFalse(p.isEdited("a/two"), "the same when it throws")
+        assertEquals(stepsBefore, p.undoTargets)
     }
 
     @Test
@@ -288,5 +291,27 @@ class RomProjectTest {
         val p = project()
         assertIs<FoxResult.Ok<Unit>>(p.atomically { p.write("a/one", ByteArray(100) { 9 }); p.write("a/two", ByteArray(300) { 8 }) })
         assertTrue(p.isEdited("a/one") && p.isEdited("a/two"))
+    }
+
+    @Test
+    fun aSaveOfSeveralFilesIsOneUndoStep() {
+        val (p, now) = clocked()
+        p.write("a/one", ByteArray(100) { 5 })
+        now[0] += 5000
+        p.atomically { p.write("a/one", ByteArray(100) { 6 }); p.write("a/two", ByteArray(300) { 8 }); p.write("a/one", ByteArray(100) { 9 }) }
+        assertEquals(2, p.undoTargets.size)
+        p.undo()
+        assertContentEquals(ByteArray(100) { 5 }, p.read("a/one"))
+        assertFalse(p.isEdited("a/two"))
+        p.redo()
+        assertContentEquals(ByteArray(100) { 9 }, p.read("a/one"))
+        assertContentEquals(ByteArray(300) { 8 }, p.read("a/two"))
+        repeat(2) { p.undo() }
+        assertFalse(p.canUndo || p.isDirty)
+
+        // A save that changes one file joins the last one, like typing in a field.
+        for (v in 1..3) p.atomically { p.write("a/one", ByteArray(100) { v.toByte() }); p.write("a/two", p.read("a/two")!!) }
+        p.undo()
+        assertFalse(p.canUndo || p.isDirty)
     }
 }

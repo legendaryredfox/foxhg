@@ -27,11 +27,11 @@ class MapScenes(private val project: RomProject) {
     /** The map files as the project had them when this was made, with the ones [refresh] has read again. */
     var maps: List<MapFile> = (NarcRecords.load(project, MapFile.SPEC) as? FoxResult.Ok)?.value?.records ?: emptyList()
         private set
-    private val areas: Areas by lazy { Areas(project, usages) }
+    private var areas = Areas(project, usages)
     private val mapTextures: Narc? by lazy { narc(project.layout.mapTextures) }
     private val outdoorModels: Narc? by lazy { narc(project.layout.buildingModels) }
     private val indoorModels: Narc? by lazy { narc(project.layout.indoorBuildingModels) }
-    private val buildingTextures: Narc? by lazy { narc(project.layout.buildingTextures) }
+    private var buildingTextures: Narc? = narc(project.layout.buildingTextures)
 
     /** Whether the game turns buildings by their rotation: it only does with the building rotation patch. */
     val turnsBuildings: Boolean by lazy { DsprePatches.buildingRotation.status(project) == PatchStatus.Applied }
@@ -64,6 +64,17 @@ class MapScenes(private val project: RomProject) {
         if (map !in maps.indices) return
         maps = maps.toMutableList().also { it[map] = file }
         rendered.keys.removeAll { it.first == map }
+    }
+
+    /** Reads the models and textures of the areas again after they changed. */
+    fun refreshAreas() {
+        areas = Areas(project, usages)
+        buildingTextures = narc(project.layout.buildingTextures)
+        buildings.clear()
+        buildingSets.clear()
+        buildingMeshes.clear()
+        images.clear()
+        rendered.clear()
     }
 
     /** The picture of map file [map], `32 * pixelsPerTile` pixels square. */

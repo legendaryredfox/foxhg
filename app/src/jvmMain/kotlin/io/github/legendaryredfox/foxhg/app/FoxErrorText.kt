@@ -84,6 +84,10 @@ internal val FoxErrorCode.resource: StringResource
         FoxErrorCode.TEXTURE_SIZE -> Res.string.err_texture_size
         FoxErrorCode.TEXTURE_FORMAT -> Res.string.err_texture_format
         FoxErrorCode.TEXTURE_TRANSPARENT -> Res.string.err_texture_transparent
+        FoxErrorCode.TEXTURE_MISSING -> Res.string.err_texture_missing
+        FoxErrorCode.TEXTURE_SET_FULL -> Res.string.err_texture_set_full
+        FoxErrorCode.MODEL_NO_TEXTURES -> Res.string.err_model_no_textures
+        FoxErrorCode.AREA_MODELS_FULL -> Res.string.err_area_models_full
         FoxErrorCode.BANNER_NONE -> Res.string.err_banner_none
         FoxErrorCode.BANNER_VERSION -> Res.string.err_banner_version
         FoxErrorCode.BANNER_TITLE_LONG -> Res.string.err_banner_title_long

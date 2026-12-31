@@ -52,6 +52,7 @@ import io.github.legendaryredfox.foxhg.core.data.event.OverworldEvent
 import io.github.legendaryredfox.foxhg.core.data.event.Spawnable
 import io.github.legendaryredfox.foxhg.core.data.event.Trigger
 import io.github.legendaryredfox.foxhg.core.data.event.Warp
+import io.github.legendaryredfox.foxhg.core.data.map.AreaModels
 import io.github.legendaryredfox.foxhg.core.data.map.Areas
 import io.github.legendaryredfox.foxhg.core.data.map.Building
 import io.github.legendaryredfox.foxhg.core.graphics.Camera3d
@@ -77,10 +78,10 @@ enum class MapTool(private val labelResource: StringResource) {
 }
 
 /** State of the Maps editor: the map files are a [RecordEditorModel], the rest is how they are shown and painted. */
-class MapEditorModel(project: RomProject, onChanged: () -> Unit = {}) {
+class MapEditorModel(private val project: RomProject, private val onChanged: () -> Unit = {}) {
     private val usages = MapUsages(project)
     private val names = project.names
-    private val areas = Areas(project, usages)
+    private var areas by mutableStateOf(Areas(project, usages))
     private val events = RecordEditorModel(project, EventFile.SPEC, { "%03d".format(it) }, onChanged)
     val eventLabels = EventLabels(project)
     val pictures = MapPictures(project)
@@ -110,6 +111,31 @@ class MapEditorModel(project: RomProject, onChanged: () -> Unit = {}) {
 
     /** The building models the game has loaded on map [map]; null when that is not known. */
     fun loadedModels(map: Int): Set<Int>? = areas.modelsOfMap(map)
+
+    /** What came of the last [loadModel], with the map and model it was about, and whether it went well. */
+    class LoadNote(val map: Int, val model: Int, val text: String, val ok: Boolean)
+
+    var loadNote: LoadNote? by mutableStateOf(null)
+        private set
+
+    /** Makes the areas of map [map] load building model [modelId], so it can stand there. */
+    fun loadModel(map: Int, modelId: Int) {
+        val adder = AreaModels(project)
+        when (val r = adder.add(map, modelId)) {
+            is FoxResult.Err -> loadNote = LoadNote(map, modelId, r.text(), false)
+            is FoxResult.Ok -> {
+                areas = Areas(project, usages)
+                pictures.invalidateAreas()
+                val lines = ArrayList<String>()
+                lines += tr(Res.string.building_model_loaded_x, modelId, r.value.headers.size)
+                if (r.value.shared.isNotEmpty()) lines += tr(Res.string.building_textures_shared_x, r.value.shared.joinToString())
+                val fits = areas.ofMap(map)?.let { !r.value.load.exceeds(adder.most(it.outdoor)) } ?: true
+                if (!fits) lines += tr(Res.string.building_area_heavy)
+                loadNote = LoadNote(map, modelId, lines.joinToString(" "), fits)
+                onChanged()
+            }
+        }
+    }
 
     /** Building [b] at ([x], [z]) tiles from the map's centre as the pointer puts it there: on the map, and snapped or on a whole model unit. */
     fun placedBuilding(b: Building, x: Double, z: Double): Building {

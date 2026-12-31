@@ -706,6 +706,10 @@
     <string name="building_full_x">The game shows at most %1$s buildings on a map.</string>
     <string name="building_not_loaded_x">The area of this map does not load model %1$s: the game shows model 0 instead.</string>
     <string name="building_only_loaded">Only models this map loads</string>
+    <string name="building_load_model">Load this model on this map</string>
+    <string name="building_model_loaded_x">Model %1$s and its textures are now loaded; maps that share these buildings: %2$s.</string>
+    <string name="building_textures_shared_x">The area already has other textures with the same names, and the model is drawn with those: %1$s.</string>
+    <string name="building_area_heavy">The area now loads more than any area of the original game, so it may not fit in memory: test it in the game.</string>
     <plurals name="plural_area">
         <item quantity="one">%1$d area</item>
         <item quantity="other">%1$d areas</item>
@@ -1741,4 +1745,8 @@
     <string name="err_texture_size">The texture is %1$sx%2$s pixels, this picture is %3$sx%4$s</string>
     <string name="err_texture_format">Textures of format %1$s cannot be replaced</string>
     <string name="err_texture_transparent">This texture has no transparent colour, but %1$s pixels of the picture are transparent</string>
+    <string name="err_texture_missing">There is no texture or palette %1$s</string>
+    <string name="err_texture_set_full">The texture file of the area has no room for more</string>
+    <string name="err_model_no_textures">No textures were found for building model %1$s</string>
+    <string name="err_area_models_full">An area can load at most %1$s building models</string>
 </resources>

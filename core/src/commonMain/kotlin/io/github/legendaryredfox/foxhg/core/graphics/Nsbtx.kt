@@ -183,10 +183,10 @@ class Nsbtx private constructor(
         private const val TRANSPARENT = -1
 
         /** Bits per pixel of a format, 0 for those that are not supported. */
-        private fun bitsOf(format: Int): Int = when (format) { 1, 4, 6 -> 8; 2 -> 2; 3 -> 4; 7 -> 16; else -> 0 }
+        internal fun bitsOf(format: Int): Int = when (format) { 1, 4, 6 -> 8; 2 -> 2; 3 -> 4; 7 -> 16; else -> 0 }
 
         /** Colours a pixel of a format can choose from, 0 when it needs no palette. */
-        private fun colorsOf(format: Int): Int = when (format) { 1 -> 32; 2 -> 4; 3 -> 16; 4 -> 256; 6 -> 8; else -> 0 }
+        internal fun colorsOf(format: Int): Int = when (format) { 1 -> 32; 2 -> 4; 3 -> 16; 4 -> 256; 6 -> 8; else -> 0 }
 
         private fun names(bytes: ByteArray, at: Int, count: Int): List<String> = (0 until count).map { i ->
             val start = at + i * 16

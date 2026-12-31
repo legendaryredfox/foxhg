@@ -52,7 +52,7 @@ import io.github.legendaryredfox.foxhg.core.data.map.MapFile
 fun BuildingCard(model: MapEditorModel, map: MapFile) {
     val index = model.maps.selectedIndex
     val names = remember(model, index) { model.pictures.buildingModels(index) }
-    val loaded = remember(model, index) { model.loadedModels(index) }
+    val loaded = model.loadedModels(index)
     val full = map.buildings.size >= Building.MAX
     val selected = model.selectedBuilding?.takeIf { it in map.buildings.indices }
     SectionCard(
@@ -97,6 +97,10 @@ fun BuildingCard(model: MapEditorModel, map: MapFile) {
             }
             if (loaded != null && b.modelId.toInt() !in loaded) {
                 Text(stringResource(Res.string.building_not_loaded_x, b.modelId), Modifier.testTag("model-not-loaded"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                OutlinedButton(onClick = { model.loadModel(index, b.modelId.toInt()) }, modifier = Modifier.testTag("load-model")) { Text(stringResource(Res.string.building_load_model)) }
+            }
+            model.loadNote?.takeIf { it.map == index && it.model == b.modelId.toInt() }?.let {
+                Text(it.text, Modifier.testTag("load-note"), style = MaterialTheme.typography.bodySmall, color = if (it.ok) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
             }
             if (browsing) ModelBrowser(model, index, names, loaded, b.modelId.toInt()) { id -> model.updateBuilding(selected) { it.copy(modelId = id.toLong()) } }
             FieldFlow {

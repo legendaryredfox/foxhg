@@ -706,6 +706,10 @@
     <string name="building_full_x">O jogo mostra no máximo %1$s construções em um mapa.</string>
     <string name="building_not_loaded_x">A área deste mapa não carrega o modelo %1$s: o jogo mostra o modelo 0 no lugar.</string>
     <string name="building_only_loaded">Só modelos que este mapa carrega</string>
+    <string name="building_load_model">Carregar este modelo neste mapa</string>
+    <string name="building_model_loaded_x">O modelo %1$s e as texturas dele agora são carregados; mapas que compartilham estas construções: %2$s.</string>
+    <string name="building_textures_shared_x">A área já tem outras texturas com os mesmos nomes, e o modelo é desenhado com elas: %1$s.</string>
+    <string name="building_area_heavy">A área agora carrega mais do que qualquer área do jogo original e pode não caber na memória: teste no jogo.</string>
     <plurals name="plural_area">
         <item quantity="one">%1$d área</item>
         <item quantity="other">%1$d áreas</item>
@@ -1741,4 +1745,8 @@
     <string name="err_texture_size">A textura tem %1$sx%2$s pixels, esta imagem tem %3$sx%4$s</string>
     <string name="err_texture_format">Texturas do formato %1$s não podem ser substituídas</string>
     <string name="err_texture_transparent">Esta textura não tem cor transparente, mas %1$s pixels da imagem são transparentes</string>
+    <string name="err_texture_missing">Não existe a textura ou paleta %1$s</string>
+    <string name="err_texture_set_full">O arquivo de texturas da área não tem mais espaço</string>
+    <string name="err_model_no_textures">Nenhuma textura foi encontrada para o modelo de construção %1$s</string>
+    <string name="err_area_models_full">Uma área pode carregar no máximo %1$s modelos de construção</string>
 </resources>

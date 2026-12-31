@@ -79,7 +79,8 @@ O idioma padrão da interface do aplicativo é o português do Brasil. Também h
 - **Texturas dos mapas:** veja as texturas dos tilesets e das construções, exporte em PNG e substitua por outra imagem do mesmo tamanho, com
   redução automática de cores.
 - **Edição de construções:** adicione, mova (arrastando em 3D ou clicando no chão), duplique, redimensione e remova construções, escolha um
-  modelo em um navegador com prévias dos que o mapa carrega (340 modelos externos e 222 internos); um modelo que o jogo não mostraria é avisado.
+  modelo em um navegador com prévias dos que o mapa carrega (340 modelos externos e 222 internos); um modelo que o jogo não mostraria é avisado,
+  e um botão faz o mapa carregá-lo com as texturas.
 - **Visão geral da matriz:** o mundo inteiro como uma única imagem renderizada.
 
 ### Imagens e som em todo lugar
@@ -318,7 +319,8 @@ and White 2), then Game Boy and Game Boy Advance, but none of those is supported
 - **Map textures:** see the textures of the tilesets and the buildings, export them as PNG and replace them with another picture of the same
   size; colours are reduced when there are too many.
 - **Building editing:** add, move (drag in 3D or click the ground), duplicate, scale and remove buildings, pick a model from a browser with
-  previews of those the map loads (340 outdoor and 222 indoor models); a model the game would not show is pointed out.
+  previews of those the map loads (340 outdoor and 222 indoor models); a model the game would not show is pointed out, and
+  a button makes the map load it, textures included.
 - **Matrix overview:** the whole overworld as one rendered picture.
 
 ### Pictures and sound everywhere

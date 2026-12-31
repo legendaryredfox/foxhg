@@ -65,6 +65,15 @@ class MapPictures(project: RomProject) {
         version++
     }
 
+    /** The models or textures the areas load were changed: every picture with buildings is made again. */
+    fun invalidateAreas() {
+        synchronized(lock) {
+            scenes.refreshAreas()
+            cache.clear()
+        }
+        version++
+    }
+
     /** Map file [index] as a render of its scene, or its tile schematic; null for an unknown map. */
     fun ofMap(index: Int): ImageBitmap? = synchronized(lock) {
         cache.getOrPut("scene$index") {

@@ -142,4 +142,26 @@ class MapBuildingsUiEndToEndTest {
         val b = buildings(project)[2]
         assertEquals(listOf(other.toLong(), 8283L, 0x1800L, 0x1000L), listOf(b.modelId, b.rotationY, b.scaleX, b.scaleY))
     }
+
+    @Test
+    fun theButtonMakesTheMapLoadTheModelInOneUndoStep() = withHeartGoldApp(height = 1100) { model, project ->
+        fun loaded() = io.github.legendaryredfox.foxhg.core.data.map.Areas(project).modelsOfMap(0)!!
+        val before = loaded()
+        val other = (1 until 340).first { it !in before }
+        open("Maps")
+        onNodeWithTag("building:2").performScrollTo().performClick()
+        waitForIdle()
+        onNodeWithTag("number:Model").performScrollTo().performTextReplacement(other.toString())
+        waitForIdle()
+        tap(onNodeWithTag("load-model"))
+        assertEquals(before + other, loaded())
+        assertEquals(0, onAllNodesWithTag("model-not-loaded").fetchSemanticsNodes().size, "the warning is gone")
+        onNodeWithTag("load-note").performScrollTo()
+        tap(onNodeWithTag("browse-models"))
+        onNodeWithTag("model-browser").performScrollToNode(androidx.compose.ui.test.hasTestTag("model:$other"))
+        model.undo()
+        waitForIdle()
+        assertEquals(before, loaded(), "one undo takes the list and the textures back")
+        assertEquals(other.toLong(), buildings(project)[2].modelId, "and leaves the building")
+    }
 }

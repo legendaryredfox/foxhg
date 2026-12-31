@@ -27,8 +27,8 @@ class EditedBuildingTextureInGameEmulatorTest {
  * Paints all textures of an archive that Cherrygrove City uses magenta, starts the game inside its shop and counts the magenta pixels (the picture
  * is in build/emulator-shots). In the vanilla game one pixel of the same view counts as magenta.
  */
-private object PaintedShop {
-    private fun magenta(picture: BufferedImage): Int = (0 until minOf(192, picture.height)).sumOf { y ->
+internal object PaintedShop {
+    fun magenta(picture: BufferedImage): Int = (0 until minOf(192, picture.height)).sumOf { y ->
         (0 until picture.width).count { x -> picture.getRGB(x, y).let { c -> (c shr 16 and 0xFF) > 120 && (c and 0xFF) > 100 && (c shr 8 and 0xFF) < 60 } }
     }
 

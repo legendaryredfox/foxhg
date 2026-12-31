@@ -566,8 +566,20 @@ egg moves `a/2/2/9`, moves `a/0/1/1`, items `a/0/1/7`, scripts `a/0/1/2`, events
   so the `TEX0` most model files have too is not used: painting it changes nothing in the game, painting the set does (both checked in game). The set has
   every texture and palette its models name; 3957 of 3960 textures are the same in both places. A building whose model is not in the list becomes model 0
   (`MapPropManager_LoadFromNARC`); in vanilla that happens to 3 of 2838 buildings (maps 116 and 567). A matrix cell that uses a map decides which header (and so which area) the map is drawn with.
+- Giving an area another model (`AreaModels`): its id at the end of the list, and the textures and palettes its materials name at the end of the area's set. The game finds
+  both by name, so one that is there already is shared; between the models and sets of the game only 20 of 25215 pairs have the same name for different pictures (waterfalls, two gyms). Limits:
+  the game has room for 128 loaded models (`Field3dRenderObjManager_New`; model 0 is loaded as well when the list does not have it), and for the files of the models in memory. Tried in the
+  Cherrygrove shop: 127 small models (262 KB of files) and 111 models (293 KB) work, 119 models with 318 KB give a black screen. The most an area of the unedited game loads is 251 KB indoors and
+  200 KB outdoors, with at most 85 KB of ground and building textures. In game an added bed is drawn, at scale 2 it is twice as large, and with the building rotation patch it turns.
 - `BMD0`/`BTX0` header: `u16` block count at 0xE, `u32` block offsets from 0x10. A Nitro dictionary (used everywhere below): 8 byte
   head (count at +1), a tree of 4 bytes per entry plus one, `u16` entry size and `u16` total, the entries, then 16 byte names.
+  Head: `u8` 0, `u8` count, `u16` size of all, `u16` 8, `u16` offset of the entries. The tree (`NitroDictionary`) is a Patricia tree over the name read as a 128 bit little-endian number;
+  a node is the bit it looks at, the numbers of the nodes for 0 and 1, and its entry. The root has bit 127 and uses only the first link; names are inserted in the order of the list and
+  the nodes numbered from the root, left before right. The game searches the tree in long lists, so it has to be right.
+- `TEX0`: `u16` texture data size / 8 at +0xC, `u16` texture list at +0xE (0x3C), `u32` texture data at +0x14, the compressed texture fields at +0x1C to +0x28 (none in the maps), `u16` palette data
+  size / 8 at +0x30, `u16` 0x8000 at +0x32 when a palette has 4 colours, `u16` palette list at +0x34, `u32` palette data at +0x38; the two lists, the texture data and the palette data follow each other
+  without gaps. A texture entry is `u16` offset / 8, `u16` size and format bits, `u32` a copy of the size; a palette entry `u16` offset / 8 and `u16` 1 for 4 colours. `TextureBlock` writes all 758 texture
+  blocks of the tilesets, building sets and building models back byte for byte.
 - `MDL0`: dictionary of models at +8 (entries `u32` offset from the block). Model: `u32` at +4 render commands (SBC), +8 material
   set, +0xC shape set (all relative to the model), `s32` position scale at +0x1C (fx32; 64 for maps, 4..64 for buildings), node
   dictionary at +0x40. World size: model units are 1/16 tile, so a map spans 32 * 16 = 512 units centred on the origin, and a

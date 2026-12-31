@@ -36,6 +36,9 @@ class Areas(project: RomProject, private val usages: MapUsages = MapUsages(proje
     /** The area map file [map] is shown with: that of the first cell that uses it. Null for a map no matrix has. */
     fun ofMap(map: Int): AreaData? = usages.of(map).firstOrNull()?.let { usages.headers.getOrNull(it.header) }?.let(::of)
 
+    /** The areas of all cells that use map file [map]. */
+    fun allOfMap(map: Int): List<AreaData> = usages.of(map).mapNotNull { usages.headers.getOrNull(it.header)?.let(::of) }.distinct()
+
     /** The building models of building set [set], in the order the game loads them. */
     fun modelsOf(set: Int): Set<Int> = models.getOrNull(set) ?: emptySet()
 
@@ -43,8 +46,7 @@ class Areas(project: RomProject, private val usages: MapUsages = MapUsages(proje
      * The building models that exist wherever map file [map] is used; null when no matrix has it. The game puts model 0 in the place of
      * a building whose model its area did not load.
      */
-    fun modelsOfMap(map: Int): Set<Int>? = usages.of(map).mapNotNull { usages.headers.getOrNull(it.header)?.let(::of) }.distinct()
-        .map { modelsOf(it.buildingSet) }.reduceOrNull { a, b -> a intersect b }
+    fun modelsOfMap(map: Int): Set<Int>? = allOfMap(map).map { modelsOf(it.buildingSet) }.reduceOrNull { a, b -> a intersect b }
 
     /** Outdoor or indoor models, by building set; a set no area uses is missing. */
     val outdoorBySet: Map<Int, Boolean> = areas.filterNotNull().associate { it.buildingSet to it.outdoor }

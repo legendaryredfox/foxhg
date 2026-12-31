@@ -77,6 +77,9 @@ class RomProject(
     private var openStep: Step? = null
     private var openStepBefore = ByteArray(0)
 
+    /** What the [atomically] that is running has written so far: it becomes one step at its end. */
+    private var group: LinkedHashSet<EditTarget>? = null
+
     /** The most data the journal holds. The newest step stays whatever its size, so the last edit can always be undone. */
     internal var maxHistoryBytes: Long = MAX_HISTORY_BYTES
     private val clockOrigin = TimeSource.Monotonic.markNow()
@@ -159,7 +162,8 @@ class RomProject(
 
     /**
      * Runs [block], a save that writes more than one file. When it returns an error, every write it made is taken back (files,
-     * ARM9, overlays and the undo journal), so a save that fails half way leaves the project as it was.
+     * ARM9, overlays and the undo journal), also when it throws, so a save that fails half way leaves the project as it was. When it succeeds, all its
+     * writes are one undo step.
      */
     @kotlin.jvm.Synchronized
     fun <T> atomically(block: () -> FoxResult<T>): FoxResult<T> {
@@ -170,8 +174,10 @@ class RomProject(
         val savedUndo = undoSteps.toList()
         val savedRedo = redoSteps.toList()
         val savedVersion = historyVersion
-        val result = block()
-        if (result is FoxResult.Err) {
+        val outer = group
+        val written = LinkedHashSet<EditTarget>()
+        group = written
+        fun takeBack() {
             edits.clear(); edits.putAll(savedEdits)
             arm9Edit = savedArm9
             overlayEdits.clear(); overlayEdits.putAll(savedOverlays)
@@ -180,6 +186,26 @@ class RomProject(
             redoSteps.clear(); redoSteps.addAll(savedRedo)
             historyVersion = savedVersion
             namesLoaded = false
+        }
+        val result = try { block() } catch (e: Throwable) { takeBack(); throw e } finally { group = outer }
+        if (result is FoxResult.Err) {
+            takeBack()
+        } else if (outer != null) {
+            outer += written
+        } else {
+            fun before(target: EditTarget): ByteArray? = when (target) {
+                is EditTarget.File -> savedEdits[target.path.trim('/')]
+                EditTarget.Arm9 -> savedArm9
+                is EditTarget.Overlay -> savedOverlays[target.id]
+                EditTarget.Banner -> savedBanner
+            }
+            // One target is a write like any other, so typing in a field still joins into one step.
+            if (written.size == 1) record(written.first(), before(written.first()))
+            else written.mapNotNull { t -> changeOf(t, before(t) != null, before(t) ?: originalOf(t)) }.takeIf { it.isNotEmpty() }?.let {
+                redoSteps.clear()
+                openStep = null
+                push(Step(it, clock()))
+            }
         }
         return result
     }
@@ -228,6 +254,7 @@ class RomProject(
     private fun record(target: EditTarget, before: ByteArray?) {
         if (same(before, stateOf(target))) return
         historyVersion++
+        group?.let { it += target; return }
         redoSteps.clear()
         val now = clock()
         val last = undoSteps.lastOrNull()
