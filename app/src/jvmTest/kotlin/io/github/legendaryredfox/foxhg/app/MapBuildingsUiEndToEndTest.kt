@@ -86,4 +86,60 @@ class MapBuildingsUiEndToEndTest {
         assertEquals(30L, buildings(project)[building].modelId, "choosing a model in the browser changes the building")
         assertEquals("30", onNodeWithTag("number:Model").editableText())
     }
+
+    @Test
+    fun draggingTheSelectedBuildingIn3dMovesItInOneStep() = withHeartGoldApp(height = 1100) { model, project ->
+        val before = buildings(project)
+        val picture = io.github.legendaryredfox.foxhg.core.graphics.MapScenes(project).render3d(0, io.github.legendaryredfox.foxhg.core.graphics.Camera3d(), 640, 400)!!
+        // The middle of the pixels that show the house, or a pixel near it that does.
+        val index = before.indexOfFirst { it.modelId == 22L }
+        val shown = (0 until 400).flatMap { y -> (0 until 640).map { x -> x to y } }.filter { (x, y) -> picture.tagAt(x, y) == index }
+        val (px, py) = shown[shown.size / 2]
+        open("Maps")
+        onNodeWithTag("building:$index").performScrollTo().performClick()
+        waitForIdle()
+        waitUntil(timeoutMillis = 30_000) {
+            // Until the first picture is there a drag turns the camera; that is reset before the next try.
+            tap(onNodeWithTag("reset-view"))
+            onNodeWithTag("map3d").performScrollTo().performMouseInput {
+                moveTo(Offset(px.toFloat(), py.toFloat())); press()
+                moveBy(Offset(20f, 0f)); moveBy(Offset(40f, 0f))
+                release()
+            }
+            waitForIdle()
+            buildings(project)[index] != before[index]
+        }
+        val moved = buildings(project)[index]
+        assertTrue(moved.x.value - before[index].x.value in 1.0..8.0, "to the right: ${before[index].x.value} to ${moved.x.value}")
+        assertEquals(before[index].z.value, moved.z.value, 0.51, "the camera looks north, so it stays on its row")
+        assertEquals(0.0, moved.x.value * 2 % 1, "snapped to half tiles")
+        assertEquals(before[index].y, moved.y)
+        assertEquals(before.filterIndexed { i, _ -> i != index }, buildings(project).filterIndexed { i, _ -> i != index })
+        model.undo()
+        waitForIdle()
+        assertEquals(before, buildings(project), "one undo takes the whole drag back")
+    }
+
+    @Test
+    fun aModelTheMapDoesNotLoadIsPointedOutAndScaleAndRotationAreFactorsAndDegrees() = withHeartGoldApp(height = 1100) { _, project ->
+        val loaded = io.github.legendaryredfox.foxhg.core.data.map.Areas(project).modelsOfMap(0)!!
+        val other = (1 until 340).first { it !in loaded }
+        open("Maps")
+        onNodeWithTag("building:2").performScrollTo().performClick()
+        waitForIdle()
+        assertEquals(0, onAllNodesWithTag("model-not-loaded").fetchSemanticsNodes().size)
+        tap(onNodeWithTag("browse-models"))
+        assertEquals(0, onAllNodesWithTag("model:$other").fetchSemanticsNodes().size, "only the models of the area are offered")
+        tap(onNodeWithTag("chip:Only loaded"))
+        onNodeWithTag("model-browser").performScrollToNode(androidx.compose.ui.test.hasTestTag("model:$other"))
+        onNodeWithTag("model:$other").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        waitForIdle()
+        onNodeWithTag("model-not-loaded").performScrollTo()
+        onNodeWithTag("decimal:Rotation Y").performScrollTo().performTextReplacement("45.5")
+        onNodeWithTag("decimal:Scale X").performScrollTo().performTextReplacement("1.5")
+        waitForIdle()
+        assertEquals("45.5", onNodeWithTag("decimal:Rotation Y").editableText())
+        val b = buildings(project)[2]
+        assertEquals(listOf(other.toLong(), 8283L, 0x1800L, 0x1000L), listOf(b.modelId, b.rotationY, b.scaleX, b.scaleY))
+    }
 }

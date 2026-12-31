@@ -684,7 +684,7 @@
     <string name="map_tile_x_x_2">tile %1$s, %2$s</string>
     <string name="map_duplicate">Duplicate</string>
     <string name="building_buildings">Buildings</string>
-    <string name="building_3d_models_placed_on_the_map_select">3D models placed on the map. Select one here or click it in the 3D view; Move here puts the selected building where you click the ground</string>
+    <string name="building_3d_models_placed_on_the_map_select">3D models placed on the map. Select one here or click it in the 3D view, then drag it there to move it; Move here puts it where you click the ground</string>
     <string name="building_move_here">Move here</string>
     <string name="building_add_building">Add building</string>
     <string name="building_duplicate_building">Duplicate building</string>
@@ -694,13 +694,18 @@
     <string name="building_browse_models">Browse models</string>
     <string name="building_model">Model</string>
     <string name="building_z">Z</string>
-    <string name="building_rotation_x">Rotation X</string>
-    <string name="building_rotation_y">Rotation Y</string>
-    <string name="building_rotation_z">Rotation Z</string>
+    <string name="building_rotation_x">Rotation X (°)</string>
+    <string name="building_rotation_y">Rotation Y (°)</string>
+    <string name="building_rotation_z">Rotation Z (°)</string>
     <string name="building_scale_x">Scale X</string>
     <string name="building_scale_y">Scale Y</string>
     <string name="building_scale_z">Scale Z</string>
-    <string name="building_rotation_and_scale_are_the_raw_num">Rotation and scale are the raw numbers of the file (every building of the game uses 0 and 16); the 3D view does not apply them yet.</string>
+    <string name="building_rotation_on">Scale 1 is the size of the model. The rotation is on in this ROM (building rotation patch).</string>
+    <string name="building_rotation_off">Scale 1 is the size of the model. The game ignores the rotation, and so does the 3D view, until the building rotation patch of the toolbox is applied.</string>
+    <string name="building_snap">Snap to half tiles</string>
+    <string name="building_full_x">The game shows at most %1$s buildings on a map.</string>
+    <string name="building_not_loaded_x">The area of this map does not load model %1$s: the game shows model 0 instead.</string>
+    <string name="building_only_loaded">Only models this map loads</string>
     <plurals name="plural_area">
         <item quantity="one">%1$d area</item>
         <item quantity="other">%1$d areas</item>
@@ -986,7 +991,7 @@
     <string name="learnset_import_learnsets">Import learnsets</string>
     <string name="learnset_imported_x_the_species_in_the_file">Imported %1$s: the species in the file now have its moves</string>
     <string name="map3d_view_move_here_is_on_click_the_ground_t">Move here is on: click the ground to put the selected building there</string>
-    <string name="map3d_view_click_a_building_to_select_it">Click a building to select it</string>
+    <string name="map3d_view_click_a_building_to_select_it">Click a building to select it, then drag it to move it</string>
     <string name="map_tile_types">Tile types</string>
     <string name="map_types_and_collision">Types and collision</string>
     <string name="map_edit_events">Edit events</string>
@@ -1713,7 +1718,7 @@
     </string-array>
     <string name="editor_textures">Textures</string>
     <string name="texture_tilesets">Map tilesets</string>
-    <string name="texture_buildings">Building models</string>
+    <string name="texture_buildings">Buildings</string>
     <string name="texture_set_x">Texture set %1$s</string>
     <string name="texture_used_by_x">Used by: %1$s</string>
     <string name="texture_unused">No map header uses it</string>

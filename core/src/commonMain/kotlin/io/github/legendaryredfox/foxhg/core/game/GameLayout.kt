@@ -54,8 +54,17 @@ interface GameLayout {
     /** Map terrain texture sets (NSBTX), picked by the area data. */
     val mapTextures: String
 
-    /** Models (NSBMD with their own textures) of the buildings placed on maps, by `Building.modelId`. */
+    /** Models (NSBMD) of the buildings placed on outdoor maps, by `Building.modelId`. */
     val buildingModels: String
+
+    /** The same for indoor maps, with ids of their own. */
+    val indoorBuildingModels: String
+
+    /** Per building set: u16 count, then the u16 ids of the building models an area with it loads. */
+    val areaBuildings: String
+
+    /** Per building set: the textures (NSBTX) its building models are drawn with, instead of those inside the model files. */
+    val buildingTextures: String
 
     /** Battle pictures, six files per species 0..493: back (female, male), front (female, male), palette, shiny palette. Scrambled, see `Icons`. */
     val pokemonSprites: String

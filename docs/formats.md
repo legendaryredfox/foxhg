@@ -466,7 +466,10 @@ egg moves `a/2/2/9`, moves `a/0/1/1`, items `a/0/1/7`, scripts `a/0/1/2`, events
   Type = the game's tile behaviour (`TILE_BEHAVIOR_*`, names generated into `TileTypeData.kt`: 2 tall grass, 16 river water,
   17 whirlpool, ...); collision bit 0x80 blocks, the other bits (0-13 seen) are further flags (4 = grass rustle per the wiki).
 - Building (48 bytes): u32 model id, three fixed point coordinates `u16 fraction, s16 whole` (in file order x, y, z), three u32
-  rotations, one unused byte, u32 scales x3 (all 16 in vanilla), 7 unused bytes. y is ~1 everywhere, so the plan position is x, z.
+  rotations at 0x10 (the low 16 bits are a part of a turn, 0x4000 = 90 degrees; 0 in vanilla), three fx32 scales at 0x1C (12 fraction bits, 0x1000 =
+  1 in vanilla), 8 unused bytes (0 in vanilla). The struct is `MapPropArcData` of the decomp (`map_prop_manager.c`). The game scales the model and moves it but
+  ignores the rotation; with the building rotation patch it turns it around x, then y, then z (0x02020D2C). It keeps 32 buildings per map
+  (`MAP_PROP_MAX`) and leaves out the rest. y is ~1 everywhere, so the plan position is x, z.
   **[UNVERIFIED]**: the origin is the middle of the map, so the tile is (x + 16, z + 16): with it a building is on average 6.8
   tiles from the nearest warp, against 24 without the offset; x and z swapped scores 7.3, so the axes are not proven.
 - A map file belongs to a matrix cell (`a/0/4/1`): outdoor matrices store a header per cell, indoor ones use the header that
@@ -555,10 +558,14 @@ egg moves `a/2/2/9`, moves `a/0/1/1`, items `a/0/1/7`, scripts `a/0/1/2`, events
 ## Map scenes: NSBMD models and the area data chain
 
 - The `model` of a map file (`a/0/6/5`) is a `BMD0` file with only an `MDL0` block (no textures). Textures come from the area of
-  the map: map header `areaData` -> file of `a/0/4/2` (8 bytes: u16 building texture set, u16 map texture set, u16 dynamic
-  texture type, u8 indoor/outdoor, u8 light) -> file `map texture set` of `a/0/4/4` (a `BTX0`). Buildings (`Building.modelId`) are
-  files of `a/0/4/0`: `BMD0` with `MDL0` **and** their own `TEX0` (339 of 340), so the building texture set of the area data is not
-  needed for the picture. A matrix cell that uses a map decides which header (and so which area) the map is drawn with.
+  the map: map header `areaData` -> file of `a/0/4/2` (8 bytes: u16 building set, u16 map texture set, u16 dynamic
+  texture type, u8 outdoor (1) or indoor (0), u8 light) -> file `map texture set` of `a/0/4/4` (a `BTX0`). Buildings (`Building.modelId`) are
+  files of `a/0/4/0` on the maps of an outdoor area (340 models) and of `a/1/4/8` indoors (222 models: beds, tables, stairs), both `BMD0`. File
+  `building set` of `a/0/4/3` lists the models the area loads (u16 count, u16 ids) and the same file of `a/0/7/0` is a `BTX0` with their textures; ten sets are
+  4 bytes long and go with an empty list. No set is used by both kinds of area. `AreaDataManager_Load` (overlay 1, 0x021FBA3C) binds the models to that set,
+  so the `TEX0` most model files have too is not used: painting it changes nothing in the game, painting the set does (both checked in game). The set has
+  every texture and palette its models name; 3957 of 3960 textures are the same in both places. A building whose model is not in the list becomes model 0
+  (`MapPropManager_LoadFromNARC`); in vanilla that happens to 3 of 2838 buildings (maps 116 and 567). A matrix cell that uses a map decides which header (and so which area) the map is drawn with.
 - `BMD0`/`BTX0` header: `u16` block count at 0xE, `u32` block offsets from 0x10. A Nitro dictionary (used everywhere below): 8 byte
   head (count at +1), a tree of 4 bytes per entry plus one, `u16` entry size and `u16` total, the entries, then 16 byte names.
 - `MDL0`: dictionary of models at +8 (entries `u32` offset from the block). Model: `u32` at +4 render commands (SBC), +8 material
@@ -582,10 +589,10 @@ egg moves `a/2/2/9`, moves `a/0/1/1`, items `a/0/1/7`, scripts `a/0/1/2`, events
   END; the others are skipped by their parameter counts. Verified: terrain and buildings of New Bark Town, Route 29, Cherrygrove and a
   gym look right; 676 maps render in about 5 s.
 - Not drawn: translucent faces (shadows, alpha < 31) and the building models using the texture `wind` (a weather effect that is
-  thin streaks in its static pose), lighting, animated water, building rotation and scale.
+  thin streaks in its static pose), lighting and animated water.
 - Replacing a texture (`Nsbtx.replace`) writes over its pixels and, when the picture has new colours, over its palette; the file keeps its size and
   layout. The TEX0 block has the size of the palette data at +0x30 (in units of 8 bytes). A palette goes up to where the next one starts: 8 or 16
-  colours, rarely 24 or 32. Things found in all 4877 textures of the tilesets and buildings: the formats are 1, 2, 3, 4 and 6; the palette is almost always
+  colours, rarely 24 or 32. Things found in the textures of the tilesets (3659) and building models (1218): the formats are 1, 2, 3, 4 and 6; the palette is almost always
   called like the texture with `_pl` behind it or has the same name, but the model's material decides; some palettes have two names for the
   same bytes, and some textures share theirs (186 of them); a few textures use more colours than their palette has, which are the first ones of the next palette.
 - Export (`GlbWriter`): the same scene as a binary glTF 2.0 file, one unit per tile, y up. The DS texture coordinates start at the top left like

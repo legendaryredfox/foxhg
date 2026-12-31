@@ -1,5 +1,7 @@
 package io.github.legendaryredfox.foxhg.core.graphics
 
+import io.github.legendaryredfox.foxhg.core.data.map.Building
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
@@ -64,6 +66,32 @@ class Mesh3d(
 ) {
     /** The same triangles standing at ([x], [y], [z]) as thing [tag]. */
     fun placed(x: Double, y: Double, z: Double, tag: Int) = Mesh3d(image, vertices, repeatS, repeatT, flipS, flipT, x.toFloat(), y.toFloat(), z.toFloat(), tag)
+
+    /**
+     * The triangles of this mesh scaled by [scale] (x, y, z) and then turned by [rotation] the way the game does it: around x, y and z in this
+     * order, each the low 16 bits of the number as a part of a turn; null for no turn.
+     */
+    fun shaped(scale: DoubleArray, rotation: LongArray?): Mesh3d {
+        val sines = DoubleArray(3) { sin(Building.degrees(rotation?.get(it) ?: 0L) * PI / 180) }
+        val cosines = DoubleArray(3) { cos(Building.degrees(rotation?.get(it) ?: 0L) * PI / 180) }
+        val out = vertices.copyOf()
+        for (i in 0 until vertices.size / 5) {
+            var x = vertices[i * 5] * scale[0]
+            var y = vertices[i * 5 + 1] * scale[1]
+            var z = vertices[i * 5 + 2] * scale[2]
+            val y1 = y * cosines[0] - z * sines[0]
+            z = y * sines[0] + z * cosines[0]
+            y = y1
+            val x1 = x * cosines[1] + z * sines[1]
+            z = -x * sines[1] + z * cosines[1]
+            x = x1
+            val x2 = x * cosines[2] - y * sines[2]
+            y = x * sines[2] + y * cosines[2]
+            x = x2
+            out[i * 5] = x.toFloat(); out[i * 5 + 1] = y.toFloat(); out[i * 5 + 2] = z.toFloat()
+        }
+        return Mesh3d(image, out, repeatS, repeatT, flipS, flipT, offsetX, offsetY, offsetZ, tag)
+    }
 }
 
 /** A rendered picture and what is at each pixel: see [tagAt] and [pointAt]. */
@@ -84,6 +112,16 @@ class Render3d internal constructor(
         val xv = (x + 0.5 - basis[13]) * z / basis[12]
         val yv = -(y + 0.5 - basis[14]) * z / basis[12]
         return DoubleArray(3) { basis[it] + basis[3 + it] * xv + basis[6 + it] * yv + basis[9 + it] * z }
+    }
+
+    /** Where the line of sight through the picture point ([x], [y]) (in pixels) meets the level [height]: world x and z, or null when it does not. */
+    fun levelAt(x: Double, y: Double, height: Double): DoubleArray? {
+        val xv = (x - basis[13]) / basis[12]
+        val yv = -(y - basis[14]) / basis[12]
+        val ray = DoubleArray(3) { basis[3 + it] * xv + basis[6 + it] * yv + basis[9 + it] }
+        val along = (height - basis[1]) / ray[1]
+        if (!along.isFinite() || along < 0.2) return null
+        return doubleArrayOf(basis[0] + ray[0] * along, basis[2] + ray[2] * along)
     }
 
     /**

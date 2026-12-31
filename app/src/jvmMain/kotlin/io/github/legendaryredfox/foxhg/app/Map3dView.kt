@@ -37,12 +37,12 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import io.github.legendaryredfox.foxhg.app.ui.ToggleChip
+import io.github.legendaryredfox.foxhg.core.data.map.Building
 import io.github.legendaryredfox.foxhg.core.data.map.MapFile
 import io.github.legendaryredfox.foxhg.core.graphics.Camera3d
 import io.github.legendaryredfox.foxhg.core.graphics.Render3d
 import java.awt.FileDialog
 import kotlin.math.abs
-import kotlin.math.roundToInt
 import kotlin.math.tan
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -50,9 +50,27 @@ import kotlinx.coroutines.withContext
 private const val VIEW_WIDTH = 640
 private const val VIEW_HEIGHT = 400
 
+/** Building [index] picked up at a point of [height] that is ([dx], [dz]) tiles from where the building stands. */
+private class Grab(val index: Int, val building: Building, val height: Double, val dx: Double, val dz: Double) {
+    /** Where the building goes when the pointer is at [pointer] in a view of [size] that shows [picture]; null when it points above the horizon. */
+    fun under(picture: Render3d, pointer: Offset, size: IntSize): Pair<Double, Double>? =
+        picture.levelAt(pointer.x.toDouble() * picture.image.width / size.width, pointer.y.toDouble() * picture.image.height / size.height, height)?.let { it[0] - dx to it[1] - dz }
+}
+
+/** The selected building of [model] when it is what [picture] shows under [pointer]. */
+private fun grab(picture: Render3d, pointer: Offset, size: IntSize, model: MapEditorModel): Grab? {
+    val index = model.selectedBuilding ?: return null
+    val px = (pointer.x * picture.image.width / size.width).toInt()
+    val py = (pointer.y * picture.image.height / size.height).toInt()
+    val building = model.maps.selected?.buildings?.getOrNull(index)?.takeIf { picture.tagAt(px, py) == index } ?: return null
+    val point = picture.pointAt(px, py) ?: return null
+    return Grab(index, building, point[1], point[0] - building.x.value, point[2] - building.z.value)
+}
+
 /**
  * The 3D view of a map: drag to turn and tilt, right drag to pan, Ctrl + wheel to zoom. A click (no drag) selects the building
- * under the pointer, or with "Move here" on puts the selected building on the ground there. The picture is drawn at half
+ * under the pointer, or with "Move here" on puts the selected building on the ground there. Dragging the selected building moves it
+ * at its height; it is written when the button is let go, so a drag is one step to undo. The picture is drawn at half
  * size while the view moves, so it follows the pointer.
  */
 @OptIn(ExperimentalComposeUiApi::class)
@@ -61,7 +79,9 @@ fun Map3dView(model: MapEditorModel, map: Int) {
     val camera = model.camera
     var moving by remember { mutableStateOf(false) }
     var exported by remember(map) { mutableStateOf<String?>(null) }
-    val buildings = model.maps.records.getOrNull(map)?.buildings ?: emptyList()
+    var held by remember(map) { mutableStateOf<Pair<Int, Building>?>(null) } // the building being dragged, where it is now
+    val stored = model.maps.records.getOrNull(map)?.buildings ?: emptyList()
+    val buildings = held?.let { (index, b) -> stored.mapIndexed { i, old -> if (i == index) b else old } } ?: stored
     val selected = model.selectedBuilding ?: Render3d.NOTHING
     val rendered by produceState<MapPictures.Render3dBitmap?>(null, map, camera, moving, buildings, selected) {
         val scale = if (moving) 2 else 1 // half size while moving
@@ -89,14 +109,22 @@ fun Map3dView(model: MapEditorModel, map: Int) {
                         var last = Offset.Zero
                         var dragged = false
                         var pan = false
+                        var grabbed: Grab? = null
                         while (true) {
                             val event = awaitPointerEvent()
                             val change = event.changes.first()
                             when (event.type) {
-                                PointerEventType.Press -> { start = change.position; last = change.position; dragged = false; pan = event.buttons.isSecondaryPressed }
+                                PointerEventType.Press -> {
+                                    start = change.position; last = change.position; dragged = false; pan = event.buttons.isSecondaryPressed
+                                    grabbed = if (pan || model.moveBuildings) null else current?.picture?.let { grab(it, change.position, size, model) }
+                                }
                                 PointerEventType.Move -> if (event.buttons.isPrimaryPressed || event.buttons.isSecondaryPressed) {
                                     if (!dragged && (change.position - start).getDistance() > 4f) { dragged = true; moving = true }
-                                    if (dragged) {
+                                    val g = grabbed
+                                    if (dragged && g != null) {
+                                        val at = current?.picture?.let { g.under(it, change.position, size) }
+                                        if (at != null) held = g.index to model.placedBuilding(g.building, at.first, at.second)
+                                    } else if (dragged) {
                                         val d = change.position - last
                                         val now = model.camera // read again: the pointer block outlives recompositions
                                         model.camera = if (pan) {
@@ -108,6 +136,9 @@ fun Map3dView(model: MapEditorModel, map: Int) {
                                     last = change.position
                                 }
                                 PointerEventType.Release -> {
+                                    held?.let { (index, b) -> model.updateBuilding(index) { b } }
+                                    held = null
+                                    grabbed = null
                                     if (!dragged && !pan) current?.let { r ->
                                         val px = (change.position.x * r.picture.image.width / size.width).toInt()
                                         val py = (change.position.y * r.picture.image.height / size.height).toInt()
@@ -122,9 +153,7 @@ fun Map3dView(model: MapEditorModel, map: Int) {
                                         val ground = r.picture.pointAt(px, py)
                                         val chosen = model.selectedBuilding
                                         if (model.moveBuildings && chosen != null && ground != null) {
-                                            model.updateBuilding(chosen) { b ->
-                                                b.copy(x = io.github.legendaryredfox.foxhg.core.data.map.FixedPos.of((ground[0] * 2).roundToInt() / 2.0), z = io.github.legendaryredfox.foxhg.core.data.map.FixedPos.of((ground[2] * 2).roundToInt() / 2.0))
-                                            }
+                                            model.updateBuilding(chosen) { b -> model.placedBuilding(b, ground[0], ground[2]) }
                                         } else model.selectedBuilding = tag.takeIf { it >= 0 }
                                     }
                                     dragged = false

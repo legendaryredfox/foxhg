@@ -684,7 +684,7 @@
     <string name="map_tile_x_x_2">casilla %1$s, %2$s</string>
     <string name="map_duplicate">Duplicar</string>
     <string name="building_buildings">Edificios</string>
-    <string name="building_3d_models_placed_on_the_map_select">Modelos 3D colocados en el mapa. Selecciona uno aquí o haz clic en él en la vista 3D; Mover aquí pone el edificio seleccionado donde hagas clic en el suelo</string>
+    <string name="building_3d_models_placed_on_the_map_select">Modelos 3D colocados en el mapa. Selecciona uno aquí o haz clic en él en la vista 3D y arrástralo allí para moverlo; Mover aquí pone el edificio donde hagas clic en el suelo</string>
     <string name="building_move_here">Mover aquí</string>
     <string name="building_add_building">Añadir edificio</string>
     <string name="building_duplicate_building">Duplicar edificio</string>
@@ -694,13 +694,18 @@
     <string name="building_browse_models">Examinar modelos</string>
     <string name="building_model">Modelo</string>
     <string name="building_z">Z</string>
-    <string name="building_rotation_x">Rotación X</string>
-    <string name="building_rotation_y">Rotación Y</string>
-    <string name="building_rotation_z">Rotación Z</string>
+    <string name="building_rotation_x">Rotación X (°)</string>
+    <string name="building_rotation_y">Rotación Y (°)</string>
+    <string name="building_rotation_z">Rotación Z (°)</string>
     <string name="building_scale_x">Escala X</string>
     <string name="building_scale_y">Escala Y</string>
     <string name="building_scale_z">Escala Z</string>
-    <string name="building_rotation_and_scale_are_the_raw_num">Rotación y escala son los números sin procesar del archivo (todos los edificios del juego usan 0 y 16); la vista 3D aún no los aplica.</string>
+    <string name="building_rotation_on">Escala 1 es el tamaño del modelo. La rotación está activa en esta ROM (parche de rotación de edificios).</string>
+    <string name="building_rotation_off">Escala 1 es el tamaño del modelo. El juego ignora la rotación, y la vista 3D también, hasta que se aplique el parche de rotación de edificios de la caja de herramientas.</string>
+    <string name="building_snap">Ajustar a medio tile</string>
+    <string name="building_full_x">El juego muestra como máximo %1$s edificios en un mapa.</string>
+    <string name="building_not_loaded_x">El área de este mapa no carga el modelo %1$s: el juego muestra el modelo 0 en su lugar.</string>
+    <string name="building_only_loaded">Solo modelos que carga este mapa</string>
     <plurals name="plural_area">
         <item quantity="one">%1$d zona</item>
         <item quantity="other">%1$d zonas</item>
@@ -986,7 +991,7 @@
     <string name="learnset_import_learnsets">Importar movimientos aprendidos</string>
     <string name="learnset_imported_x_the_species_in_the_file">%1$s importado: las especies del archivo ahora tienen sus movimientos</string>
     <string name="map3d_view_move_here_is_on_click_the_ground_t">Mover aquí está activo: haz clic en el suelo para poner allí el edificio seleccionado</string>
-    <string name="map3d_view_click_a_building_to_select_it">Haz clic en un edificio para seleccionarlo</string>
+    <string name="map3d_view_click_a_building_to_select_it">Haz clic en un edificio para seleccionarlo y arrástralo para moverlo</string>
     <string name="map_tile_types">Tipos de casilla</string>
     <string name="map_types_and_collision">Tipos y colisión</string>
     <string name="map_edit_events">Editar eventos</string>
@@ -1713,7 +1718,7 @@
     </string-array>
     <string name="editor_textures">Texturas</string>
     <string name="texture_tilesets">Tilesets de mapa</string>
-    <string name="texture_buildings">Modelos de edificio</string>
+    <string name="texture_buildings">Edificios</string>
     <string name="texture_set_x">Conjunto de texturas %1$s</string>
     <string name="texture_used_by_x">Usado por: %1$s</string>
     <string name="texture_unused">Ninguna cabecera de mapa lo usa</string>

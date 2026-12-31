@@ -78,8 +78,8 @@ O idioma padrão da interface do aplicativo é o português do Brasil. Também h
 - **Exportar o mapa em 3D:** salve terreno e construções, com as texturas, em um arquivo `.glb` (glTF 2.0) para abrir em ferramentas 3D.
 - **Texturas dos mapas:** veja as texturas dos tilesets e das construções, exporte em PNG e substitua por outra imagem do mesmo tamanho, com
   redução automática de cores.
-- **Edição de construções:** adicione, mova (clicando no chão em 3D), duplique e remova construções, escolha um modelo em um navegador com
-  os 340 modelos e suas prévias.
+- **Edição de construções:** adicione, mova (arrastando em 3D ou clicando no chão), duplique, redimensione e remova construções, escolha um
+  modelo em um navegador com prévias dos que o mapa carrega (340 modelos externos e 222 internos); um modelo que o jogo não mostraria é avisado.
 - **Visão geral da matriz:** o mundo inteiro como uma única imagem renderizada.
 
 ### Imagens e som em todo lugar
@@ -317,8 +317,8 @@ and White 2), then Game Boy and Game Boy Advance, but none of those is supported
 - **3D map export:** save terrain and buildings, textures included, as one `.glb` file (glTF 2.0) for 3D tools.
 - **Map textures:** see the textures of the tilesets and the buildings, export them as PNG and replace them with another picture of the same
   size; colours are reduced when there are too many.
-- **Building editing:** add, move (click the ground in 3D), duplicate and remove buildings, pick a model from a browser of all 340 models
-  with previews.
+- **Building editing:** add, move (drag in 3D or click the ground), duplicate, scale and remove buildings, pick a model from a browser with
+  previews of those the map loads (340 outdoor and 222 indoor models); a model the game would not show is pointed out.
 - **Matrix overview:** the whole overworld as one rendered picture.
 
 ### Pictures and sound everywhere
@@ -444,7 +444,7 @@ foxhg is **alpha**. HeartGold (English) is the focus and most editors cover the 
 game itself. Things that are known not to be done or not checked are marked in [`docs/plan.md`](docs/plan.md), for example:
 
 - 3D map editing is staged: the viewer, building editing and walking-surface display work; lighting, shadows, water animation, sloped
-  surface plates, rotation and scale, and writing new models are still to do.
+  surface plates, and writing new models are still to do.
 - Sound playback is checked for length and level, not yet by ear; some SDAT features (streams, portamento, sweeps) are skipped.
 - Not yet: SoulSilver-only encounter extras, replacing the ARM7, other Pokémon games.
 

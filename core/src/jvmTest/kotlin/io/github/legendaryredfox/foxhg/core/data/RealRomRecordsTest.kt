@@ -891,7 +891,7 @@ class RealRomRecordsTest {
         val maps = table.records
         assertEquals(676, maps.size)
         assertEquals(2859, maps.sumOf { it.buildings.size })
-        assertTrue(maps.all { m -> m.buildings.all { it.width == 16L && it.height == 16L && it.length == 16L } }, "building scales are 16 in vanilla")
+        assertTrue(maps.all { m -> m.buildings.all { it.scaleX == 0x1000L && it.scaleY == 0x1000L && it.scaleZ == 0x1000L } }, "building scales are 1 in vanilla")
         assertEquals("Tall grass", TileTypes.info(2).label)
         assertTrue(TileTypes.info(16).surfable && TileTypes.info(2).encounters)
         val edited = maps[3].withTile(5, 7, type = 2, collision = 0x80)
@@ -1041,8 +1041,8 @@ class RealRomRecordsTest {
         assertEquals(null, picture.pointAt(-1, 0))
         val moved = scenes.render3d(0, camera, 400, 300, map.buildings.filterIndexed { i, _ -> i != index })!!
         assertTrue(moved.tagAt(200, 150) != index, "a removed building is gone")
-        assertTrue(scenes.renderBuilding(22, 96, 96)!!.opaqueColors > 8, "a building model renders alone")
-        assertEquals(null, scenes.renderBuilding(100000, 96, 96))
+        assertTrue(scenes.renderBuilding(0, 22, 96, 96)!!.opaqueColors > 8, "a building model renders alone")
+        assertEquals(null, scenes.renderBuilding(0, 100000, 96, 96))
     }
 
     @Test

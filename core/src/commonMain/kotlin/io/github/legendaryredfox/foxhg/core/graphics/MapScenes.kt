@@ -2,18 +2,22 @@ package io.github.legendaryredfox.foxhg.core.graphics
 
 import io.github.legendaryredfox.foxhg.core.FoxResult
 import io.github.legendaryredfox.foxhg.core.data.NarcRecords
+import io.github.legendaryredfox.foxhg.core.data.map.AreaData
+import io.github.legendaryredfox.foxhg.core.data.map.Areas
+import io.github.legendaryredfox.foxhg.core.data.map.Building
 import io.github.legendaryredfox.foxhg.core.data.map.MapFile
 import io.github.legendaryredfox.foxhg.core.data.map.MapUsages
 import io.github.legendaryredfox.foxhg.core.narc.Narc
+import io.github.legendaryredfox.foxhg.core.patch.PatchStatus
+import io.github.legendaryredfox.foxhg.core.patch.dspre.DsprePatches
 import io.github.legendaryredfox.foxhg.core.project.RomProject
-import io.github.legendaryredfox.foxhg.core.u16
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Top-down pictures of the maps: the terrain model with the tileset of the map's area, and the buildings placed on
+ * Top-down pictures of the maps: the terrain model with the tileset of the map's area, and the buildings (with the textures the area has for them) placed on
  * it, drawn from above with the highest surface on top. Flat shading only (no lighting, shadows, water animation
  * or translucency), so it is a map preview, not the game's own picture. A map not used by any matrix, or whose
  * area's textures are missing, has none.
@@ -23,17 +27,30 @@ class MapScenes(private val project: RomProject) {
     /** The map files as the project had them when this was made, with the ones [refresh] has read again. */
     var maps: List<MapFile> = (NarcRecords.load(project, MapFile.SPEC) as? FoxResult.Ok)?.value?.records ?: emptyList()
         private set
-    private val areaData: Narc? by lazy { narc(project.layout.areaData) }
+    private val areas: Areas by lazy { Areas(project, usages) }
     private val mapTextures: Narc? by lazy { narc(project.layout.mapTextures) }
-    private val buildingModels: Narc? by lazy { narc(project.layout.buildingModels) }
+    private val outdoorModels: Narc? by lazy { narc(project.layout.buildingModels) }
+    private val indoorModels: Narc? by lazy { narc(project.layout.indoorBuildingModels) }
+    private val buildingTextures: Narc? by lazy { narc(project.layout.buildingTextures) }
+
+    /** Whether the game turns buildings by their rotation: it only does with the building rotation patch. */
+    val turnsBuildings: Boolean by lazy { DsprePatches.buildingRotation.status(project) == PatchStatus.Applied }
 
     private val tilesets = HashMap<Int, Nsbtx?>()
-    private val buildings = HashMap<Int, Pair<Nsbmd, Nsbtx?>?>()
+    private val buildings = HashMap<ModelKey, BuildingModel?>()
+    private val buildingSets = HashMap<Int, Nsbtx?>()
     private val images = HashMap<Any, RgbaImage?>()
     private val rendered = HashMap<Pair<Int, Int>, RgbaImage?>()
     private val terrain = HashMap<Int, List<Mesh3d>?>()
-    private val buildingMeshes = HashMap<Int, List<Mesh3d>>()
+    private val buildingMeshes = HashMap<ModelKey, List<Mesh3d>>()
     private val heights = HashMap<Int, FloatArray>()
+
+    /** A building model as it looks in the areas with building set [set] (null: with the textures of the model file itself). */
+    private data class ModelKey(val outdoor: Boolean, val id: Int, val set: Int?)
+
+    private class BuildingModel(val model: Nsbmd, val own: Nsbtx?, val set: Nsbtx?)
+
+    private fun key(area: AreaData?, modelId: Int) = ModelKey(area?.outdoor ?: true, modelId, area?.buildingSet)
 
     private fun narc(path: String): Narc? = project.read(path)?.let { (Narc.parse(it) as? FoxResult.Ok)?.value }
 
@@ -55,24 +72,44 @@ class MapScenes(private val project: RomProject) {
     /** Whether map file [map] has a terrain model and textures to draw. */
     fun hasScene(map: Int): Boolean = terrainMeshes(map) != null
 
-    /** Models in the building list of the ROM; building model ids are below this. */
-    val buildingModelCount: Int get() = buildingModels?.files?.size ?: 0
+    /** The archive the building model ids of an outdoor or indoor map point into. */
+    private fun modelsFor(outdoor: Boolean): List<ByteArray> = (if (outdoor) outdoorModels else indoorModels)?.files ?: emptyList()
+
+    /** The building models there are for map [map]; its building model ids are below this. */
+    fun buildingModelCount(map: Int): Int = modelsFor(areas.ofMap(map)?.outdoor ?: true).size
+
+    /** The name building model [modelId] of map [map] has in its file, or null. */
+    fun buildingModelName(map: Int, modelId: Int): String? = modelsFor(areas.ofMap(map)?.outdoor ?: true).getOrNull(modelId)?.let(Nsbmd::nameOf)
+
+    /** Equal for two maps where building model [modelId] is the same model with the same textures. */
+    fun buildingLook(map: Int, modelId: Int): Any = key(areas.ofMap(map), modelId)
 
     /**
      * Terrain and [buildings] of map file [map] as textured triangles in tiles around the map's centre (y up), for
      * [Rasterizer3d]. The buildings come from the caller so edits show at once; building `i` is tagged `i`.
      */
-    fun scene(map: Int, buildings: List<io.github.legendaryredfox.foxhg.core.data.map.Building> = maps.getOrNull(map)?.buildings ?: emptyList()): List<Mesh3d>? {
+    fun scene(map: Int, buildings: List<Building> = maps.getOrNull(map)?.buildings ?: emptyList()): List<Mesh3d>? {
         val base = terrainMeshes(map) ?: return null
-        val out = ArrayList(base)
-        buildings.forEachIndexed { i, b -> buildingMeshesOf(b.modelId.toInt()).mapTo(out) { it.placed(b.x.value, b.y.value, b.z.value, i) } }
-        return out
+        return base + buildingsOf(map, buildings)
+    }
+
+    private fun buildingsOf(map: Int, buildings: List<Building>): List<Mesh3d> {
+        val area = areas.ofMap(map)
+        return buildings.flatMapIndexed { i, b -> buildingMeshesOf(key(area, b.modelId.toInt())).map { placed(it, b, i) } }
+    }
+
+    /** [mesh] where building [b] stands: scaled, turned if the game does that, and moved. */
+    private fun placed(mesh: Mesh3d, b: Building, tag: Int): Mesh3d {
+        val scale = doubleArrayOf(Building.factor(b.scaleX), Building.factor(b.scaleY), Building.factor(b.scaleZ))
+        val turned = turnsBuildings && (b.rotationX or b.rotationY or b.rotationZ) and 0xFFFF != 0L
+        if (!turned && scale.all { it == 1.0 }) return mesh.placed(b.x.value, b.y.value, b.z.value, tag)
+        return mesh.shaped(scale, if (turned) longArrayOf(b.rotationX, b.rotationY, b.rotationZ) else null).placed(b.x.value, b.y.value, b.z.value, tag)
     }
 
     /** A picture of map file [map] from [camera], [width] x [height] pixels; transparent where there is nothing. Building [highlight] is tinted. */
     fun render3d(
         map: Int, camera: Camera3d, width: Int, height: Int,
-        buildings: List<io.github.legendaryredfox.foxhg.core.data.map.Building> = maps.getOrNull(map)?.buildings ?: emptyList(),
+        buildings: List<Building> = maps.getOrNull(map)?.buildings ?: emptyList(),
         highlight: Int = Render3d.NOTHING,
     ): Render3d? = scene(map, buildings)?.let { Rasterizer3d.render(it, camera, width, height, highlight) }
 
@@ -110,9 +147,9 @@ class MapScenes(private val project: RomProject) {
         FloatArray(grid.size) { if (grid[it] == Float.POSITIVE_INFINITY) 0f else grid[it] }
     }
 
-    /** Building model [modelId] alone, seen from the south-east and above, for a picker; null if there is no such model. */
-    fun renderBuilding(modelId: Int, width: Int, height: Int): RgbaImage? {
-        val meshes = buildingMeshesOf(modelId).takeIf { it.isNotEmpty() } ?: return null
+    /** Building model [modelId] of map [map] alone, seen from the south-east and above, for a picker; null if there is no such model. */
+    fun renderBuilding(map: Int, modelId: Int, width: Int, height: Int): RgbaImage? {
+        val meshes = buildingMeshesOf(key(areas.ofMap(map), modelId)).takeIf { it.isNotEmpty() } ?: return null
         var top = 0f
         var reach = 1f
         for (m in meshes) for (i in 0 until m.vertices.size / 5) {
@@ -127,87 +164,83 @@ class MapScenes(private val project: RomProject) {
 
     private fun buildTerrain(map: Int): List<Mesh3d>? {
         val file = maps.getOrNull(map) ?: return null
-        val header = usages.of(map).firstOrNull()?.header?.let { usages.headers.getOrNull(it) } ?: return null
-        val area = areaData?.files?.getOrNull(header.areaData)?.takeIf { it.size >= 4 } ?: return null
-        val tileset = tilesets.getOrPut(area.u16(2)) { mapTextures?.files?.getOrNull(area.u16(2))?.let { (Nsbtx.parse(it) as? FoxResult.Ok)?.value } } ?: return null
+        val area = areas.ofMap(map) ?: return null
+        val tileset = tileset(area.mapTextures) ?: return null
         val model = (Nsbmd.parse(file.model) as? FoxResult.Ok)?.value ?: return null
-        return ArrayList<Mesh3d>().also { meshesOf(model, tileset, "t${area.u16(2)}", 0.0, 0.0, 0.0, it) }
+        return ArrayList<Mesh3d>().also { meshesOf(model, it) { tex, pal -> image(tileset, "t${area.mapTextures}", tex, pal) } }
     }
 
-    private fun buildingMeshesOf(modelId: Int): List<Mesh3d> = buildingMeshes.getOrPut(modelId) {
-        val (model, textures) = building(modelId) ?: return@getOrPut emptyList()
-        ArrayList<Mesh3d>().also { meshesOf(model, textures, "b$modelId", 0.0, 0.0, 0.0, it) }
+    private fun buildingMeshesOf(key: ModelKey): List<Mesh3d> = buildingMeshes.getOrPut(key) {
+        val building = building(key) ?: return@getOrPut emptyList()
+        ArrayList<Mesh3d>().also { meshesOf(building.model, it) { tex, pal -> buildingImage(key, building, tex, pal) } }
     }
 
-    private fun meshesOf(model: Nsbmd, textures: Nsbtx?, source: String, ox: Double, oy: Double, oz: Double, out: MutableList<Mesh3d>) {
+    private fun tileset(index: Int): Nsbtx? = tilesets.getOrPut(index) { mapTextures?.files?.getOrNull(index)?.let { (Nsbtx.parse(it) as? FoxResult.Ok)?.value } }
+
+    private fun image(textures: Nsbtx?, source: String, texture: String, palette: String?): RgbaImage? =
+        images.getOrPut("$source/$texture/$palette") { textures?.image(texture, palette) }
+
+    /** The game draws a building with the textures of the area's set; those of the model file only help out for a model that is not in the set. */
+    private fun buildingImage(key: ModelKey, building: BuildingModel, texture: String, palette: String?): RgbaImage? =
+        if (building.set != null && building.set.textureIndex(texture) >= 0) image(building.set, "s${key.set}", texture, palette)
+        else image(building.own, "b${key.outdoor}${key.id}", texture, palette)
+
+    private fun meshesOf(model: Nsbmd, out: MutableList<Mesh3d>, image: (texture: String, palette: String?) -> RgbaImage?) {
         for (shape in model.shapes) {
             val material = model.materials.getOrNull(shape.material) ?: continue
             val texName = material.textureName ?: continue
-            if (material.alpha < 31 || texName == "wind" || textures == null) continue
-            val image = images.getOrPut("$source/$texName/${material.paletteName}") { textures.image(texName, material.paletteName) } ?: continue
+            if (material.alpha < 31 || texName == "wind") continue
+            val picture = image(texName, material.paletteName) ?: continue
             val v = shape.triangles
             val vertices = FloatArray(v.size)
             for (i in 0 until v.size / 5) {
-                vertices[i * 5] = (v[i * 5] / 16.0 + ox).toFloat()
-                vertices[i * 5 + 1] = (v[i * 5 + 1] / 16.0 + oy).toFloat()
-                vertices[i * 5 + 2] = (v[i * 5 + 2] / 16.0 + oz).toFloat()
-                vertices[i * 5 + 3] = v[i * 5 + 3] / image.width
-                vertices[i * 5 + 4] = v[i * 5 + 4] / image.height
+                vertices[i * 5] = v[i * 5] / 16f
+                vertices[i * 5 + 1] = v[i * 5 + 1] / 16f
+                vertices[i * 5 + 2] = v[i * 5 + 2] / 16f
+                vertices[i * 5 + 3] = v[i * 5 + 3] / picture.width
+                vertices[i * 5 + 4] = v[i * 5 + 4] / picture.height
             }
-            out += Mesh3d(image, vertices, material.repeatS, material.repeatT, material.flipS, material.flipT)
+            out += Mesh3d(picture, vertices, material.repeatS, material.repeatT, material.flipS, material.flipT)
         }
     }
 
     private fun draw(map: Int, ppt: Int): RgbaImage? {
-        val file = maps.getOrNull(map) ?: return null
-        val header = usages.of(map).firstOrNull()?.header?.let { usages.headers.getOrNull(it) } ?: return null
-        val area = areaData?.files?.getOrNull(header.areaData)?.takeIf { it.size >= 4 } ?: return null
-        val tileset = tilesets.getOrPut(area.u16(2)) { mapTextures?.files?.getOrNull(area.u16(2))?.let { (Nsbtx.parse(it) as? FoxResult.Ok)?.value } } ?: return null
-        val terrain = (Nsbmd.parse(file.model) as? FoxResult.Ok)?.value ?: return null
-        val size = MapFile.SIZE * ppt
-        val canvas = Canvas(size)
-        canvas.draw(terrain, tileset, "t${area.u16(2)}", 0.0, 0.0, 0.0, ppt)
-        for (b in file.buildings) {
-            val (model, textures) = building(b.modelId.toInt()) ?: continue
-            canvas.draw(model, textures, "b${b.modelId}", b.x.value, b.y.value, b.z.value, ppt)
-        }
-        return RgbaImage(size, size, canvas.pixels)
+        // A list of all maps draws each of them once: their terrain is not kept for that.
+        val ground = (if (map in terrain) terrain[map] else buildTerrain(map)) ?: return null
+        val canvas = Canvas(MapFile.SIZE * ppt)
+        for (mesh in ground + buildingsOf(map, maps[map].buildings)) canvas.draw(mesh, ppt)
+        return RgbaImage(canvas.size, canvas.size, canvas.pixels)
     }
 
-    private fun building(id: Int): Pair<Nsbmd, Nsbtx?>? = buildings.getOrPut(id) {
-        val bytes = buildingModels?.files?.getOrNull(id) ?: return@getOrPut null
+    private fun building(key: ModelKey): BuildingModel? = buildings.getOrPut(key) {
+        val bytes = modelsFor(key.outdoor).getOrNull(key.id) ?: return@getOrPut null
         val model = (Nsbmd.parse(bytes) as? FoxResult.Ok)?.value ?: return@getOrPut null
-        model to (Nsbtx.parse(bytes) as? FoxResult.Ok)?.value
+        val set = key.set?.let { buildingSets.getOrPut(it) { buildingTextures?.files?.getOrNull(it)?.let { b -> (Nsbtx.parse(b) as? FoxResult.Ok)?.value } } }
+        BuildingModel(model, (Nsbtx.parse(bytes) as? FoxResult.Ok)?.value, set)
     }
 
-    private inner class Canvas(val size: Int) {
+    private class Canvas(val size: Int) {
         val pixels = IntArray(size * size)
         private val depth = FloatArray(size * size) { Float.NEGATIVE_INFINITY }
 
-        /** Draws [model] with its origin at ([ox], [oy] up, [oz]) tiles from the map's centre. */
-        fun draw(model: Nsbmd, textures: Nsbtx?, source: String, ox: Double, oy: Double, oz: Double, ppt: Int) {
-            for (shape in model.shapes) {
-                val material = model.materials.getOrNull(shape.material) ?: continue
-                val texName = material.textureName ?: continue
-                // Translucent faces (shadows) and the thin "wind" streak models are skipped.
-                if (material.alpha < 31 || texName == "wind" || textures == null) continue
-                val image = images.getOrPut("$source/$texName/${material.paletteName}") { textures.image(texName, material.paletteName) } ?: continue
-                val v = shape.triangles
-                for (t in 0 until shape.triangleCount) {
-                    val o = t * 15
-                    fillTriangle(
-                        FloatArray(3) { ((v[o + it * 5] / 16.0 + 16 + ox) * ppt).toFloat() },
-                        FloatArray(3) { ((v[o + it * 5 + 2] / 16.0 + 16 + oz) * ppt).toFloat() },
-                        FloatArray(3) { (v[o + it * 5 + 1] / 16.0 + oy).toFloat() },
-                        FloatArray(3) { v[o + it * 5 + 3] / image.width },
-                        FloatArray(3) { v[o + it * 5 + 4] / image.height },
-                        image, material,
-                    )
-                }
+        /** Draws [mesh], which is in tiles from the map's centre, [ppt] pixels per tile. */
+        fun draw(mesh: Mesh3d, ppt: Int) {
+            val v = mesh.vertices
+            for (t in 0 until v.size / 15) {
+                val o = t * 15
+                fillTriangle(
+                    FloatArray(3) { (v[o + it * 5] + 16 + mesh.offsetX) * ppt },
+                    FloatArray(3) { (v[o + it * 5 + 2] + 16 + mesh.offsetZ) * ppt },
+                    FloatArray(3) { v[o + it * 5 + 1] + mesh.offsetY },
+                    FloatArray(3) { v[o + it * 5 + 3] },
+                    FloatArray(3) { v[o + it * 5 + 4] },
+                    mesh,
+                )
             }
         }
 
-        private fun fillTriangle(x: FloatArray, y: FloatArray, h: FloatArray, s: FloatArray, t: FloatArray, image: RgbaImage, m: Nsbmd.Material) {
+        private fun fillTriangle(x: FloatArray, y: FloatArray, h: FloatArray, s: FloatArray, t: FloatArray, m: Mesh3d) {
+            val image = m.image
             val denominator = (y[1] - y[2]) * (x[0] - x[2]) + (x[2] - x[1]) * (y[0] - y[2])
             if (kotlin.math.abs(denominator) < 1e-9f) return
             val x0 = max(0, floor(min(x[0], min(x[1], x[2]))).toInt())

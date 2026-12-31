@@ -2,21 +2,24 @@ package io.github.legendaryredfox.foxhg.core.graphics
 
 import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.data.map.Areas
 import io.github.legendaryredfox.foxhg.core.data.map.MapFile
 import io.github.legendaryredfox.foxhg.core.data.map.MapUsages
 import io.github.legendaryredfox.foxhg.core.foxErr
 import io.github.legendaryredfox.foxhg.core.game.GameLayout
 import io.github.legendaryredfox.foxhg.core.narc.Narc
 import io.github.legendaryredfox.foxhg.core.project.RomProject
-import io.github.legendaryredfox.foxhg.core.u16
 
 /** The archives with the textures of the 3D maps. */
 enum class TextureArchive(val path: (GameLayout) -> String) {
     /** The ground of the maps: one file per texture set, picked by the area data. */
     TILESETS({ it.mapTextures }),
 
-    /** The building models, each with its own textures. */
-    BUILDINGS({ it.buildingModels }),
+    /**
+     * The buildings: one file per building set, picked by the area data too. The model files hold the same textures again, but the game does not use
+     * those.
+     */
+    BUILDINGS({ it.buildingTextures }),
 }
 
 /** The texture files of one [archive] of a project: which palette each texture is drawn with, and writing a changed file back. */
@@ -32,25 +35,26 @@ class TextureFiles private constructor(private val project: RomProject, val arch
 
     fun isEdited(index: Int): Boolean = original != null && !narc.files[index].contentEquals(original.files.getOrNull(index))
 
-    /** The map headers whose area uses each texture set. */
-    private val headersOfTileset: Map<Int, Set<Int>> by lazy {
-        val areas = project.read(project.layout.areaData)?.let { (Narc.parse(it) as? FoxResult.Ok)?.value }?.files ?: emptyList()
-        usages.headers.indices.groupBy { h -> areas.getOrNull(usages.headers[h].areaData)?.takeIf { it.size >= 4 }?.u16(2) ?: -1 }.mapValues { it.value.toSet() }
-    }
     private val usages: MapUsages by lazy { MapUsages(project) }
-    private val maps: List<ByteArray> by lazy { project.read(project.layout.maps)?.let { (Narc.parse(it) as? FoxResult.Ok)?.value }?.files ?: emptyList() }
+    private val areas: Areas by lazy { Areas(project, usages) }
+    private val headers = HashMap<Int, List<Int>>()
+    private val maps: List<ByteArray> by lazy { files(project.layout.maps) }
 
-    /** The name of building model [index]; null for a texture set, which has none. */
-    fun nameOf(index: Int): String? = if (archive == TextureArchive.BUILDINGS) narc.files.getOrNull(index)?.let(Nsbmd::nameOf) else null
+    private val outdoorModels: List<ByteArray> by lazy { files(project.layout.buildingModels) }
+    private val indoorModels: List<ByteArray> by lazy { files(project.layout.indoorBuildingModels) }
 
-    /** The headers of the maps drawn with texture set [index], in order; empty for the buildings. */
-    fun headersOf(index: Int): List<Int> = if (archive == TextureArchive.TILESETS) headersOfTileset[index].orEmpty().sorted() else emptyList()
+    private fun files(path: String): List<ByteArray> = project.read(path)?.let { (Narc.parse(it) as? FoxResult.Ok)?.value }?.files ?: emptyList()
+
+    /** The headers of the maps drawn with file [index], in order. */
+    fun headersOf(index: Int): List<Int> = headers.getOrPut(index) {
+        areas.headersWhere { (if (archive == TextureArchive.TILESETS) it.mapTextures else it.buildingSet) == index }
+    }
 
     /** The palette name of each texture of file [index] that a model draws, as its material says. */
     private fun modelPairs(index: Int): Map<String, String?> = pairs.getOrPut(index) {
         val models = when (archive) {
-            TextureArchive.BUILDINGS -> listOfNotNull(narc.files.getOrNull(index))
-            TextureArchive.TILESETS -> headersOfTileset[index].orEmpty().let { headers ->
+            TextureArchive.BUILDINGS -> (if (areas.outdoorBySet[index] == false) indoorModels else outdoorModels).let { all -> areas.modelsOf(index).mapNotNull(all::getOrNull) }
+            TextureArchive.TILESETS -> headersOf(index).toSet().let { headers ->
                 maps.indices.filter { m -> usages.of(m).any { it.header in headers } }.mapNotNull { (MapFile.SPEC.parse(maps[it]) as? FoxResult.Ok)?.value?.model }
             }
         }

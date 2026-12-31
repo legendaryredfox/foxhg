@@ -64,9 +64,11 @@ class TextureEditorModel(project: RomProject, private val onChanged: () -> Unit 
         project.names?.locations?.getOrNull(h.locationName)?.takeIf { it.isNotBlank() } ?: tr(Res.string.fly_header_x, i)
     }
 
-    /** The places that use each texture set, each named once. */
-    private val places: List<List<String>> = files(TextureArchive.TILESETS)?.let { f -> List(f.count) { i -> f.headersOf(i).mapNotNull(locations::getOrNull).distinct() } } ?: emptyList()
-    private val modelNames: List<String?> = files(TextureArchive.BUILDINGS)?.let { f -> List(f.count, f::nameOf) } ?: emptyList()
+    /** The places that use each file, each named once. */
+    private val placesOf: Map<TextureArchive, List<List<String>>> = TextureArchive.entries.associateWith { a ->
+        files(a)?.let { f -> List(f.count) { i -> f.headersOf(i).mapNotNull(locations::getOrNull).distinct() } } ?: emptyList()
+    }
+    private val places: List<List<String>> get() = placesOf.getValue(archive)
 
     var archive by mutableStateOf(TextureArchive.TILESETS)
         private set
@@ -87,18 +89,15 @@ class TextureEditorModel(project: RomProject, private val onChanged: () -> Unit 
     /** The textures of the file; null when it has none. A new object after each change. */
     val textures: Nsbtx? get() = current?.textures(file)
 
-    fun label(index: Int): String = "%03d  %s".format(index, when (archive) {
-        TextureArchive.TILESETS -> places.getOrNull(index)?.takeIf { it.isNotEmpty() }?.let { summarize(it, 2) } ?: tr(Res.string.texture_set_x, index)
-        TextureArchive.BUILDINGS -> modelNames.getOrNull(index) ?: tr(Res.string.texture_set_x, index)
-    })
+    fun label(index: Int): String = "%03d  %s".format(index, places.getOrNull(index)?.takeIf { it.isNotEmpty() }?.let { summarize(it, 2) } ?: tr(Res.string.texture_set_x, index))
 
-    /** Where the file is used, for its header; null for a building model. */
-    val usedBy: String?
-        get() = if (archive != TextureArchive.TILESETS) null else places.getOrNull(file)?.takeIf { it.isNotEmpty() }?.let { tr(Res.string.texture_used_by_x, summarize(it, 12)) } ?: tr(Res.string.texture_unused)
+    /** Where the file is used, for its header. */
+    val usedBy: String
+        get() = places.getOrNull(file)?.takeIf { it.isNotEmpty() }?.let { tr(Res.string.texture_used_by_x, summarize(it, 12)) } ?: tr(Res.string.texture_unused)
 
     fun rows(): List<Int> {
         val q = search.trim()
-        return (0 until (current?.count ?: 0)).filter { q.isEmpty() || label(it).contains(q, ignoreCase = true) || archive == TextureArchive.TILESETS && places[it].any { p -> p.contains(q, ignoreCase = true) } }
+        return (0 until (current?.count ?: 0)).filter { q.isEmpty() || label(it).contains(q, ignoreCase = true) || places[it].any { p -> p.contains(q, ignoreCase = true) } }
     }
 
     fun isEdited(index: Int): Boolean = current?.isEdited(index) == true
@@ -197,7 +196,7 @@ class TextureEditorModel(project: RomProject, private val onChanged: () -> Unit 
     }
 }
 
-/** The textures of the map tilesets and the building models: see them, save one as a PNG and put another picture in its place. */
+/** The textures of the map tilesets and of the buildings: see them, save one as a PNG and put another picture in its place. */
 @Composable
 fun TextureEditor(model: TextureEditorModel, appModel: AppModel, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxSize()) {
@@ -214,7 +213,7 @@ fun TextureEditor(model: TextureEditorModel, appModel: AppModel, modifier: Modif
         }
         DetailPane {
             EditorHeader(model.file.toString(), nameOf(model.label(model.file)), trailing = { if (model.isEdited(model.file)) Chip(stringResource(Res.string.map_edited), emphasis = true) })
-            model.usedBy?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Text(model.usedBy, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val textures = model.textures
             if (textures == null || textures.textureCount == 0) {
                 Text(stringResource(Res.string.texture_none), modifier = Modifier.testTag("no-textures"))

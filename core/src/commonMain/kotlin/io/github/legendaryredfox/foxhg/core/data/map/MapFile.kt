@@ -25,8 +25,9 @@ data class FixedPos(val fraction: Int, val whole: Int) {
 }
 
 /**
- * A 3D building placed on a map (48 bytes): model id, position (x, then two more fixed point coordinates),
- * rotations, scales and unused bytes that are kept as they are.
+ * A 3D building placed on a map (48 bytes): model id, position, rotation around each axis (the low 16 bits are a part of a
+ * turn, 0x4000 = 90 degrees; the game only uses it with the building rotation patch), scale ([ONE] = as the model is) and
+ * unused bytes that are kept as they are.
  */
 data class Building(
     val modelId: Long,
@@ -36,31 +37,49 @@ data class Building(
     val rotationX: Long,
     val rotationY: Long,
     val rotationZ: Long,
-    val width: Long,
-    val height: Long,
-    val length: Long,
-    /** Bytes 28 and 41..47, which no one uses. */
+    val scaleX: Long,
+    val scaleY: Long,
+    val scaleZ: Long,
+    /** Bytes 40..47, which no one uses. */
     val unused: List<Int>,
 ) {
     internal fun write(b: ByteArray, p: Int) {
         b.putU32(p, modelId)
         listOf(x, y, z).forEachIndexed { i, v -> b.putU16(p + 4 + i * 4, v.fraction); b.putU16(p + 6 + i * 4, v.whole) }
         b.putU32(p + 16, rotationX); b.putU32(p + 20, rotationY); b.putU32(p + 24, rotationZ)
-        b[p + 28] = unused[0].toByte()
-        b.putU32(p + 29, width); b.putU32(p + 33, height); b.putU32(p + 37, length)
-        for (i in 1..7) b[p + 40 + i] = unused[i].toByte()
+        b.putU32(p + 28, scaleX); b.putU32(p + 32, scaleY); b.putU32(p + 36, scaleZ)
+        for (i in 0..7) b[p + 40 + i] = unused[i].toByte()
     }
 
     companion object {
         const val SIZE = 48
+
+        /** Scale 1 (a fixed point number with 12 fraction bits). */
+        const val ONE = 0x1000L
+
+        /** How many buildings of a map the game shows; it leaves out the rest. */
+        const val MAX = 32
+
+        /** A stored rotation as degrees, 0 up to 360. */
+        fun degrees(rotation: Long): Double = (rotation and 0xFFFF) * 360.0 / 0x10000
+
+        /** The stored rotation nearest to [degrees]. */
+        fun rotation(degrees: Double): Long = kotlin.math.round(degrees / 360.0 * 0x10000).toLong() and 0xFFFF
+
+        /** A stored scale as a factor; it is signed. */
+        fun factor(scale: Long): Double = scale.toInt() / ONE.toDouble()
+
+        /** The stored scale nearest to [factor]. */
+        fun scale(factor: Double): Long = kotlin.math.round(factor * ONE).toLong() and 0xFFFFFFFFL
+
         fun read(b: ByteArray, p: Int) = Building(
             modelId = b.u32(p),
             x = FixedPos(b.u16(p + 4), b.u16(p + 6).toShort().toInt()),
             y = FixedPos(b.u16(p + 8), b.u16(p + 10).toShort().toInt()),
             z = FixedPos(b.u16(p + 12), b.u16(p + 14).toShort().toInt()),
             rotationX = b.u32(p + 16), rotationY = b.u32(p + 20), rotationZ = b.u32(p + 24),
-            width = b.u32(p + 29), height = b.u32(p + 33), length = b.u32(p + 37),
-            unused = listOf(b[p + 28].toInt() and 0xFF) + (1..7).map { b[p + 40 + it].toInt() and 0xFF },
+            scaleX = b.u32(p + 28), scaleY = b.u32(p + 32), scaleZ = b.u32(p + 36),
+            unused = (0..7).map { b[p + 40 + it].toInt() and 0xFF },
         )
     }
 }

@@ -680,7 +680,7 @@
     <string name="map_tile_x_x_2">图块 %1$s, %2$s</string>
     <string name="map_duplicate">复制</string>
     <string name="building_buildings">建筑</string>
-    <string name="building_3d_models_placed_on_the_map_select">放置在地图上的3D模型。在此选择，或在3D视图中点击它；“移到此处”会把所选建筑放到你点击的地面位置</string>
+    <string name="building_3d_models_placed_on_the_map_select">放置在地图上的3D模型。在此选择，或在3D视图中点击它，然后在那里拖动即可移动；“移到此处”会把建筑放到你点击的地面位置</string>
     <string name="building_move_here">移到此处</string>
     <string name="building_add_building">添加建筑</string>
     <string name="building_duplicate_building">复制建筑</string>
@@ -690,13 +690,18 @@
     <string name="building_browse_models">浏览模型</string>
     <string name="building_model">模型</string>
     <string name="building_z">Z</string>
-    <string name="building_rotation_x">旋转X</string>
-    <string name="building_rotation_y">旋转Y</string>
-    <string name="building_rotation_z">旋转Z</string>
+    <string name="building_rotation_x">旋转X（°）</string>
+    <string name="building_rotation_y">旋转Y（°）</string>
+    <string name="building_rotation_z">旋转Z（°）</string>
     <string name="building_scale_x">缩放X</string>
     <string name="building_scale_y">缩放Y</string>
     <string name="building_scale_z">缩放Z</string>
-    <string name="building_rotation_and_scale_are_the_raw_num">旋转和缩放是文件中的原始数值（游戏中所有建筑都使用0和16）；3D视图暂时不应用它们。</string>
+    <string name="building_rotation_on">缩放为 1 时即模型原大小。此 ROM 已启用旋转（建筑旋转补丁）。</string>
+    <string name="building_rotation_off">缩放为 1 时即模型原大小。在应用工具箱中的建筑旋转补丁之前，游戏会忽略旋转，3D视图也是如此。</string>
+    <string name="building_snap">对齐到半格</string>
+    <string name="building_full_x">游戏在一张地图上最多显示 %1$s 个建筑。</string>
+    <string name="building_not_loaded_x">此地图所在区域不加载模型 %1$s：游戏会改为显示模型 0。</string>
+    <string name="building_only_loaded">仅显示此地图加载的模型</string>
     <plurals name="plural_area">
         <item quantity="other">%1$d 个区域</item>
     </plurals>
@@ -976,7 +981,7 @@
     <string name="learnset_import_learnsets">导入可学会的招式</string>
     <string name="learnset_imported_x_the_species_in_the_file">已导入 %1$s：文件中的宝可梦现在拥有其中的招式</string>
     <string name="map3d_view_move_here_is_on_click_the_ground_t">“移到此处”已开启：点击地面即可把所选建筑放到那里</string>
-    <string name="map3d_view_click_a_building_to_select_it">点击建筑即可选中</string>
+    <string name="map3d_view_click_a_building_to_select_it">点击建筑即可选中，然后拖动即可移动</string>
     <string name="map_tile_types">图块类型</string>
     <string name="map_types_and_collision">类型与碰撞</string>
     <string name="map_edit_events">编辑事件</string>
@@ -1693,7 +1698,7 @@
     </string-array>
     <string name="editor_textures">纹理</string>
     <string name="texture_tilesets">地图图块集</string>
-    <string name="texture_buildings">建筑模型</string>
+    <string name="texture_buildings">建筑</string>
     <string name="texture_set_x">纹理集 %1$s</string>
     <string name="texture_used_by_x">使用者：%1$s</string>
     <string name="texture_unused">没有地图头使用它</string>

@@ -126,15 +126,18 @@ class MapPictures(project: RomProject) {
     /** A rendered view with the data to find what is under a pixel. */
     class Render3dBitmap(val bitmap: ImageBitmap, val picture: Render3d)
 
-    /** Building model [modelId] alone as a small picture, or null when the ROM has no such model. */
-    fun buildingPreview(modelId: Int): ImageBitmap? = synchronized(lock) {
-        cache.getOrPut("building$modelId") {
-            scenes.renderBuilding(modelId, 96, 96)?.let { toBitmap(it.width, it.height, it.argb) } ?: return null
+    /** Building model [modelId] of map [map] alone as a small picture, or null when the ROM has no such model. */
+    fun buildingPreview(map: Int, modelId: Int): ImageBitmap? = synchronized(lock) {
+        cache.getOrPut("building${scenes.buildingLook(map, modelId)}") {
+            scenes.renderBuilding(map, modelId, 96, 96)?.let { toBitmap(it.width, it.height, it.argb) } ?: return null
         }
     }
 
-    /** How many building models the ROM has. */
-    val buildingModelCount: Int get() = synchronized(lock) { scenes.buildingModelCount }
+    /** The names of the building models there are for map [map], by model id: outdoor and indoor maps have different ones. */
+    fun buildingModels(map: Int): List<String?> = synchronized(lock) { List(scenes.buildingModelCount(map)) { scenes.buildingModelName(map, it) } }
+
+    /** Whether the game (with its patches) and so the 3D view turn buildings by their rotation. */
+    val turnsBuildings: Boolean get() = scenes.turnsBuildings
 
     private fun toBitmap(width: Int, height: Int, argb: IntArray): ImageBitmap =
         BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB).also { it.setRGB(0, 0, width, height, argb, 0, width) }.toComposeImageBitmap()

@@ -52,6 +52,7 @@ import io.github.legendaryredfox.foxhg.core.data.event.OverworldEvent
 import io.github.legendaryredfox.foxhg.core.data.event.Spawnable
 import io.github.legendaryredfox.foxhg.core.data.event.Trigger
 import io.github.legendaryredfox.foxhg.core.data.event.Warp
+import io.github.legendaryredfox.foxhg.core.data.map.Areas
 import io.github.legendaryredfox.foxhg.core.data.map.Building
 import io.github.legendaryredfox.foxhg.core.graphics.Camera3d
 import io.github.legendaryredfox.foxhg.core.data.map.Collision
@@ -61,6 +62,7 @@ import io.github.legendaryredfox.foxhg.core.data.map.MapUsage
 import io.github.legendaryredfox.foxhg.core.data.map.MapUsages
 import io.github.legendaryredfox.foxhg.core.data.map.TileTypes
 import io.github.legendaryredfox.foxhg.core.project.RomProject
+import kotlin.math.roundToInt
 
 enum class MapLayer(private val labelResource: StringResource) {
     TYPES(Res.string.map_tile_types), COLLISION(Res.string.map_collision), BOTH(Res.string.map_types_and_collision);
@@ -78,6 +80,7 @@ enum class MapTool(private val labelResource: StringResource) {
 class MapEditorModel(project: RomProject, onChanged: () -> Unit = {}) {
     private val usages = MapUsages(project)
     private val names = project.names
+    private val areas = Areas(project, usages)
     private val events = RecordEditorModel(project, EventFile.SPEC, { "%03d".format(it) }, onChanged)
     val eventLabels = EventLabels(project)
     val pictures = MapPictures(project)
@@ -101,6 +104,19 @@ class MapEditorModel(project: RomProject, onChanged: () -> Unit = {}) {
 
     /** "Select" picks buildings by clicking them in the 3D view; "Move here" puts the selected one where you click. */
     var moveBuildings by mutableStateOf(false)
+
+    /** Buildings put down with the pointer go to the nearest half tile, where the game has nearly all of its own. */
+    var snapBuildings by mutableStateOf(true)
+
+    /** The building models the game has loaded on map [map]; null when that is not known. */
+    fun loadedModels(map: Int): Set<Int>? = areas.modelsOfMap(map)
+
+    /** Building [b] at ([x], [z]) tiles from the map's centre as the pointer puts it there: on the map, and snapped or on a whole model unit. */
+    fun placedBuilding(b: Building, x: Double, z: Double): Building {
+        val steps = if (snapBuildings) 2 else 16
+        fun place(v: Double) = FixedPos.of((v.coerceIn(-16.0, 16.0) * steps).roundToInt() / steps.toDouble())
+        return b.copy(x = place(x), z = place(z))
+    }
 
     /** What the 3D view draws over the scene. */
     /** FOXHG_MAP_3D=collision starts with the collision overlay on (for screenshots). */
@@ -134,10 +150,11 @@ class MapEditorModel(project: RomProject, onChanged: () -> Unit = {}) {
     /** A new building of [modelId] at ([x], [z]) tiles from the map's centre, standing on the ground (y = 0); it is selected. */
     fun addBuilding(modelId: Int, x: Double, z: Double) {
         val list = buildings()
+        if (list.size >= Building.MAX) return
         val template = list.lastOrNull()
         val added = Building(
             modelId.toLong(), FixedPos.of(x), FixedPos.of(template?.y?.value ?: 0.0), FixedPos.of(z),
-            0, 0, 0, 16, 16, 16, List(8) { 0 },
+            0, 0, 0, Building.ONE, Building.ONE, Building.ONE, List(8) { 0 },
         )
         setBuildings(list + added)
         selectedBuilding = list.size
@@ -145,7 +162,7 @@ class MapEditorModel(project: RomProject, onChanged: () -> Unit = {}) {
 
     fun duplicateBuilding(index: Int) {
         val list = buildings()
-        val original = list.getOrNull(index) ?: return
+        val original = list.getOrNull(index)?.takeIf { list.size < Building.MAX } ?: return
         setBuildings(list + original.copy(x = FixedPos.of(original.x.value + 1), z = FixedPos.of(original.z.value + 1)))
         selectedBuilding = list.size
     }
