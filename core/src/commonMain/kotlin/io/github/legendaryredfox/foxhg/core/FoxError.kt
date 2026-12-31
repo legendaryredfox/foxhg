@@ -90,6 +90,7 @@ enum class FoxErrorCode(val template: String) {
     SAVE_NAME_EMPTY("The name cannot be empty"),
     SAVE_NAME_LENGTH("A player's name has at most %1\$s characters"),
     SAVE_NICKNAME_LENGTH("A nickname has at most 10 characters"),
+    SAVE_NEW_SPECIES("A new Pokémon is a species from 1 to %1\$s"),
     SAVE_BOX_NAME_EMPTY("A box name cannot be empty"),
     SAVE_BOX_NAME_LENGTH("A box name has at most %1\$s characters"),
     SAVE_MONEY("Money is 0 to %1\$s"),

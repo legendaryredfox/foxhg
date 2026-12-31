@@ -12,6 +12,8 @@ import io.github.legendaryredfox.foxhg.core.save.BagPocket
 import io.github.legendaryredfox.foxhg.core.save.BagSlot
 import io.github.legendaryredfox.foxhg.core.save.BlockFooter
 import io.github.legendaryredfox.foxhg.core.save.BlockKind
+import io.github.legendaryredfox.foxhg.core.data.NarcRecords
+import io.github.legendaryredfox.foxhg.core.data.personal.PersonalData
 import io.github.legendaryredfox.foxhg.core.save.PartyData
 import io.github.legendaryredfox.foxhg.core.save.PcStorageData
 import io.github.legendaryredfox.foxhg.core.save.PlayerData
@@ -196,6 +198,71 @@ class SaveEditorUiEndToEndTest {
             assertEquals(listOf(25), (PartyData.read(written) as FoxResult.Ok).value.members.map { it.species })
         }
     }
+
+    @Test
+    fun aNewPokemonNeedsTheRom() = withSave { path, _ ->
+        val model = testModel()
+        model.openSave(path)
+        model.selected = EditorKind.SAVE_PARTY
+        runApp(model) {
+            onNodeWithText("Open the ROM first: a new Pokémon", substring = true).assertExists()
+            onNodeWithTag("new-pokemon-add").assertDoesNotExist()
+        }
+        assertFalse(model.save!!.addToParty(NewPokemonWish(), null))
+        assertEquals(0, model.save!!.party!!.count)
+    }
+
+    @Test
+    fun newPokemonAreAddedToThePartyAndToABoxSlot() = withSave { path, _ ->
+        withHeartGoldApp { model, _ ->
+            assertTrue(model.openSave(path))
+            model.selected = EditorKind.SAVE_PARTY
+            waitForIdle()
+            pick("New species", "PIKACHU")
+            onNodeWithTag("number:New level").typeNumber(50)
+            pick("New nature", "Jolly")
+            pick("New gender", "Female")
+            tap(onNodeWithTag("chip:new-shiny"))
+            tap(onNodeWithTag("new-pokemon-add"))
+            val mon = model.save!!.party!!.members.single()
+            assertEquals(listOf(25, 50, 13, 1), listOf(mon.species, mon.level, mon.nature, mon.gender))
+            assertTrue(mon.isShiny && mon.maxHp > 0 && mon.currentHp == mon.maxHp && mon.moves.all { it != 0 })
+            assertEquals("PIKACHU" to "TEST", mon.nickname to mon.otName)
+            repeat(5) { tap(onNodeWithTag("new-pokemon-add")) }
+            assertEquals(6, model.save!!.party!!.count)
+            onNodeWithTag("new-pokemon-add").assertDoesNotExist() // the party is full
+
+            model.selected = EditorKind.SAVE_PC
+            waitForIdle()
+            tap(onNodeWithTag("pc-slot:3"))
+            tap(onNodeWithTag("new-pokemon-add"))
+            assertEquals(1, model.save!!.pc!!.boxes[0][3].species)
+            assertEquals(1, model.save!!.pc!!.total)
+            onNodeWithTag("new-pokemon-add").assertDoesNotExist() // the slot is taken now
+            assertNull(model.save!!.error)
+            tap(onNodeWithTag("save-write"), inScrollPane = false)
+            val written = (SaveFile.parse(Files.readAllBytes(path)) as FoxResult.Ok).value
+            assertEquals(6, (PartyData.read(written) as FoxResult.Ok).value.count)
+            assertEquals(1, (PcStorageData.read(written) as FoxResult.Ok).value.total)
+        }
+    }
+
+    /** Species data edited in the project, not only what the ROM came with, decides the stats. */
+    @Test
+    fun theRulesFollowTheEditsOfTheProject() {
+        if (!romAvailable()) return
+        val model = testModel()
+        model.openRom(romPath)
+        try {
+            val project = model.project!!
+            val records = (NarcRecords.load(project, project.layout.personal, PersonalData::parse, PersonalData::toBytes) as FoxResult.Ok).value
+            records.with(25, records.records[25].copy(baseHp = 200)).save(project)
+            assertEquals(200, model.saveRules()!!.baseStats(25)!![0])
+        } finally {
+            model.close()
+        }
+    }
+
     @Test
     fun theBagScreenAddsChangesAndRemovesAnItem() = withSave { path, _ ->
         val model = testModel()

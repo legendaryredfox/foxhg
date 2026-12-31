@@ -97,6 +97,7 @@ internal val FoxErrorCode.resource: StringResource
         FoxErrorCode.SAVE_NAME_EMPTY -> Res.string.err_save_name_empty
         FoxErrorCode.SAVE_NAME_LENGTH -> Res.string.err_save_name_length
         FoxErrorCode.SAVE_NICKNAME_LENGTH -> Res.string.err_save_nickname_length
+        FoxErrorCode.SAVE_NEW_SPECIES -> Res.string.err_save_new_species
         FoxErrorCode.SAVE_BOX_NAME_EMPTY -> Res.string.err_save_box_name_empty
         FoxErrorCode.SAVE_BOX_NAME_LENGTH -> Res.string.err_save_box_name_length
         FoxErrorCode.SAVE_MONEY -> Res.string.err_save_money

@@ -35,10 +35,13 @@ import io.github.legendaryredfox.foxhg.core.save.BlockKind
 import io.github.legendaryredfox.foxhg.core.save.LocalFieldData
 import io.github.legendaryredfox.foxhg.core.save.Location
 import io.github.legendaryredfox.foxhg.core.save.movedTo
+import io.github.legendaryredfox.foxhg.core.save.MetData
+import io.github.legendaryredfox.foxhg.core.save.NewPokemon
 import io.github.legendaryredfox.foxhg.core.save.PartyData
 import io.github.legendaryredfox.foxhg.core.save.PcStorageData
 import io.github.legendaryredfox.foxhg.core.save.PlayerData
 import io.github.legendaryredfox.foxhg.core.save.PokedexData
+import io.github.legendaryredfox.foxhg.core.save.Pokemon
 import io.github.legendaryredfox.foxhg.core.save.SaveChunks
 import io.github.legendaryredfox.foxhg.core.save.SaveFile
 import io.github.legendaryredfox.foxhg.core.save.flagsChunk
@@ -153,6 +156,34 @@ class SaveEditorModel(val path: Path, file: SaveFile) {
             is FoxResult.Ok -> { file = r.value; error = null }
             is FoxResult.Err -> error = r.text()
         }
+    }
+
+    /** The Pokemon [wish] asks for, made as the game makes a gift: owned by the player of the save and met today at the place the save is at. Null, with the reason shown, when it cannot be made. */
+    private fun make(wish: NewPokemonWish, rules: SaveRules?): Pokemon? {
+        val player = player ?: return null
+        val facts = rules?.facts(wish.species) ?: run { error = tr(Res.string.new_pokemon_needs_rom); return null }
+        val today = java.time.LocalDate.now()
+        val met = MetData(rules.locationOf(position?.current?.map ?: -1), today.year, today.monthValue, today.dayOfMonth)
+        return when (val r = NewPokemon.create(wish.species, wish.level, facts, player, met, wish.nature, wish.gender, wish.shiny)) {
+            is FoxResult.Ok -> r.value
+            is FoxResult.Err -> { error = r.text(); null }
+        }
+    }
+
+    /** Makes a Pokemon and puts it at the end of the party; false when the party is full or it cannot be made. */
+    fun addToParty(wish: NewPokemonWish, rules: SaveRules?): Boolean {
+        val count = party?.count ?: return false
+        if (count >= PartyData.SLOTS) { error = tr(Res.string.save_the_party_is_full); return false }
+        val mon = make(wish, rules) ?: return false
+        updateParty { it.with(count, mon) }
+        return error == null
+    }
+
+    /** Makes a Pokemon in the empty [slot] of [box]; nothing changes when the slot is taken or it cannot be made. */
+    fun addToPc(box: Int, slot: Int, wish: NewPokemonWish, rules: SaveRules?) {
+        if (pc?.boxes?.get(box)?.get(slot)?.isEmpty != true) return
+        val mon = make(wish, rules) ?: return
+        updatePc { FoxResult.Ok(it.placing(box, slot, mon)) }
     }
 
     /** Replaces the party; the reason is shown when the save refuses it. */

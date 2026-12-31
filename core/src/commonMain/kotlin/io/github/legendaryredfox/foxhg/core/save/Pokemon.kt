@@ -67,6 +67,8 @@ class Pokemon private constructor(val personality: Long, val flags: Int, val blo
     /** The nature, which the personality value decides: 0 to 24, Hardy first. */
     val nature: Int get() = (personality % 25).toInt()
 
+    val isShiny: Boolean get() = isShiny(otId, personality)
+
     private fun text(at: Int, length: Int): String {
         val codes = IntArray(length) { blocks.u16(at + 2 * it) }
         return Charmap.HGSS.decode(codes.takeWhile { it != 0xFFFF }.toIntArray())
@@ -98,7 +100,7 @@ class Pokemon private constructor(val personality: Long, val flags: Int, val blo
         require(base.size == 6) { "a species has 6 base stats" }
         val l = level
         fun core(i: Int) = (2 * base[i] + ivs[i] + evs[i] / 4) * l / 100
-        val maxHp = core(0) + l + 10
+        val maxHp = if (species == SHEDINJA) 1 else core(0) + l + 10
         // stored order after HP: Attack, Defense, Speed, Sp. Atk, Sp. Def
         val raised = nature / 5
         val lowered = nature % 5
@@ -159,11 +161,21 @@ class Pokemon private constructor(val personality: Long, val flags: Int, val blo
         const val BLOCKS_SIZE = 128
         const val PARTY_SIZE = 100
 
+        /** The species that always has 1 HP. */
+        private const val SHEDINJA = 292
+
         /** A Pokemon in a PC box: header and blocks only (0x88 bytes). */
         const val BOX_SIZE = 8 + BLOCKS_SIZE
 
         /** A slot with nothing in it, as the game clears it (all zeros, encrypted the same way). */
         val EMPTY: Pokemon = Pokemon(0, 0, ByteArray(BLOCKS_SIZE), ByteArray(PARTY_SIZE))
+
+        /** A Pokemon from its decrypted parts: the four blocks in the order A, B, C, D and the party data. */
+        internal fun of(personality: Long, blocks: ByteArray, party: ByteArray): Pokemon = Pokemon(personality, 0, blocks, party)
+
+        /** Whether a Pokemon with this [personality] is shiny for the trainer ID [otId] (both halves of it): the four 16-bit halves XORed are below 8. */
+        fun isShiny(otId: Long, personality: Long): Boolean =
+            ((otId ushr 16) xor (otId and 0xFFFF) xor (personality ushr 16) xor (personality and 0xFFFF)) < 8
 
         /** For each of the 24 personality value shuffles, which block (0 = A ... 3 = D) sits at each of the four places. */
         private val SHUFFLE: List<IntArray> = listOf(

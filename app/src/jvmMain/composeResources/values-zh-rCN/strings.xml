@@ -861,7 +861,7 @@
     <string name="pc_this_box">此存储箱</string>
     <string name="pc_wallpaper">壁纸</string>
     <string name="pc_slot_x_is_empty">槽位 %1$s 为空</string>
-    <string name="pc_a_new_pok_mon_needs_a_personality">新的宝可梦需要个性值、原训练家和遇见数据，而编辑器暂时还无法生成。请从队伍移入一只（“队伍”页，移到电脑）。</string>
+    <string name="pc_empty_slot_note">在此添加新的宝可梦，或从队伍移入一只（“队伍”页，移到电脑）。</string>
     <string name="pc_empty">空</string>
     <string name="pc_a_box_does_not_keep_the_level_or_s">存储箱不保存等级和能力：显示的等级由经验计算得出，宝可梦离开存储箱时游戏会重新计算能力。个性值保持不变。</string>
     <string name="pc_move_to_the_party">移到队伍</string>
@@ -1036,6 +1036,17 @@
     <string name="safari_required">必需</string>
     <string name="save_the_pc_is_full">电脑已满</string>
     <string name="save_the_party_is_full">队伍已满</string>
+    <string name="new_pokemon_title">添加宝可梦</string>
+    <string name="new_pokemon_subtitle">按游戏赠送宝可梦的方式生成：装在精灵球中，个体值随机，HP 全满，并学会该种类在此等级的最后四个招式。训练家为此存档的玩家，遇见日期为今天，地点为存档所在位置。图鉴不会改变。</string>
+    <string name="new_pokemon_needs_rom">请先打开ROM：新的宝可梦需要其中的基础能力、招式和名称</string>
+    <string name="new_pokemon_any">任意</string>
+    <string name="new_pokemon_nature">性格</string>
+    <string name="new_pokemon_gender">性别</string>
+    <string name="new_pokemon_male">雄性</string>
+    <string name="new_pokemon_female">雌性</string>
+    <string name="new_pokemon_shiny">闪光</string>
+    <string name="new_pokemon_add_to_party">添加到队伍</string>
+    <string name="new_pokemon_add_to_slot">添加到此位置</string>
     <string name="save_open_the_rom_first_the_party_needs">请先打开ROM：队伍需要等级和能力，它们来自成长曲线和基础能力</string>
     <string name="script_not_used_by_a_map">（没有地图使用）</string>
     <string name="script_no_map_uses_this_level_script">没有地图使用此关卡脚本。</string>
@@ -1313,6 +1324,7 @@
     <string name="err_save_name_empty">名字不能为空</string>
     <string name="err_save_name_length">玩家名字最多 %1$s 个字符</string>
     <string name="err_save_nickname_length">昵称最多 10 个字符</string>
+    <string name="err_save_new_species">新的宝可梦的种类编号为 1 到 %1$s</string>
     <string name="err_save_box_name_empty">盒子名称不能为空</string>
     <string name="err_save_box_name_length">盒子名称最多 %1$s 个字符</string>
     <string name="err_save_money">金钱范围为 0 到 %1$s</string>

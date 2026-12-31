@@ -86,9 +86,8 @@ fun SavePcScreen(model: SaveEditorModel, names: GameNames?, loadRules: () -> Sav
         val mon = pc.boxes[box][slot]
         fun edit(change: (Pokemon) -> Pokemon) = model.updatePc { FoxResult.Ok(it.placing(box, slot, change(it.boxes[box][slot]))) }
         if (mon.isEmpty) {
-            SectionCard(stringResource(Res.string.pc_slot_x_is_empty, slot + 1), subtitle = stringResource(Res.string.pc_a_new_pok_mon_needs_a_personality)) {
-                Text(stringResource(Res.string.pc_empty), style = MaterialTheme.typography.bodyMedium)
-            }
+            SectionCard(stringResource(Res.string.pc_slot_x_is_empty, slot + 1), subtitle = stringResource(Res.string.pc_empty_slot_note)) {}
+            NewPokemonCard(speciesNames, rules, stringResource(Res.string.new_pokemon_add_to_slot)) { wish -> model.addToPc(box, slot, wish, rules) }
             return@DetailPane
         }
         SectionCard(stringResource(Res.string.group_pokemon), subtitle = stringResource(Res.string.pc_a_box_does_not_keep_the_level_or_s)) {

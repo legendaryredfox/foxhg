@@ -871,7 +871,7 @@
     <string name="pc_this_box">Esta caja</string>
     <string name="pc_wallpaper">Fondo</string>
     <string name="pc_slot_x_is_empty">El hueco %1$s está vacío</string>
-    <string name="pc_a_new_pok_mon_needs_a_personality">Un nuevo Pokémon necesita un valor de personalidad, entrenador original y datos de captura que el editor aún no crea. Trae uno del equipo (pestaña Equipo, Mover al PC).</string>
+    <string name="pc_empty_slot_note">Añade un nuevo Pokémon aquí o trae uno del equipo (pestaña Equipo, Mover al PC).</string>
     <string name="pc_empty">Vacío</string>
     <string name="pc_a_box_does_not_keep_the_level_or_s">Una caja no guarda el nivel ni las estadísticas: el nivel mostrado se calcula a partir de la experiencia, y el juego recalcula las estadísticas cuando el Pokémon sale de la caja. El valor de personalidad no se toca.</string>
     <string name="pc_move_to_the_party">Mover al equipo</string>
@@ -1046,6 +1046,17 @@
     <string name="safari_required">Obligatorio</string>
     <string name="save_the_pc_is_full">El PC está lleno</string>
     <string name="save_the_party_is_full">El equipo está lleno</string>
+    <string name="new_pokemon_title">Añadir un Pokémon</string>
+    <string name="new_pokemon_subtitle">Creado como el juego crea un regalo: en una Poké Ball, con IV aleatorios, PS completos y los últimos cuatro movimientos que la especie conoce a ese nivel. El jugador de esta partida es su entrenador, encontrado hoy en el lugar donde está la partida. La Pokédex no cambia.</string>
+    <string name="new_pokemon_needs_rom">Abre la ROM primero: un nuevo Pokémon toma de ella las estadísticas base, los movimientos y el nombre</string>
+    <string name="new_pokemon_any">Cualquiera</string>
+    <string name="new_pokemon_nature">Naturaleza</string>
+    <string name="new_pokemon_gender">Género</string>
+    <string name="new_pokemon_male">Macho</string>
+    <string name="new_pokemon_female">Hembra</string>
+    <string name="new_pokemon_shiny">Shiny</string>
+    <string name="new_pokemon_add_to_party">Añadir al equipo</string>
+    <string name="new_pokemon_add_to_slot">Añadir a este espacio</string>
     <string name="save_open_the_rom_first_the_party_needs">Abre la ROM primero: el equipo necesita el nivel y las estadísticas, que salen de sus curvas de crecimiento y estadísticas base</string>
     <string name="script_not_used_by_a_map">(no lo usa ningún mapa)</string>
     <string name="script_no_map_uses_this_level_script">Ningún mapa usa este script de nivel.</string>
@@ -1325,6 +1336,7 @@
     <string name="err_save_name_empty">El nombre no puede estar vacío</string>
     <string name="err_save_name_length">El nombre del jugador tiene como mucho %1$s caracteres</string>
     <string name="err_save_nickname_length">Un mote tiene como mucho 10 caracteres</string>
+    <string name="err_save_new_species">Un nuevo Pokémon es una especie del 1 al %1$s</string>
     <string name="err_save_box_name_empty">El nombre de la caja no puede estar vacío</string>
     <string name="err_save_box_name_length">El nombre de la caja tiene como mucho %1$s caracteres</string>
     <string name="err_save_money">El dinero va de 0 a %1$s</string>

@@ -871,7 +871,7 @@
     <string name="pc_this_box">This box</string>
     <string name="pc_wallpaper">Wallpaper</string>
     <string name="pc_slot_x_is_empty">Slot %1$s is empty</string>
-    <string name="pc_a_new_pok_mon_needs_a_personality">A new Pokémon needs a personality value, original trainer and met data the editor does not make yet. Move one in from the party (Party tab, Move to the PC).</string>
+    <string name="pc_empty_slot_note">Add a new Pokémon here, or move one in from the party (Party tab, Move to the PC).</string>
     <string name="pc_empty">Empty</string>
     <string name="pc_a_box_does_not_keep_the_level_or_s">A box does not keep the level or stats: the level shown is worked out from the experience, and the game recalculates the stats when the Pokémon leaves the box. The personality value is left alone.</string>
     <string name="pc_move_to_the_party">Move to the party</string>
@@ -1046,6 +1046,17 @@
     <string name="safari_required">Required</string>
     <string name="save_the_pc_is_full">The PC is full</string>
     <string name="save_the_party_is_full">The party is full</string>
+    <string name="new_pokemon_title">Add a Pokémon</string>
+    <string name="new_pokemon_subtitle">Made as the game makes a gift: in a Poké Ball, with random IVs, full HP and the last four moves the species knows at that level. The player of this save is its trainer, met today where the save stands. The Pokédex is not changed.</string>
+    <string name="new_pokemon_needs_rom">Open the ROM first: a new Pokémon takes its base stats, moves and name from it</string>
+    <string name="new_pokemon_any">Any</string>
+    <string name="new_pokemon_nature">Nature</string>
+    <string name="new_pokemon_gender">Gender</string>
+    <string name="new_pokemon_male">Male</string>
+    <string name="new_pokemon_female">Female</string>
+    <string name="new_pokemon_shiny">Shiny</string>
+    <string name="new_pokemon_add_to_party">Add to the party</string>
+    <string name="new_pokemon_add_to_slot">Add to this slot</string>
     <string name="save_open_the_rom_first_the_party_needs">Open the ROM first: the party needs the level and stats, which come from its growth curves and base stats</string>
     <string name="script_not_used_by_a_map">(not used by a map)</string>
     <string name="script_no_map_uses_this_level_script">No map uses this level script.</string>
@@ -1325,6 +1336,7 @@
     <string name="err_save_name_empty">The name cannot be empty</string>
     <string name="err_save_name_length">A player's name has at most %1$s characters</string>
     <string name="err_save_nickname_length">A nickname has at most 10 characters</string>
+    <string name="err_save_new_species">A new Pokémon is a species from 1 to %1$s</string>
     <string name="err_save_box_name_empty">A box name cannot be empty</string>
     <string name="err_save_box_name_length">A box name has at most %1$s characters</string>
     <string name="err_save_money">Money is 0 to %1$s</string>

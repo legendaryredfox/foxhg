@@ -871,7 +871,7 @@
     <string name="pc_this_box">Esta caixa</string>
     <string name="pc_wallpaper">Papel de parede</string>
     <string name="pc_slot_x_is_empty">O espaço %1$s está vazio</string>
-    <string name="pc_a_new_pok_mon_needs_a_personality">Um novo Pokémon precisa de um valor de personalidade, treinador original e dados de encontro que o editor ainda não cria. Traga um da equipe (aba Equipe, Mover para o PC).</string>
+    <string name="pc_empty_slot_note">Adicione um novo Pokémon aqui ou traga um da equipe (aba Equipe, Mover para o PC).</string>
     <string name="pc_empty">Vazio</string>
     <string name="pc_a_box_does_not_keep_the_level_or_s">Uma caixa não guarda o nível nem os atributos: o nível mostrado é calculado a partir da experiência, e o jogo recalcula os atributos quando o Pokémon sai da caixa. O valor de personalidade não é alterado.</string>
     <string name="pc_move_to_the_party">Mover para a equipe</string>
@@ -1046,6 +1046,17 @@
     <string name="safari_required">Obrigatório</string>
     <string name="save_the_pc_is_full">O PC está cheio</string>
     <string name="save_the_party_is_full">A equipe está cheia</string>
+    <string name="new_pokemon_title">Adicionar um Pokémon</string>
+    <string name="new_pokemon_subtitle">Criado como o jogo cria um presente: em uma Poké Ball, com IVs aleatórios, HP cheio e os últimos quatro golpes que a espécie conhece nesse nível. O jogador deste save é o treinador, com encontro hoje no lugar onde o save está. A Pokédex não muda.</string>
+    <string name="new_pokemon_needs_rom">Abra a ROM primeiro: um novo Pokémon usa os atributos base, os golpes e o nome que estão nela</string>
+    <string name="new_pokemon_any">Qualquer</string>
+    <string name="new_pokemon_nature">Natureza</string>
+    <string name="new_pokemon_gender">Gênero</string>
+    <string name="new_pokemon_male">Macho</string>
+    <string name="new_pokemon_female">Fêmea</string>
+    <string name="new_pokemon_shiny">Shiny</string>
+    <string name="new_pokemon_add_to_party">Adicionar à equipe</string>
+    <string name="new_pokemon_add_to_slot">Adicionar a este espaço</string>
     <string name="save_open_the_rom_first_the_party_needs">Abra a ROM primeiro: a equipe precisa do nível e dos atributos, que vêm das curvas de crescimento e dos atributos base</string>
     <string name="script_not_used_by_a_map">(não usado por um mapa)</string>
     <string name="script_no_map_uses_this_level_script">Nenhum mapa usa este script de nível.</string>
@@ -1325,6 +1336,7 @@
     <string name="err_save_name_empty">O nome não pode ficar vazio</string>
     <string name="err_save_name_length">O nome do jogador tem no máximo %1$s caracteres</string>
     <string name="err_save_nickname_length">Um apelido tem no máximo 10 caracteres</string>
+    <string name="err_save_new_species">Um novo Pokémon é uma espécie de 1 a %1$s</string>
     <string name="err_save_box_name_empty">O nome da caixa não pode ficar vazio</string>
     <string name="err_save_box_name_length">O nome da caixa tem no máximo %1$s caracteres</string>
     <string name="err_save_money">O dinheiro vai de 0 a %1$s</string>

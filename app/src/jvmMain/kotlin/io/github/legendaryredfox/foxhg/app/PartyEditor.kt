@@ -31,15 +31,42 @@ import io.github.legendaryredfox.foxhg.core.FoxResult
 import io.github.legendaryredfox.foxhg.core.data.NarcRecords
 import io.github.legendaryredfox.foxhg.core.data.battletower.BattleTowerSet
 import io.github.legendaryredfox.foxhg.core.data.growth.GrowthCurve
+import io.github.legendaryredfox.foxhg.core.data.learnset.Learnset
+import io.github.legendaryredfox.foxhg.core.data.mapheader.MapHeaderTable
+import io.github.legendaryredfox.foxhg.core.data.move.MoveData
 import io.github.legendaryredfox.foxhg.core.data.personal.PersonalData
 import io.github.legendaryredfox.foxhg.core.game.GameNames
-import io.github.legendaryredfox.foxhg.core.narc.Narc
 import io.github.legendaryredfox.foxhg.core.project.RomProject
+import io.github.legendaryredfox.foxhg.core.save.NewPokemon
+import io.github.legendaryredfox.foxhg.core.save.PartyData
 import io.github.legendaryredfox.foxhg.core.save.PcStorageData
 import io.github.legendaryredfox.foxhg.core.save.Pokemon
+import io.github.legendaryredfox.foxhg.core.save.SpeciesFacts
 
-/** What the open ROM says about species, for the party editor: base stats for the stat formula and growth curves for experience at a level. */
-class SaveRules(private val personal: List<PersonalData>, private val curves: List<GrowthCurve>) {
+/** What the open ROM says about species, for the party editor: base stats for the stat formula, growth curves for experience at a level, and what a new Pokemon needs. */
+class SaveRules(private val personal: List<PersonalData>, private val curves: List<GrowthCurve>, private val project: RomProject) {
+    private val learnsets by lazy { (Learnset.load(project) as? FoxResult.Ok)?.value?.records }
+    private val moves by lazy { (MoveData.load(project) as? FoxResult.Ok)?.value?.records }
+    private val headers by lazy { (MapHeaderTable.load(project) as? FoxResult.Ok)?.value }
+
+    /** Everything a new Pokemon of [species] takes from the ROM, or null when the ROM lacks some of it. */
+    fun facts(species: Int): SpeciesFacts? {
+        val record = personal.getOrNull(species) ?: return null
+        return SpeciesFacts(
+            name = project.names?.species?.getOrNull(species) ?: return null,
+            personal = record,
+            curve = curves.getOrNull(record.growthRate) ?: return null,
+            learnset = learnsets?.getOrNull(species) ?: return null,
+            movePp = { moves?.getOrNull(it)?.pp ?: 5 },
+        )
+    }
+
+    /** True when the species can be male or female, so a gender can be asked for. */
+    fun hasBothGenders(species: Int): Boolean = personal.getOrNull(species)?.let { NewPokemon.hasBothGenders(it.genderRatio) } == true
+
+    /** The location name number of map [map], the met place of a Pokemon made there; 0 (Mystery Zone) for a map the ROM does not have. */
+    fun locationOf(map: Int): Int = headers?.getOrNull(map)?.locationName ?: 0
+
     fun baseStats(species: Int): List<Int>? =
         personal.getOrNull(species)?.let { listOf(it.baseHp, it.baseAttack, it.baseDefense, it.baseSpeed, it.baseSpAttack, it.baseSpDefense) }
 
@@ -55,11 +82,9 @@ class SaveRules(private val personal: List<PersonalData>, private val curves: Li
 
     companion object {
         fun load(project: RomProject): SaveRules? {
-            val personal = project.rom.read(project.layout.personal)?.let { (Narc.parse(it) as? FoxResult.Ok)?.value }
-                ?.files?.map { (PersonalData.parse(it) as? FoxResult.Ok)?.value } ?: return null
-            if (personal.any { it == null }) return null
+            val personal = (NarcRecords.load(project, project.layout.personal, PersonalData::parse, PersonalData::toBytes) as? FoxResult.Ok)?.value?.records ?: return null
             val curves = (NarcRecords.load(project, GrowthCurve.SPEC) as? FoxResult.Ok)?.value?.records ?: return null
-            return SaveRules(personal.filterNotNull(), curves)
+            return SaveRules(personal, curves, project)
         }
     }
 }
@@ -95,6 +120,9 @@ fun SavePartyScreen(model: SaveEditorModel, names: GameNames?, loadRules: () -> 
                     else OutlinedButton(onClick = { selected = i }, modifier = Modifier.testTag("party-slot:$i")) { Text(label) }
                 }
             }
+        }
+        if (party.count < PartyData.SLOTS) {
+            NewPokemonCard(speciesNames, rules, stringResource(Res.string.new_pokemon_add_to_party)) { wish -> if (model.addToParty(wish, rules)) selected = party.count }
         }
         val mon = party.members.getOrNull(slot) ?: return@DetailPane
         fun edit(change: (Pokemon) -> Pokemon) = model.updateParty { it.with(slot, change(it.members[slot])) }
