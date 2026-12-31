@@ -8,6 +8,8 @@ import io.github.legendaryredfox.foxhg.core.data.map.FixedPos
 import io.github.legendaryredfox.foxhg.core.data.map.MapFile
 import io.github.legendaryredfox.foxhg.core.data.map.MapUsages
 import io.github.legendaryredfox.foxhg.core.emulator.EmulatorSupport.available
+import io.github.legendaryredfox.foxhg.core.graphics.BuildingTiles
+import io.github.legendaryredfox.foxhg.core.graphics.MapScenes
 import io.github.legendaryredfox.foxhg.core.graphics.Nsbmd
 import io.github.legendaryredfox.foxhg.core.graphics.RgbaImage
 import io.github.legendaryredfox.foxhg.core.graphics.TextureArchive
@@ -21,31 +23,45 @@ import kotlin.test.assertTrue
 /** A bed, which no shop has, put into the shop of Cherrygrove City. */
 class AddedModelInGameEmulatorTest {
     @Test
-    fun theGameDrawsAModelItsAreaWasGiven() = BedInTheShop.check("added-model.png") { (pixels, width) -> assertTrue(pixels in 200..800 && width in 20..33, "$pixels magenta pixels, $width wide") }
+    fun theGameDrawsAModelItsAreaWasGiven() = BedInTheShop.check("added-model.png") { (pixels, _, width) -> assertTrue(pixels in 200..800 && width in 20..33, "$pixels magenta pixels, $width wide") }
 }
 
 /** The same bed twice as wide and long. */
 class ScaledModelInGameEmulatorTest {
     @Test
-    fun theGameDrawsABuildingAtItsScale() = BedInTheShop.check("added-model-scaled.png", scale = 2.0) { (pixels, width) -> assertTrue(pixels > 1200 && width in 40..66, "$pixels magenta pixels, $width wide") }
+    fun theGameDrawsABuildingAtItsScale() = BedInTheShop.check("added-model-scaled.png", scale = 2.0) { (pixels, _, width) -> assertTrue(pixels > 1200 && width in 40..66, "$pixels magenta pixels, $width wide") }
 }
 
 /** The bed turned a quarter: it lies across the room. The game only does that with the building rotation patch. */
 class TurnedModelInGameEmulatorTest {
     @Test
-    fun theGameTurnsABuildingWithThePatch() = BedInTheShop.check("added-model-turned.png", turn = 90.0) { (pixels, width) -> assertTrue(pixels > 300 && width in 35..50, "$pixels magenta pixels, $width wide") }
+    fun theGameTurnsABuildingWithThePatch() = BedInTheShop.check("added-model-turned.png", turn = 90.0) { (pixels, _, width) -> assertTrue(pixels > 300 && width in 35..50, "$pixels magenta pixels, $width wide") }
+}
+
+/** The bed in the way of the player, with the tiles under it blocked: the player walks up to it and no further. */
+class BlockedModelInGameEmulatorTest {
+    @Test
+    fun thePlayerStopsAtTheTilesUnderABuilding() = BedInTheShop.check("added-model-blocked.png", x = -11.0, blocked = true, walk = BedInTheShop.WALK) { (_, top, _) -> assertTrue(top in 80..105, "the bed is below the player: $top") }
+}
+
+/** The same bed and the same steps without the tiles: the player walks through it. */
+class OpenModelInGameEmulatorTest {
+    @Test
+    fun thePlayerWalksThroughABuildingWithoutThem() = BedInTheShop.check("added-model-open.png", x = -11.0, walk = BedInTheShop.WALK) { (_, top, _) -> assertTrue(top in 10..50, "the bed is above the player: $top") }
 }
 
 /**
  * Adds the model to the area of the shop, paints the textures that came with it magenta and looks for them in the game's picture (in
- * build/emulator-shots): how many pixels, and how wide they lie.
+ * build/emulator-shots): how many pixels, where they start from the top, and how wide they lie.
  */
 private object BedInTheShop {
+    /** From the counter to the row of the bed, and down through where it stands. */
+    const val WALK = "RIGHT:16*4,s20,DOWN:16*5,s30"
     private const val SHOP = 68
     private const val BED = 17
     private const val MAGENTA = 0xFFFF00FF.toInt()
 
-    fun check(shot: String, scale: Double = 1.0, turn: Double = 0.0, seen: (Pair<Int, Int>) -> Unit) {
+    fun check(shot: String, scale: Double = 1.0, turn: Double = 0.0, x: Double = -9.0, blocked: Boolean = false, walk: String = "", seen: (Triple<Int, Int, Int>) -> Unit) {
         if (!available() || !EmulatorSaves.available("cherrygrove")) return
         val work = Files.createTempDirectory("foxhg-model")
         try {
@@ -71,20 +87,25 @@ private object BedInTheShop {
                 if (turn != 0.0) for (p in listOf(DsprePatches.arm9Expansion, DsprePatches.buildingRotation)) check(p.apply(project) is FoxResult.Ok)
                 val maps = (MapFile.load(project) as FoxResult.Ok).value
                 val size = Building.scale(scale)
-                val bed = Building(BED.toLong(), FixedPos.of(-9.0), FixedPos.of(0.0), FixedPos.of(-8.0), 0, Building.rotation(turn), 0, size, Building.ONE, size, List(8) { 0 })
-                check(maps.with(map, maps.records[map].let { it.withBuildings(it.buildings + bed) }).save(project) is FoxResult.Ok)
+                val bed = Building(BED.toLong(), FixedPos.of(x), FixedPos.of(0.0), FixedPos.of(-8.0), 0, Building.rotation(turn), 0, size, Building.ONE, size, List(8) { 0 })
+                val tiles = BuildingTiles(project, MapScenes(project))
+                val room = maps.records[map].let { it.withBuildings(it.buildings + bed) }
+                val done = if (blocked) tiles.block(room, tiles.under(map, bed).tiles) else room
+                check(maps.with(map, done).save(project) is FoxResult.Ok)
             }
             val saves = work.resolve("saves")
             EmulatorSaves.install("cherrygrove", rom, saves)
             val count = EmulatorDriver(rom, saves).use { emu ->
                 emu.run("s1500,START,s200,A*3,s400,A,s500,B,s60")
                 Files.createDirectories(MartInGame.shotDir)
+                emu.run(walk)
                 emu.savePicture(MartInGame.shotDir.resolve(shot))
                 val picture = emu.screenshot()!!
                 val columns = (0 until picture.width).filter { x -> PaintedShop.magenta(picture.getSubimage(x, 0, 1, minOf(192, picture.height))) > 2 }
-                PaintedShop.magenta(picture) to (columns.lastOrNull() ?: 0) - (columns.firstOrNull() ?: 0) + 1
+                val rows = (0 until minOf(192, picture.height)).filter { y -> PaintedShop.magenta(picture.getSubimage(0, y, picture.width, 1)) > 2 }
+                Triple(PaintedShop.magenta(picture), rows.firstOrNull() ?: -1, (columns.lastOrNull() ?: 0) - (columns.firstOrNull() ?: 0) + 1)
             }
-            println("$shot: magenta pixels and width $count")
+            println("$shot: magenta pixels, top edge and width $count")
             seen(count)
         } finally {
             work.toFile().deleteRecursively()

@@ -710,6 +710,11 @@
     <string name="building_model_loaded_x">Model %1$s and its textures are now loaded; maps that share these buildings: %2$s.</string>
     <string name="building_textures_shared_x">The area already has other textures with the same names, and the model is drawn with those: %1$s.</string>
     <string name="building_area_heavy">The area now loads more than any area of the original game, so it may not fit in memory: test it in the game.</string>
+    <string name="building_block_tiles">Block the tiles under it</string>
+    <string name="building_free_tiles">Free the tiles under it</string>
+    <string name="building_tiles_game_x">The building itself stops no one, the tiles do. Marked on the tile map: %1$s blocked tiles, with doors where it has them, like most of the %2$s buildings of the original game with this model.</string>
+    <string name="building_tiles_shape_x">The building itself stops no one, the tiles do. The original game has no building like this one to go by, so its shape decides: %1$s blocked tiles, marked on the tile map. Doors have to be painted.</string>
+    <string name="building_tiles_none">This building needs no blocked tiles.</string>
     <plurals name="plural_area">
         <item quantity="one">%1$d area</item>
         <item quantity="other">%1$d areas</item>

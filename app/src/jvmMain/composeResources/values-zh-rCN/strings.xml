@@ -706,6 +706,11 @@
     <string name="building_model_loaded_x">模型 %1$s 及其纹理现已加载；共用这些建筑的地图数：%2$s。</string>
     <string name="building_textures_shared_x">该区域已有同名的其他纹理，模型将使用它们绘制：%1$s。</string>
     <string name="building_area_heavy">该区域现在加载的内容超过原版游戏的任何区域，内存可能不足：请在游戏中测试。</string>
+    <string name="building_block_tiles">阻挡建筑下方的图块</string>
+    <string name="building_free_tiles">开放建筑下方的图块</string>
+    <string name="building_tiles_game_x">建筑本身不会阻挡玩家，起作用的是图块。图块地图上已标出：%1$s 个阻挡图块（有门的位置带门），与原版游戏中使用此模型的 %2$s 个建筑里的多数一致。</string>
+    <string name="building_tiles_shape_x">建筑本身不会阻挡玩家，起作用的是图块。原版游戏中没有可供参考的同类建筑，因此按其形状判断：%1$s 个阻挡图块，已在图块地图上标出。门需要自行绘制。</string>
+    <string name="building_tiles_none">此建筑不需要阻挡图块。</string>
     <plurals name="plural_area">
         <item quantity="other">%1$d 个区域</item>
     </plurals>

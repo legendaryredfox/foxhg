@@ -30,6 +30,7 @@ import io.github.legendaryredfox.foxhg.core.data.map.MapFile
 import io.github.legendaryredfox.foxhg.core.data.map.MapUsages
 import io.github.legendaryredfox.foxhg.core.data.matrix.GameMatrix
 import io.github.legendaryredfox.foxhg.core.data.map.Building
+import io.github.legendaryredfox.foxhg.core.graphics.BuildingTiles
 import io.github.legendaryredfox.foxhg.core.graphics.Camera3d
 import io.github.legendaryredfox.foxhg.core.graphics.GlbWriter
 import io.github.legendaryredfox.foxhg.core.graphics.Render3d
@@ -47,6 +48,7 @@ import javax.imageio.ImageIO
 class MapPictures(project: RomProject) {
     private val usages = MapUsages(project)
     private val scenes = MapScenes(project)
+    private val tiles = BuildingTiles(project, scenes)
     private val maps: List<MapFile> get() = scenes.maps
 
     /** Counts the edits [invalidate] saw, so a picture that is shown can tell it has to be asked for again. */
@@ -134,6 +136,12 @@ class MapPictures(project: RomProject) {
 
     /** A rendered view with the data to find what is under a pixel. */
     class Render3dBitmap(val bitmap: ImageBitmap, val picture: Render3d)
+
+    /** The tiles building [b] needs where it stands on map file [index]. The first time for a model it looks through all maps, so call it off the UI thread. */
+    fun tilesUnder(index: Int, b: Building): BuildingTiles.Under = synchronized(lock) { tiles.under(index, b) }
+
+    /** Map file [map] with [under] blocked, or open again. */
+    fun withTiles(map: MapFile, under: BuildingTiles.Under, blocked: Boolean): MapFile = if (blocked) tiles.block(map, under.tiles) else tiles.free(map, under.tiles)
 
     /** Building model [modelId] of map [map] alone as a small picture, or null when the ROM has no such model. */
     fun buildingPreview(map: Int, modelId: Int): ImageBitmap? = synchronized(lock) {

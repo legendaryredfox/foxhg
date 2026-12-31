@@ -87,10 +87,10 @@ class MapScenes(private val project: RomProject) {
     private fun modelsFor(outdoor: Boolean): List<ByteArray> = (if (outdoor) outdoorModels else indoorModels)?.files ?: emptyList()
 
     /** The building models there are for map [map]; its building model ids are below this. */
-    fun buildingModelCount(map: Int): Int = modelsFor(areas.ofMap(map)?.outdoor ?: true).size
+    fun buildingModelCount(map: Int): Int = modelsFor(isOutdoor(map)).size
 
     /** The name building model [modelId] of map [map] has in its file, or null. */
-    fun buildingModelName(map: Int, modelId: Int): String? = modelsFor(areas.ofMap(map)?.outdoor ?: true).getOrNull(modelId)?.let(Nsbmd::nameOf)
+    fun buildingModelName(map: Int, modelId: Int): String? = modelsFor(isOutdoor(map)).getOrNull(modelId)?.let(Nsbmd::nameOf)
 
     /** Equal for two maps where building model [modelId] is the same model with the same textures. */
     fun buildingLook(map: Int, modelId: Int): Any = key(areas.ofMap(map), modelId)
@@ -103,6 +103,12 @@ class MapScenes(private val project: RomProject) {
         val base = terrainMeshes(map) ?: return null
         return base + buildingsOf(map, buildings)
     }
+
+    /** Building [b] as it stands on map file [map], in tiles around the map's centre. */
+    internal fun buildingMeshes(map: Int, b: Building): List<Mesh3d> = buildingsOf(map, listOf(b))
+
+    /** Whether map file [map] takes its buildings from the outdoor models. */
+    internal fun isOutdoor(map: Int): Boolean = areas.ofMap(map)?.outdoor ?: true
 
     private fun buildingsOf(map: Int, buildings: List<Building>): List<Mesh3d> {
         val area = areas.ofMap(map)

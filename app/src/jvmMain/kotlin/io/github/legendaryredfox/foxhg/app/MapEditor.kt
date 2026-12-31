@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +56,7 @@ import io.github.legendaryredfox.foxhg.core.data.event.Warp
 import io.github.legendaryredfox.foxhg.core.data.map.AreaModels
 import io.github.legendaryredfox.foxhg.core.data.map.Areas
 import io.github.legendaryredfox.foxhg.core.data.map.Building
+import io.github.legendaryredfox.foxhg.core.graphics.BuildingTiles
 import io.github.legendaryredfox.foxhg.core.graphics.Camera3d
 import io.github.legendaryredfox.foxhg.core.data.map.Collision
 import io.github.legendaryredfox.foxhg.core.data.map.FixedPos
@@ -63,6 +65,8 @@ import io.github.legendaryredfox.foxhg.core.data.map.MapUsage
 import io.github.legendaryredfox.foxhg.core.data.map.MapUsages
 import io.github.legendaryredfox.foxhg.core.data.map.TileTypes
 import io.github.legendaryredfox.foxhg.core.project.RomProject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 enum class MapLayer(private val labelResource: StringResource) {
@@ -200,6 +204,12 @@ class MapEditorModel(private val project: RomProject, private val onChanged: () 
         selectedBuilding = null
     }
 
+    /** Gives building [index] the tiles it needs under it, or opens them again before it is moved or removed. */
+    fun setTilesUnder(index: Int, blocked: Boolean) {
+        val under = buildings().getOrNull(index)?.let { pictures.tilesUnder(maps.selectedIndex, it) } ?: return
+        maps.update { pictures.withTiles(it, under, blocked) }
+    }
+
     fun usagesOf(map: Int): List<MapUsage> = usages.of(map)
 
     fun usage(map: Int): MapUsage? = usagesOf(map).getOrNull(usageIndex.coerceAtMost((usagesOf(map).size - 1).coerceAtLeast(0)))
@@ -316,6 +326,8 @@ fun MapEditor(model: MapEditorModel, modifier: Modifier = Modifier) {
         EditorHeader(index.toString(), nameOf(model.maps.label(index)), trailing = { AsyncMapPicture(index to model.pictures.version, 96.dp) { model.pictures.ofMap(index) } })
         val usages = model.usagesOf(index)
         val usage = model.usage(index)
+        val building = model.selectedBuilding?.let(map.buildings::getOrNull)
+        val under by produceState<BuildingTiles.Under?>(null, index, building) { value = building?.let { withContext(Dispatchers.Default) { model.pictures.tilesUnder(index, it) } } }
         if (usages.size > 1) {
             PickerField(stringResource(Res.string.map_used_as), model.usageIndex.coerceAtMost(usages.size - 1), usages.map { tr(Res.string.map_matrix_x_cell_x_x_x, it.matrix, it.x, it.y, model.headerName(it.header)) }, { model.usageIndex = it }, Modifier.width(420.dp))
         } else if (usage != null) {
@@ -338,16 +350,16 @@ fun MapEditor(model: MapEditorModel, modifier: Modifier = Modifier) {
                 ToggleChip(stringResource(Res.string.map_walk), model.brushCollision == 0, { model.brushCollision = 0 })
                 ToggleChip(stringResource(Res.string.map_block), model.brushCollision == Collision.BLOCKED, { model.brushCollision = Collision.BLOCKED })
             }
-            MapCanvas(model, map, usage)
+            MapCanvas(model, map, usage, under)
             MapLegend(model, map)
         }
         if (model.tool == MapTool.EVENTS) EventPanel(model, usage)
         // Whether the map has a scene is found out in the background: it decodes the terrain model the first time.
-        val hasScene by androidx.compose.runtime.produceState(false, index) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { model.pictures.hasScene(index) } }
+        val hasScene by produceState(false, index) { value = withContext(Dispatchers.Default) { model.pictures.hasScene(index) } }
         if (hasScene) {
             SectionCard(stringResource(Res.string.map_3d_view), subtitle = stringResource(Res.string.map_the_map_as_the_game_draws_it_witho)) { Map3dView(model, index) }
         }
-        BuildingCard(model, map)
+        BuildingCard(model, map, under)
     }
 }
 
@@ -367,7 +379,7 @@ internal fun typeColor(type: Int): Color {
     val name = info.name ?: ""
     return when {
         type == 0 -> Color(0xFFEFEAE0)
-        name.startsWith("WARP") || name.startsWith("DOOR") || name.startsWith("LADDER") || name.contains("STAIRS") || name.startsWith("ESCALATOR") -> Color(0xFFB794F4)
+        info.passage -> Color(0xFFB794F4)
         info.surfable -> Color(0xFF63B3ED)
         info.encounters -> Color(0xFF68D391)
         name.startsWith("JUMP") || name.startsWith("SLIDE") || name == "ICE" -> Color(0xFFF6AD55)
@@ -376,7 +388,7 @@ internal fun typeColor(type: Int): Color {
 }
 
 @Composable
-private fun MapCanvas(model: MapEditorModel, map: MapFile, usage: MapUsage?) {
+private fun MapCanvas(model: MapEditorModel, map: MapFile, usage: MapUsage?, under: BuildingTiles.Under?) {
     val events = model.eventsOf(usage)
     val outline = MaterialTheme.colorScheme.outline
     val icons = io.github.legendaryredfox.foxhg.app.ui.LocalIcons.current
@@ -425,6 +437,10 @@ private fun MapCanvas(model: MapEditorModel, map: MapFile, usage: MapUsage?) {
             drawLine(outline.copy(alpha = if (i % 8 == 0) 0.7f else 0.3f), Offset(0f, c), Offset(size.width, c), w)
         }
         if (model.showBuildings) {
+            for (t in under?.tiles.orEmpty()) {
+                drawRect(Color(0x99FBD38D), Offset(t.x * cell, t.y * cell), Size(cell, cell))
+                drawRect(Color(0xFFDD6B20), Offset(t.x * cell, t.y * cell), Size(cell, cell), style = Stroke(1f))
+            }
             for (b in map.buildings) {
                 val bx = (b.x.value + 16).toFloat() * cell
                 val by = (b.z.value + 16).toFloat() * cell

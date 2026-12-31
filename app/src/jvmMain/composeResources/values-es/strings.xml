@@ -710,6 +710,11 @@
     <string name="building_model_loaded_x">El modelo %1$s y sus texturas ya se cargan; mapas que comparten estos edificios: %2$s.</string>
     <string name="building_textures_shared_x">El área ya tiene otras texturas con los mismos nombres, y el modelo se dibuja con ellas: %1$s.</string>
     <string name="building_area_heavy">El área ahora carga más que cualquier área del juego original y puede no caber en la memoria: pruébalo en el juego.</string>
+    <string name="building_block_tiles">Bloquear las casillas de debajo</string>
+    <string name="building_free_tiles">Liberar las casillas de debajo</string>
+    <string name="building_tiles_game_x">El edificio en sí no detiene a nadie, lo hacen las casillas. Marcadas en el mapa de casillas: %1$s casillas bloqueadas, con puertas donde las tenga, como en la mayoría de los %2$s edificios del juego original con este modelo.</string>
+    <string name="building_tiles_shape_x">El edificio en sí no detiene a nadie, lo hacen las casillas. El juego original no tiene un edificio como este con el que comparar, así que decide su forma: %1$s casillas bloqueadas, marcadas en el mapa de casillas. Las puertas hay que pintarlas.</string>
+    <string name="building_tiles_none">Este edificio no necesita casillas bloqueadas.</string>
     <plurals name="plural_area">
         <item quantity="one">%1$d zona</item>
         <item quantity="other">%1$d zonas</item>

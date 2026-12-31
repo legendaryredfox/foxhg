@@ -164,4 +164,28 @@ class MapBuildingsUiEndToEndTest {
         assertEquals(before, loaded(), "one undo takes the list and the textures back")
         assertEquals(other.toLong(), buildings(project)[2].modelId, "and leaves the building")
     }
+
+    @Test
+    fun theTilesUnderABuildingAreFreedBlockedAndUndone() = withHeartGoldApp(height = 1100) { model, project ->
+        fun map() = (MapFile.load(project) as FoxResult.Ok).value.records[0]
+        fun MapFile.shut() = (0 until 32 * 32).filter { io.github.legendaryredfox.foxhg.core.data.map.Collision.isBlocked(collision(it % 32, it / 32)) }.toSet()
+        val before = map()
+        val house = before.buildings.indexOfFirst { it.modelId == 22L }
+        open("Maps")
+        onNodeWithTag("building:$house").performScrollTo().performClick()
+        waitUntil(timeoutMillis = 30_000) { onAllNodesWithTag("tiles-note").fetchSemanticsNodes().isNotEmpty() }
+        tap(onNodeWithTag("free-tiles"))
+        val freed = map()
+        val walls = before.shut() - freed.shut()
+        assertTrue(walls.size in 20..24 && (freed.shut() - before.shut()).isEmpty(), "${walls.size} tiles open")
+        assertEquals(before.buildings, freed.buildings)
+        tap(onNodeWithTag("block-tiles"))
+        assertEquals(before.shut(), map().shut())
+        val doors = { m: MapFile -> (0 until 32 * 32).filter { m.type(it % 32, it / 32) == 105 } }
+        assertEquals(doors(before), doors(map()), "the door is back")
+        assertTrue(doors(freed).size < doors(before).size)
+        while (project.canUndo) model.undo()
+        waitForIdle()
+        assertEquals(before, map())
+    }
 }

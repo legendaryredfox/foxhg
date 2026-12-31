@@ -46,10 +46,14 @@ import io.github.legendaryredfox.foxhg.app.ui.ToggleChip
 import io.github.legendaryredfox.foxhg.core.data.map.Building
 import io.github.legendaryredfox.foxhg.core.data.map.FixedPos
 import io.github.legendaryredfox.foxhg.core.data.map.MapFile
+import io.github.legendaryredfox.foxhg.core.graphics.BuildingTiles
 
-/** The buildings of a map: the list, and the fields of the selected one. Positions are tiles from the map's centre; y is the height. */
+/**
+ * The buildings of a map: the list, and the fields of the selected one. Positions are tiles from the map's centre; y is the height.
+ * [under] are the tiles the selected one needs, once they are known.
+ */
 @Composable
-fun BuildingCard(model: MapEditorModel, map: MapFile) {
+fun BuildingCard(model: MapEditorModel, map: MapFile, under: BuildingTiles.Under?) {
     val index = model.maps.selectedIndex
     val names = remember(model, index) { model.pictures.buildingModels(index) }
     val loaded = model.loadedModels(index)
@@ -103,6 +107,18 @@ fun BuildingCard(model: MapEditorModel, map: MapFile) {
                 Text(it.text, Modifier.testTag("load-note"), style = MaterialTheme.typography.bodySmall, color = if (it.ok) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
             }
             if (browsing) ModelBrowser(model, index, names, loaded, b.modelId.toInt()) { id -> model.updateBuilding(selected) { it.copy(modelId = id.toLong()) } }
+            FieldFlow {
+                OutlinedButton(onClick = { model.setTilesUnder(selected, true) }, enabled = under?.tiles?.isNotEmpty() == true, modifier = Modifier.testTag("block-tiles")) { Text(stringResource(Res.string.building_block_tiles)) }
+                OutlinedButton(onClick = { model.setTilesUnder(selected, false) }, enabled = under?.tiles?.isNotEmpty() == true, modifier = Modifier.testTag("free-tiles")) { Text(stringResource(Res.string.building_free_tiles)) }
+            }
+            if (under != null) Text(
+                when {
+                    under.tiles.isEmpty() -> stringResource(Res.string.building_tiles_none)
+                    under.examples == 0 -> stringResource(Res.string.building_tiles_shape_x, under.tiles.count { it.blocked })
+                    else -> stringResource(Res.string.building_tiles_game_x, under.tiles.count { it.blocked }, under.examples)
+                },
+                Modifier.testTag("tiles-note"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             FieldFlow {
                 DecimalField(stringResource(Res.string.building_rotation_x), degrees(b.rotationX), 0.0..360.0, { v -> model.updateBuilding(selected) { it.copy(rotationX = Building.rotation(v)) } }, tag = "Rotation X")
                 DecimalField(stringResource(Res.string.building_rotation_y), degrees(b.rotationY), 0.0..360.0, { v -> model.updateBuilding(selected) { it.copy(rotationY = Building.rotation(v)) } }, tag = "Rotation Y")

@@ -5,6 +5,9 @@ object TileTypes {
     class Info(val id: Int, val name: String?, val flags: Int) {
         val surfable: Boolean get() = flags and 1 != 0
         val encounters: Boolean get() = flags and 2 != 0
+
+        /** Whether it takes the player elsewhere: a door, a warp, a ladder, stairs. */
+        val passage: Boolean get() = name != null && (name.startsWith("WARP") || name.startsWith("DOOR") || name.startsWith("LADDER") || "STAIRS" in name || name.startsWith("ESCALATOR"))
         val label: String get() = name?.let { pretty(it) } ?: "Type $id"
     }
 

@@ -710,6 +710,11 @@
     <string name="building_model_loaded_x">O modelo %1$s e as texturas dele agora são carregados; mapas que compartilham estas construções: %2$s.</string>
     <string name="building_textures_shared_x">A área já tem outras texturas com os mesmos nomes, e o modelo é desenhado com elas: %1$s.</string>
     <string name="building_area_heavy">A área agora carrega mais do que qualquer área do jogo original e pode não caber na memória: teste no jogo.</string>
+    <string name="building_block_tiles">Bloquear os tiles embaixo</string>
+    <string name="building_free_tiles">Liberar os tiles embaixo</string>
+    <string name="building_tiles_game_x">A construção em si não barra ninguém, quem barra são os tiles. Marcados no mapa de tiles: %1$s tiles bloqueados, com portas onde houver, como na maioria das %2$s construções do jogo original com este modelo.</string>
+    <string name="building_tiles_shape_x">A construção em si não barra ninguém, quem barra são os tiles. O jogo original não tem construção igual a esta para comparar, então vale a forma dela: %1$s tiles bloqueados, marcados no mapa de tiles. As portas precisam ser pintadas.</string>
+    <string name="building_tiles_none">Esta construção não precisa de tiles bloqueados.</string>
     <plurals name="plural_area">
         <item quantity="one">%1$d área</item>
         <item quantity="other">%1$d áreas</item>

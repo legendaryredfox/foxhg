@@ -472,6 +472,14 @@ egg moves `a/2/2/9`, moves `a/0/1/1`, items `a/0/1/7`, scripts `a/0/1/2`, events
   (`MAP_PROP_MAX`) and leaves out the rest. y is ~1 everywhere, so the plan position is x, z.
   **[UNVERIFIED]**: the origin is the middle of the map, so the tile is (x + 16, z + 16): with it a building is on average 6.8
   tiles from the nearest warp, against 24 without the offset; x and z swapped scores 7.3, so the axes are not proven.
+- A building is only drawn: what stops the player and where its door is are in the permissions. Under the same model the maps of the game have nearly always the same tiles,
+  as long as it stands on them in the same way (position rounded to half tiles). `BuildingTiles` takes for each tile that a model covers for at least a quarter, seen from above,
+  what more than half of the maps have there. Predicting each of 2560 buildings from the others alone, the tiles it blocks are blocked in 97.0% (outdoors) and 94.3% (indoors) of
+  cases, and it finds 92.7% and 94.4% of the blocked tiles. The shape of the model alone (half covered, by something higher than 0.3 tiles) is much worse for the 275 that
+  have no other: 77% and 31%, because beds, counters and floors look alike from above; it is only used for a building with another size, direction or place on its tiles.
+  North of a high building the game also blocks tiles the camera does not see: one or two rows are taken when more than three quarters of at least two maps agree
+  (about nine in ten are right; trees and walls that happen to be there are the rest).
+  Tried in the game: a bed in the way of the player in the shop of Cherrygrove City is walked through without these tiles and stops the player with them.
 - A map file belongs to a matrix cell (`a/0/4/1`): outdoor matrices store a header per cell, indoor ones use the header that
   owns the matrix; the event file of that header holds the cell's events at matrix coordinates (32 tiles per cell).
 
