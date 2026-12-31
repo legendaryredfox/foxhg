@@ -424,8 +424,14 @@ egg moves `a/2/2/9`, moves `a/0/1/1`, items `a/0/1/7`, scripts `a/0/1/2`, events
   unk), overworld objects (32: id, sprite entry, movement, type, flag, script, facing, sight range, unk, unk, x range, y range,
   x, y, s32 z; script 0xFFFF = alias), warps (12: x, y, target header, anchor, u32 height), triggers (16: script, x, y, width,
   height, z, expected value, variable). No bytes follow the last record in vanilla; round trip exact over all files.
-- x/y are positions on the whole matrix, 32 tiles per cell (`x / 32` is the cell column). Warps may target header 4095 (0x0FFF),
-  which is not a map header. Overworld types seen: 0 normal (2260), 1 trainer (403), 4 (3), 7 (1); none of type 3.
+- x/y are positions on the whole matrix, 32 tiles per cell (`x / 32` is the cell column).
+- A warp's anchor is the number of the warp of the target header's event file where the player comes out, so removing a warp
+  renumbers what leads to the later ones. Of the 1317 warps, 1308 lead to a warp that exists, and nearly all of those can be taken back.
+  The other nine have header 4095 (0x0FFF) and anchor 0x100: back to the door the player came in by (the game notes it on
+  arrival at such a warp), which lets several buildings share one interior. Seen in the game: a second house with the interior
+  of the first, both doors lead in and out. The height is 0 in every warp.
+- Headers whose matrix has no headers of its own can share it (24 Pokemon Center headers have one matrix), each with its own
+  event file. Overworld types seen: 0 normal (2260), 1 trainer (403), 4 (3), 7 (1); none of type 3.
 
 ## Script files (`a/0/1/2`)
 

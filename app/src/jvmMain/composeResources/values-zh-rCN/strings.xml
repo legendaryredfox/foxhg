@@ -711,6 +711,20 @@
     <string name="building_tiles_game_x">建筑本身不会阻挡玩家，起作用的是图块。图块地图上已标出：%1$s 个阻挡图块（有门的位置带门），与原版游戏中使用此模型的 %2$s 个建筑里的多数一致。</string>
     <string name="building_tiles_shape_x">建筑本身不会阻挡玩家，起作用的是图块。原版游戏中没有可供参考的同类建筑，因此按其形状判断：%1$s 个阻挡图块，已在图块地图上标出。门需要自行绘制。</string>
     <string name="building_tiles_none">此建筑不需要阻挡图块。</string>
+    <string name="building_door_warp">在门口添加传送点</string>
+    <string name="warp_arrives_at">到达</string>
+    <string name="warp_arrival_x">%1$s：图块 (%2$s, %3$s)，通往 %4$s</string>
+    <string name="warp_arrival_last_door_x">%1$s：图块 (%2$s, %3$s)，返回进来时的门</string>
+    <string name="warp_way_last_door">返回玩家进来时的门。</string>
+    <string name="warp_way_no_map_x">不存在地图头 %1$s，因此此传送点无处可去。</string>
+    <string name="warp_way_no_warp_x">目标地图有 %1$s 个传送点，没有编号 %2$s，因此没有到达的位置。</string>
+    <string name="warp_way_both">玩家可以原路返回。</string>
+    <string name="warp_way_other_door_x_x">返回时玩家会从此地图的图块 (%1$s, %2$s) 出来，而不是这里。</string>
+    <string name="warp_way_one_way_x">返回时玩家会从 %1$s 出来，而不是这里。</string>
+    <string name="warp_lead_back_any">出口返回进来时的门</string>
+    <string name="warp_lead_back_here">出口只返回这里</string>
+    <string name="warp_show_arrival">显示另一侧</string>
+    <string name="warp_lead_back_note">返回进来时的门可以让多个建筑共用一个室内。只返回这里会使该出口不再属于它现在的门。</string>
     <plurals name="plural_area">
         <item quantity="other">%1$d 个区域</item>
     </plurals>

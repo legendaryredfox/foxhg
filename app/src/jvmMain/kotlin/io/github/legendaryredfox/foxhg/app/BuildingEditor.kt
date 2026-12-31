@@ -110,6 +110,9 @@ fun BuildingCard(model: MapEditorModel, map: MapFile, under: BuildingTiles.Under
             FieldFlow {
                 OutlinedButton(onClick = { model.setTilesUnder(selected, true) }, enabled = under?.tiles?.isNotEmpty() == true, modifier = Modifier.testTag("block-tiles")) { Text(stringResource(Res.string.building_block_tiles)) }
                 OutlinedButton(onClick = { model.setTilesUnder(selected, false) }, enabled = under?.tiles?.isNotEmpty() == true, modifier = Modifier.testTag("free-tiles")) { Text(stringResource(Res.string.building_free_tiles)) }
+                val usage = model.usage(index)
+                val doors = under?.doors(map) ?: emptyList()
+                OutlinedButton(onClick = { usage?.let { model.addDoorWarps(it, doors) } }, enabled = doors.isNotEmpty() && model.eventsOf(usage) != null, modifier = Modifier.testTag("door-warp")) { Text(stringResource(Res.string.building_door_warp)) }
             }
             if (under != null) Text(
                 when {

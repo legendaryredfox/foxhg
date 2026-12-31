@@ -53,6 +53,7 @@ import io.github.legendaryredfox.foxhg.core.data.event.OverworldEvent
 import io.github.legendaryredfox.foxhg.core.data.event.Spawnable
 import io.github.legendaryredfox.foxhg.core.data.event.Trigger
 import io.github.legendaryredfox.foxhg.core.data.event.Warp
+import io.github.legendaryredfox.foxhg.core.data.event.WarpLinks
 import io.github.legendaryredfox.foxhg.core.data.map.AreaModels
 import io.github.legendaryredfox.foxhg.core.data.map.Areas
 import io.github.legendaryredfox.foxhg.core.data.map.Building
@@ -274,8 +275,45 @@ class MapEditorModel(private val project: RomProject, private val onChanged: () 
 
     fun removeSelected(usage: MapUsage?) {
         val (kind, index) = selectedEvent ?: return
-        change(usage) { it.removed(kind, index) }
+        val file = eventFileOf(usage)
+        if (kind == EventKind.WARP && file != null) events.updateAll { eventLabels.links(it).removed(file, index) } else change(usage) { it.removed(kind, index) }
         selectedEvent = null
+    }
+
+    /** Where warp [index] of the map [usage] shows leads to. */
+    fun wayOf(usage: MapUsage, index: Int): WarpLinks.Way? = eventLabels.links(events.records).way(usage.header, index)
+
+    /** The warps of map header [header], as places another warp can lead to; null when there is no such header. */
+    fun arrivals(header: Int): List<Warp>? = eventLabels.links(events.records).warpsOf(header)
+
+    /** Makes the warp that warp [index] arrives at lead back to it, or with [anyDoor] to whatever door the player came in by. */
+    fun leadBack(usage: MapUsage, index: Int, anyDoor: Boolean) {
+        val warp = eventsOf(usage)?.warps?.getOrNull(index) ?: return
+        events.updateAll { files -> eventLabels.links(files).changeArrival(warp) { if (anyDoor) it.toLastDoor() else it.copy(header = usage.header, anchor = index) } }
+    }
+
+    /** Whether some map shows header [header], so [showArrival] has something to show. */
+    fun hasMap(header: Int): Boolean = usages.mapOf(header) != null
+
+    /** Goes to the map warp [warp] leads to, with the warp it arrives at selected. */
+    fun showArrival(warp: Warp) {
+        val arrival = arrivals(warp.header)?.getOrNull(warp.anchor)
+        val cells = usages.cellsOf(warp.header)
+        val cell = cells.firstOrNull { arrival != null && it.second.x == arrival.x / MapFile.SIZE && it.second.y == arrival.y / MapFile.SIZE } ?: cells.firstOrNull() ?: return
+        select(cell.first)
+        usageIndex = usagesOf(cell.first).indexOf(cell.second).coerceAtLeast(0)
+        if (arrival != null) selectedEvent = EventKind.WARP to warp.anchor
+        tool = MapTool.EVENTS
+    }
+
+    /** Puts a warp on each of the tiles [doors] that has none, like the last warp of the map, and selects the warp of the first one. */
+    fun addDoorWarps(usage: MapUsage, doors: List<Pair<Int, Int>>) {
+        val at = doors.map { (x, y) -> global(usage, x, y) }.ifEmpty { return }
+        fun warpAt(file: EventFile, tile: Pair<Int, Int>) = file.warps.indexOfFirst { it.x == tile.first && it.y == tile.second }
+        val before = eventsOf(usage) ?: return
+        if (at.any { warpAt(before, it) < 0 }) change(usage) { at.fold(it) { f, tile -> if (warpAt(f, tile) >= 0) f else f.added(EventKind.WARP, tile.first, tile.second) } }
+        selectedEvent = eventsOf(usage)?.let { warpAt(it, at.first()) }?.takeIf { it >= 0 }?.let { EventKind.WARP to it }
+        tool = MapTool.EVENTS
     }
 
     fun duplicateSelected(usage: MapUsage?) {
@@ -329,7 +367,7 @@ fun MapEditor(model: MapEditorModel, modifier: Modifier = Modifier) {
         val building = model.selectedBuilding?.let(map.buildings::getOrNull)
         val under by produceState<BuildingTiles.Under?>(null, index, building) { value = building?.let { withContext(Dispatchers.Default) { model.pictures.tilesUnder(index, it) } } }
         if (usages.size > 1) {
-            PickerField(stringResource(Res.string.map_used_as), model.usageIndex.coerceAtMost(usages.size - 1), usages.map { tr(Res.string.map_matrix_x_cell_x_x_x, it.matrix, it.x, it.y, model.headerName(it.header)) }, { model.usageIndex = it }, Modifier.width(420.dp))
+            PickerField(stringResource(Res.string.map_used_as), model.usageIndex.coerceAtMost(usages.size - 1), usages.map { tr(Res.string.map_matrix_x_cell_x_x_x, it.matrix, it.x, it.y, "${it.header} ${model.headerName(it.header)}") }, { model.usageIndex = it }, Modifier.width(420.dp))
         } else if (usage != null) {
             Text(stringResource(Res.string.map_matrix_x_cell_x_x_map_header_x, usage.matrix, usage.x, usage.y, usage.header), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -533,9 +571,43 @@ private fun EventPanel(model: MapEditorModel, usage: MapUsage?) {
         }
         when (kind) {
             EventKind.OVERWORLD -> file.overworlds.getOrNull(index)?.let { OverworldForm(it) { o -> model.setObject(usage, o) } }
-            EventKind.WARP -> file.warps.getOrNull(index)?.let { WarpForm(it, model.eventLabels) { w -> model.setWarp(usage, w) } }
+            EventKind.WARP -> file.warps.getOrNull(index)?.let {
+                WarpForm(it, model.eventLabels) { w -> model.setWarp(usage, w) }
+                WarpWay(model, usage, index, it)
+            }
             EventKind.TRIGGER -> file.triggers.getOrNull(index)?.let { TriggerForm(it) { t -> model.setTrigger(usage, t) } }
             EventKind.SIGN -> file.spawnables.getOrNull(index)?.let { SpawnableForm(it) { s -> model.setSign(usage, s) } }
         }
     }
+}
+
+/** Which warp of the target map warp [index] arrives at, whether the player can come back through it, and the buttons that make it so. */
+@Composable
+private fun WarpWay(model: MapEditorModel, usage: MapUsage, index: Int, warp: Warp) {
+    val way = model.wayOf(usage, index) ?: return
+    val arrivals = if (warp.isLastDoor) emptyList() else model.arrivals(warp.header) ?: emptyList()
+    if (arrivals.isNotEmpty()) PickerField(
+        stringResource(Res.string.warp_arrives_at), warp.anchor,
+        arrivals.mapIndexed { i, w -> if (w.isLastDoor) tr(Res.string.warp_arrival_last_door_x, i, w.x % MapFile.SIZE, w.y % MapFile.SIZE) else tr(Res.string.warp_arrival_x, i, w.x % MapFile.SIZE, w.y % MapFile.SIZE, model.headerName(w.header)) },
+        { model.setWarp(usage, warp.copy(anchor = it)) }, Modifier.width(420.dp),
+    )
+    Text(
+        when (way) {
+            WarpLinks.Way.LastDoor -> stringResource(Res.string.warp_way_last_door)
+            is WarpLinks.Way.NoMap -> stringResource(Res.string.warp_way_no_map_x, way.header)
+            is WarpLinks.Way.NoWarp -> stringResource(Res.string.warp_way_no_warp_x, way.count, warp.anchor)
+            WarpLinks.Way.Both -> stringResource(Res.string.warp_way_both)
+            is WarpLinks.Way.OtherDoor -> model.eventsOf(usage)?.warps?.getOrNull(way.index).let { stringResource(Res.string.warp_way_other_door_x_x, (it?.x ?: 0) % MapFile.SIZE, (it?.y ?: 0) % MapFile.SIZE) }
+            is WarpLinks.Way.OneWay -> stringResource(Res.string.warp_way_one_way_x, model.headerName(way.header))
+        },
+        Modifier.testTag("warp-way"), style = MaterialTheme.typography.bodySmall,
+        color = if (way is WarpLinks.Way.NoMap || way is WarpLinks.Way.NoWarp) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    FieldFlow {
+        val fixable = way is WarpLinks.Way.OneWay || way is WarpLinks.Way.OtherDoor
+        OutlinedButton(onClick = { model.leadBack(usage, index, anyDoor = true) }, enabled = fixable, modifier = Modifier.testTag("warp-any-door")) { Text(stringResource(Res.string.warp_lead_back_any)) }
+        OutlinedButton(onClick = { model.leadBack(usage, index, anyDoor = false) }, enabled = fixable, modifier = Modifier.testTag("warp-lead-back")) { Text(stringResource(Res.string.warp_lead_back_here)) }
+        OutlinedButton(onClick = { model.showArrival(warp) }, enabled = !warp.isLastDoor && model.hasMap(warp.header), modifier = Modifier.testTag("warp-show")) { Text(stringResource(Res.string.warp_show_arrival)) }
+    }
+    if (way is WarpLinks.Way.OneWay || way is WarpLinks.Way.OtherDoor) Text(stringResource(Res.string.warp_lead_back_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }

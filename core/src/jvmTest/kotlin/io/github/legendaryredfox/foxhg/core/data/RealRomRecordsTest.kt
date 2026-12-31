@@ -906,7 +906,7 @@ class RealRomRecordsTest {
         val usages = MapUsages(project)
         val events = EventFile.load(project).ok().records
         val shown = usages.headers.indices.count { h -> usages.mapOf(h)?.let { m -> usages.of(m).any { it.header == h } } == true }
-        assertTrue(shown in 300..400, "most map headers show a map (355 in this ROM), $shown do")
+        assertTrue(shown in 500..540, "most map headers show a map (519 in this ROM), $shown do")
         var npcs = 0
         var walkable = 0
         maps.indices.forEach { map ->

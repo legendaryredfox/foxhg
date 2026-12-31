@@ -82,6 +82,8 @@ O idioma padrão da interface do aplicativo é o português do Brasil. Também h
   modelo em um navegador com prévias dos que o mapa carrega (340 modelos externos e 222 internos); um modelo que o jogo não mostraria é avisado,
   e um botão faz o mapa carregá-lo com as texturas. Os tiles que barram o jogador embaixo de uma construção são bloqueados ou liberados com um
   clique, com a porta, do jeito que os mapas originais têm.
+- **Portas e saídas:** ponha o warp na porta de uma construção nova, veja onde cada warp chega e se o jogador consegue voltar, e faça a saída
+  voltar para a porta usada, para que várias casas dividam o mesmo interior. Remover um warp renumera os que levam aos seguintes.
 - **Visão geral da matriz:** o mundo inteiro como uma única imagem renderizada.
 
 ### Imagens e som em todo lugar
@@ -323,6 +325,8 @@ and White 2), then Game Boy and Game Boy Advance, but none of those is supported
   previews of those the map loads (340 outdoor and 222 indoor models); a model the game would not show is pointed out, and
   a button makes the map load it, textures included. The tiles that stop the player under a building are blocked or freed with a click, door
   included, the way the original maps have them.
+- **Doors and exits:** put the warp at the door of a new building, see where each warp arrives and whether the player can come back, and make
+  the exit lead back to the door used, so several houses share one interior. Removing a warp renumbers those that lead to the later ones.
 - **Matrix overview:** the whole overworld as one rendered picture.
 
 ### Pictures and sound everywhere

@@ -124,12 +124,22 @@ data class OverworldEvent(
 
 /** A door or exit leading to another map header (12 bytes). */
 data class Warp(val x: Int, val y: Int, val header: Int, val anchor: Int, val height: Long) {
+    /** Whether it leads back to the door the player came in by instead of to a fixed place. */
+    val isLastDoor: Boolean get() = anchor == LAST_DOOR
+
+    /** The same warp leading back to the door the player came in by. */
+    fun toLastDoor(): Warp = copy(header = NO_HEADER, anchor = LAST_DOOR)
+
     internal fun write(b: ByteArray, p: Int) {
         b.putU16(p, x); b.putU16(p + 2, y); b.putU16(p + 4, header); b.putU16(p + 6, anchor); b.putU32(p + 8, height)
     }
 
     companion object {
         const val SIZE = 12
+
+        /** The [anchor] of a warp that leads back to the door the player came in by; its [header] is [NO_HEADER]. */
+        const val LAST_DOOR = 0x100
+        const val NO_HEADER = 0xFFF
 
         /** CSV columns of the warps of one map; `height` is the 32 bit word shown as a signed number. */
         val CSV = RecordCsv(

@@ -11,7 +11,8 @@ data class MapUsage(val header: Int, val matrix: Int, val x: Int, val y: Int)
 
 /**
  * Where each map file is used. A cell has its own header when its matrix stores headers per cell (outdoor areas);
- * otherwise the header whose matrix it is. A map file can be used several times (a house interior copied around).
+ * otherwise it belongs to every header whose matrix it is: all Pokemon Centers share one, each with events of its own.
+ * A map file can be used several times (a house interior copied around).
  */
 class MapUsages(project: RomProject) {
     val headers: List<MapHeader> = (MapHeaderTable.load(project) as? FoxResult.Ok)?.value ?: emptyList()
@@ -20,20 +21,23 @@ class MapUsages(project: RomProject) {
 
     init {
         val matrices = (GameMatrix.load(project) as? FoxResult.Ok)?.value?.records ?: emptyList()
-        val matrixOwner = HashMap<Int, Int>()
-        headers.forEachIndexed { i, h -> matrixOwner.putIfAbsent(h.matrix, i) }
+        val matrixOwners = headers.indices.groupBy { headers[it].matrix }
         matrices.forEachIndexed { mi, m ->
             for (y in 0 until m.height) for (x in 0 until m.width) {
                 val map = m.map(x, y)
                 if (map == GameMatrix.EMPTY) continue
-                val header = m.header(x, y) ?: matrixOwner[mi] ?: continue
-                byMap.getOrPut(map) { ArrayList() } += MapUsage(header, mi, x, y)
-                byHeader.putIfAbsent(header, map)
+                for (header in m.header(x, y)?.let(::listOf) ?: matrixOwners[mi] ?: continue) {
+                    byMap.getOrPut(map) { ArrayList() } += MapUsage(header, mi, x, y)
+                    byHeader.putIfAbsent(header, map)
+                }
             }
         }
     }
 
     fun of(map: Int): List<MapUsage> = byMap[map] ?: emptyList()
+
+    /** Every cell that uses [header], with its map file, in the order of the map files. */
+    fun cellsOf(header: Int): List<Pair<Int, MapUsage>> = byMap.keys.sorted().flatMap { map -> of(map).filter { it.header == header }.map { map to it } }
 
     /** The map file shown for [header]: the first cell that uses the header. Null when no cell does. */
     fun mapOf(header: Int): Int? = byHeader[header]

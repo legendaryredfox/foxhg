@@ -41,6 +41,7 @@ import io.github.legendaryredfox.foxhg.core.data.event.OverworldEvent
 import io.github.legendaryredfox.foxhg.core.data.event.Spawnable
 import io.github.legendaryredfox.foxhg.core.data.event.Trigger
 import io.github.legendaryredfox.foxhg.core.data.event.Warp
+import io.github.legendaryredfox.foxhg.core.data.event.WarpLinks
 import io.github.legendaryredfox.foxhg.core.data.mapheader.MapHeader
 import io.github.legendaryredfox.foxhg.core.data.mapheader.MapHeaderTable
 import io.github.legendaryredfox.foxhg.core.project.RomProject
@@ -59,6 +60,9 @@ class EventLabels(project: RomProject) {
 
     /** Header numbers that load event file [file]. */
     fun usedBy(file: Int): List<Int> = headers.indices.filter { headers[it].eventFile == file }
+
+    /** How the warps of [files] lead to each other. */
+    fun links(files: List<EventFile>) = WarpLinks(headers.map { it.eventFile }, files)
 
     fun label(file: Int): String {
         val users = usedBy(file)
@@ -91,6 +95,7 @@ fun EventEditor(model: RecordEditorModel<EventFile>, labels: EventLabels, modifi
             EventSection("Warps", tr(Res.string.event_doors_and_exits_to_another_map_hea), file.warps, { model.update { f -> f.copy(warps = it) } }, csv = Warp.CSV,
                 summary = { tr(Res.string.event_to_header_x_x_anchor_x, it.header, labels.mapName(it.header), it.anchor) },
                 create = { file.warps.lastOrNull() ?: Warp(0, 0, 0, 0, 0) },
+                onRemove = { i -> model.updateAll { files -> labels.links(files).removed(model.selectedIndex, i) } },
             ) { w, set -> WarpForm(w, labels, set) }
             EventSection(tr(Res.string.script_triggers), tr(Res.string.event_scripts_that_run_when_the_player_s), file.triggers, { model.update { f -> f.copy(triggers = it) } }, csv = Trigger.CSV,
                 summary = { if (it.variable != 0) tr(Res.string.event_script_x_when_var_x_is_x, it.script, it.variable, it.expectedValue) else tr(Res.string.event_script_x, it.script) },
@@ -134,6 +139,7 @@ private fun <T> EventSection(
     create: () -> T,
     leading: (@Composable (T) -> Unit)? = null,
     csv: RecordCsv<T>? = null,
+    onRemove: (Int) -> Unit = { i -> onChange(items.filterIndexed { k, _ -> k != i }) },
     form: @Composable (T, (T) -> Unit) -> Unit,
 ) {
     var open by remember { mutableStateOf<Int?>(null) }
@@ -149,7 +155,7 @@ private fun <T> EventSection(
                 leading?.invoke(item)
                 Text(summary(item), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                 TextButton(onClick = { onChange(items + item); open = items.size }) { Text(stringResource(Res.string.map_duplicate)) }
-                TextButton(onClick = { onChange(items.filterIndexed { k, _ -> k != i }); open = null }) { Text(stringResource(Res.string.learnset_remove)) }
+                TextButton(onClick = { onRemove(i); open = null }) { Text(stringResource(Res.string.learnset_remove)) }
             }
             if (open == i) Column(Modifier.padding(start = 24.dp, bottom = 8.dp)) { form(item) { changed -> onChange(items.toMutableList().also { it[i] = changed }) } }
         }

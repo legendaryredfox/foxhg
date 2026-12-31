@@ -24,7 +24,11 @@ class BuildingTiles(private val project: RomProject, private val scenes: MapScen
     data class Tile(val x: Int, val y: Int, val type: Int?, val blocked: Boolean)
 
     /** The [tiles] a building needs, those outside its map left out, and how many buildings of the original game say so (0: its shape does). */
-    class Under(val tiles: List<Tile>, val examples: Int)
+    class Under(val tiles: List<Tile>, val examples: Int) {
+        /** The tiles of [file] among them that are a way in, or become one when the tiles are blocked: where the building needs its warps. */
+        fun doors(file: MapFile): List<Pair<Int, Int>> =
+            tiles.filter { if (it.type != null) !it.blocked && TileTypes.info(it.type).passage else TileTypes.info(file.type(it.x, it.y)).passage }.map { it.x to it.y }
+    }
 
     private class Original(val outdoor: Boolean, val permissions: ByteArray, val buildings: List<Building>)
 
