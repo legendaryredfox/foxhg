@@ -697,6 +697,8 @@
     <string name="building_none">Nenhuma.</string>
     <string name="building_close_models">Fechar modelos</string>
     <string name="building_browse_models">Procurar modelos</string>
+    <string name="building_export_model">Exportar este modelo (.glb)</string>
+    <string name="building_export_empty">Este modelo não tem nada para exportar</string>
     <string name="building_model">Modelo</string>
     <string name="building_z">Z</string>
     <string name="building_rotation_x">Rotação X (°)</string>

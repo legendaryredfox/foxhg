@@ -195,15 +195,20 @@ class MapEditorModel(private val project: RomProject, private val switches: Buil
     var camera by mutableStateOf(Camera3d())
 
     /** Writes the 3D scene of map file [map] to [target] as a `.glb` and says what happened. */
-    fun exportGlb(map: Int, target: java.nio.file.Path): String {
-        val bytes = pictures.glb(map, maps.records.getOrNull(map)?.buildings ?: emptyList()) ?: return tr(Res.string.map3d_view_no_scene)
-        return try {
+    fun exportGlb(map: Int, target: java.nio.file.Path): String =
+        pictures.glb(map, maps.records.getOrNull(map)?.buildings ?: emptyList())?.let { write(it, target) } ?: tr(Res.string.map3d_view_no_scene)
+
+    /** Writes building model [modelId] of map file [map] alone to [target] as a `.glb` and says what happened. */
+    fun exportModelGlb(map: Int, modelId: Int, target: java.nio.file.Path): String =
+        pictures.modelGlb(map, modelId)?.let { write(it, target) } ?: tr(Res.string.building_export_empty)
+
+    private fun write(bytes: ByteArray, target: java.nio.file.Path): String =
+        try {
             java.nio.file.Files.write(target, bytes)
             tr(Res.string.app_wrote_x, target.fileName)
         } catch (e: java.io.IOException) {
             tr(Res.string.app_cannot_write_x_x, target.fileName, e.message)
         }
-    }
 
     private fun buildings(): List<Building> = maps.selected?.buildings ?: emptyList()
 

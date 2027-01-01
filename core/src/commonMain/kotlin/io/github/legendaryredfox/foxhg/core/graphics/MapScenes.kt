@@ -104,6 +104,9 @@ class MapScenes(private val project: RomProject) {
         return base + buildingsOf(map, buildings)
     }
 
+    /** Building model [modelId] of map [map] alone, unscaled around its own origin, with the textures it has there; null if there is nothing to see. */
+    fun modelMeshes(map: Int, modelId: Int): List<Mesh3d>? = buildingMeshesOf(key(areas.ofMap(map), modelId)).takeIf { it.isNotEmpty() }
+
     /** Building [b] as it stands on map file [map], in tiles around the map's centre. */
     internal fun buildingMeshes(map: Int, b: Building): List<Mesh3d> = buildingsOf(map, listOf(b))
 

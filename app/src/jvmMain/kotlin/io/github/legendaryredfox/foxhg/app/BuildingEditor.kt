@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.awt.FileDialog
 import kotlin.math.round
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -94,14 +95,23 @@ fun BuildingCard(model: MapEditorModel, map: MapFile, under: BuildingTiles.Under
         if (selected != null) {
             val b = map.buildings[selected]
             var browsing by remember(selected) { mutableStateOf(false) }
+            var exported: String? by remember(index, b.modelId) { mutableStateOf(null) }
             FieldFlow {
                 BuildingPreview(model, index, b.modelId.toInt(), 72)
                 OutlinedButton(onClick = { browsing = !browsing }, modifier = Modifier.testTag("browse-models")) { Text(if (browsing) stringResource(Res.string.building_close_models) else stringResource(Res.string.building_browse_models)) }
+                OutlinedButton(
+                    onClick = {
+                        val target = pickFile(tr(Res.string.building_export_model), FileDialog.SAVE, ".glb") ?: return@OutlinedButton
+                        exported = model.exportModelGlb(index, b.modelId.toInt(), target)
+                    },
+                    modifier = Modifier.testTag("export-building"),
+                ) { Text(stringResource(Res.string.building_export_model)) }
                 NumberField(stringResource(Res.string.building_model), b.modelId.toInt(), 0..maxOf(1, names.size - 1), { v -> model.updateBuilding(selected) { it.copy(modelId = v.toLong()) } }, Modifier.width(100.dp))
                 DecimalField(stringResource(Res.string.headbutt_x), b.x.value, -512.0..512.0, { v -> model.updateBuilding(selected) { it.copy(x = FixedPos.of(v)) } })
                 DecimalField(stringResource(Res.string.town_map_height), b.y.value, -512.0..512.0, { v -> model.updateBuilding(selected) { it.copy(y = FixedPos.of(v)) } })
                 DecimalField(stringResource(Res.string.building_z), b.z.value, -512.0..512.0, { v -> model.updateBuilding(selected) { it.copy(z = FixedPos.of(v)) } })
             }
+            exported?.let { Text(it, Modifier.testTag("export-building-status"), style = MaterialTheme.typography.bodySmall) }
             if (loaded != null && b.modelId.toInt() !in loaded) {
                 Text(stringResource(Res.string.building_not_loaded_x, b.modelId), Modifier.testTag("model-not-loaded"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 OutlinedButton(onClick = { model.loadModel(index, b.modelId.toInt()) }, modifier = Modifier.testTag("load-model")) { Text(stringResource(Res.string.building_load_model)) }

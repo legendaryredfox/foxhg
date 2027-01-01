@@ -2,6 +2,7 @@ package io.github.legendaryredfox.foxhg.app
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -165,6 +166,20 @@ class MapBuildingsUiEndToEndTest {
         waitForIdle()
         assertEquals(before, loaded(), "one undo takes the list and the textures back")
         assertEquals(other.toLong(), buildings(project)[2].modelId, "and leaves the building")
+    }
+
+    @Test
+    fun theModelOfTheSelectedBuildingIsExportedAlone() = withHeartGoldApp(height = 1100) { model, project ->
+        val target = tempDir("foxhg-glb").resolve("house.glb")
+        val name = io.github.legendaryredfox.foxhg.core.graphics.MapScenes(project).buildingModelName(0, buildings(project)[0].modelId.toInt())!!
+        open("Maps")
+        tap(onNodeWithTag("building:0"))
+        withChoosers(file = { _, _, extension -> assertEquals(".glb", extension); target }) { tap(onNodeWithTag("export-building")) }
+        onNodeWithTag("export-building-status").assertTextEquals("Wrote house.glb")
+        val text = java.nio.file.Files.readAllBytes(target).decodeToString()
+        assertTrue(text.startsWith("glTF") && "\"$name\"" in text, "the node has the name of the model")
+        assertTrue("terrain" !in text && "building 1" !in text, "and nothing else of the map is in the file")
+        assertTrue(!model.canUndo, "an export changes nothing")
     }
 
     @Test

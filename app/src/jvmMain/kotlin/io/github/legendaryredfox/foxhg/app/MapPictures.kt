@@ -33,6 +33,7 @@ import io.github.legendaryredfox.foxhg.core.data.map.Building
 import io.github.legendaryredfox.foxhg.core.graphics.BuildingTiles
 import io.github.legendaryredfox.foxhg.core.graphics.Camera3d
 import io.github.legendaryredfox.foxhg.core.graphics.GlbWriter
+import io.github.legendaryredfox.foxhg.core.graphics.RgbaImage
 import io.github.legendaryredfox.foxhg.core.graphics.Render3d
 import io.github.legendaryredfox.foxhg.core.graphics.MapScenes
 import io.github.legendaryredfox.foxhg.core.project.RomProject
@@ -128,10 +129,16 @@ class MapPictures(project: RomProject) {
 
     /** The scene of map file [index] as a `.glb` file: terrain and [buildings] as they are now; null when the map has no scene. */
     fun glb(index: Int, buildings: List<Building>): ByteArray? = synchronized(lock) { scenes.scene(index, buildings) }?.let { scene ->
-        GlbWriter.write(scene, { tag -> buildings.getOrNull(tag)?.let { "building ${tag + 1} (model ${it.modelId})" } ?: "terrain" }) { image ->
-            val picture = BufferedImage(image.width, image.height, BufferedImage.TYPE_INT_ARGB).also { it.setRGB(0, 0, image.width, image.height, image.argb, 0, image.width) }
-            ByteArrayOutputStream().also { ImageIO.write(picture, "png", it) }.toByteArray()
-        }
+        GlbWriter.write(scene, { tag -> buildings.getOrNull(tag)?.let { "building ${tag + 1} (model ${it.modelId})" } ?: "terrain" }, ::png)
+    }
+
+    /** Building model [modelId] of map file [index] alone as a `.glb` file, with the textures it has there; null when there is nothing to see. */
+    fun modelGlb(index: Int, modelId: Int): ByteArray? = synchronized(lock) { scenes.modelMeshes(index, modelId)?.let { it to scenes.buildingModelName(index, modelId) } }
+        ?.let { (meshes, name) -> GlbWriter.write(meshes, { name ?: "model $modelId" }, ::png) }
+
+    private fun png(image: RgbaImage): ByteArray {
+        val picture = BufferedImage(image.width, image.height, BufferedImage.TYPE_INT_ARGB).also { it.setRGB(0, 0, image.width, image.height, image.argb, 0, image.width) }
+        return ByteArrayOutputStream().also { ImageIO.write(picture, "png", it) }.toByteArray()
     }
 
     /** A rendered view with the data to find what is under a pixel. */

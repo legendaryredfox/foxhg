@@ -647,6 +647,7 @@ egg moves `a/2/2/9`, moves `a/0/1/1`, items `a/0/1/7`, scripts `a/0/1/2`, events
 - Export (`GlbWriter`): the same scene as a binary glTF 2.0 file, one unit per tile, y up. The DS texture coordinates start at the top left like
   glTF's, so only the division by the texture size is needed. Repeat and flip become the wrap modes 10497 (repeat), 33648 (mirrored) and 33071
   (clamp). Triangles without area (strips have them) are dropped. The Khronos glTF validator finds no errors or warnings in maps 0, 1 and 300.
+  A building model alone is one node at the origin, unscaled, named like the model, with the textures of the area's building set.
 
 ## Pokémon pictures
 

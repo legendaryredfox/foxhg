@@ -2,6 +2,7 @@ package io.github.legendaryredfox.foxhg.core.data
 
 import io.github.legendaryredfox.foxhg.core.FoxResult
 import io.github.legendaryredfox.foxhg.core.TestRoms
+import io.github.legendaryredfox.foxhg.core.data.map.Building
 import io.github.legendaryredfox.foxhg.core.graphics.GlbWriter
 import io.github.legendaryredfox.foxhg.core.graphics.MapScenes
 import io.github.legendaryredfox.foxhg.core.graphics.Mesh3d
@@ -102,6 +103,24 @@ class GlbWriterRealRomTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun aBuildingModelAloneIsOneNodeAtTheOriginWithTheTrianglesItHasOnTheMap() = withScenes { scenes ->
+        for (map in listOf(0, 1)) for (id in scenes.maps[map].buildings.map { it.modelId.toInt() }.distinct()) {
+            val b = scenes.maps[map].buildings.indexOfFirst { it.modelId.toInt() == id }
+            val meshes = scenes.modelMeshes(map, id) ?: continue
+            val glb = Glb(GlbWriter.write(meshes, { "alone" }, ::png))
+            val node = glb.list("nodes").single()
+            assertEquals(listOf(0f, 0f, 0f), node["translation"]!!.jsonArray.map { it.jsonPrimitive.float }, "model $id")
+            val standing = scenes.scene(map)!!.filter { it.tag == b }
+            assertEquals(standing.map { it.image }, meshes.map { it.image }, "model $id has the textures of the map")
+            val building = scenes.maps[map].buildings[b]
+            if (listOf(building.scaleX, building.scaleY, building.scaleZ).all { Building.factor(it) == 1.0 }) {
+                assertEquals(standing.flatMap(::corners), meshes.flatMap(::corners), "model $id")
+            }
+        }
+        assertEquals(null, scenes.modelMeshes(0, scenes.buildingModelCount(0)), "there is no such model")
     }
 
     @Test

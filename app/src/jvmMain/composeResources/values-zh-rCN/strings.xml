@@ -693,6 +693,8 @@
     <string name="building_none">无。</string>
     <string name="building_close_models">关闭模型</string>
     <string name="building_browse_models">浏览模型</string>
+    <string name="building_export_model">导出此模型 (.glb)</string>
+    <string name="building_export_empty">此模型没有可导出的内容</string>
     <string name="building_model">模型</string>
     <string name="building_z">Z</string>
     <string name="building_rotation_x">旋转X（°）</string>
