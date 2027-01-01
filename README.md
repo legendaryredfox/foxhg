@@ -84,6 +84,8 @@ O idioma padrão da interface do aplicativo é o português do Brasil. Também h
   clique, com a porta, do jeito que os mapas originais têm.
 - **Portas e saídas:** ponha o warp na porta de uma construção nova, veja onde cada warp chega e se o jogador consegue voltar, e faça a saída
   voltar para a porta usada, para que várias casas dividam o mesmo interior. Remover um warp renumera os que levam aos seguintes.
+- **Mapas novos:** dê a uma porta um interior próprio com um clique: uma cópia do interior atual com eventos, scripts, texto, matriz e
+  arquivos de mapa próprios, com a saída de volta para essa porta. O editor de cabeçalhos copia qualquer mapa que não seja parte do mundo aberto.
 - **Visão geral da matriz:** o mundo inteiro como uma única imagem renderizada.
 
 ### Imagens e som em todo lugar
@@ -327,6 +329,8 @@ and White 2), then Game Boy and Game Boy Advance, but none of those is supported
   included, the way the original maps have them.
 - **Doors and exits:** put the warp at the door of a new building, see where each warp arrives and whether the player can come back, and make
   the exit lead back to the door used, so several houses share one interior. Removing a warp renumbers those that lead to the later ones.
+- **New maps:** give a door an interior of its own with one click: a copy of the one it leads to, with its own events, scripts, text, matrix and
+  map files, and the exit leading back to that door. The Map headers editor copies any map that is not a part of the overworld.
 - **Matrix overview:** the whole overworld as one rendered picture.
 
 ### Pictures and sound everywhere

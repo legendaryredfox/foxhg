@@ -44,7 +44,7 @@ class WarpLinks(private val eventFiles: List<Int>, private val files: List<Event
         if (arrival.isLastDoor) return Way.Both
         if (arrival.header != header) return Way.OneWay(arrival.header)
         val out = own.getOrNull(arrival.anchor)
-        return if (out != null && abs(out.x - warp.x) + abs(out.y - warp.y) <= WIDE_DOOR) Way.Both else Way.OtherDoor(arrival.anchor)
+        return if (out != null && out.isNextTo(warp)) Way.Both else Way.OtherDoor(arrival.anchor)
     }
 
     /** The event files with the warp that [warp] arrives at changed by [change]; the same list when it arrives nowhere. */
@@ -70,10 +70,29 @@ class WarpLinks(private val eventFiles: List<Int>, private val files: List<Event
         }
     }
 
-    private fun leadsTo(warp: Warp, file: Int) = !warp.isLastDoor && eventFiles.getOrNull(warp.header) == file
-
-    private companion object {
-        /** Warps this close to each other belong to one door. */
-        const val WIDE_DOOR = 2
+    /**
+     * The other doors that lead to the place warp [index] of map header [header] arrives at, each a header and the number of its warp: with any
+     * of them the interior is shared.
+     */
+    fun otherDoors(header: Int, index: Int): List<Pair<Int, Int>> {
+        val own = warpsOf(header) ?: return emptyList()
+        val warp = own.getOrNull(index)?.takeIf { !it.isLastDoor && it.header != header } ?: return emptyList()
+        val there = warpsOf(warp.header) ?: return emptyList()
+        val arrival = there.getOrNull(warp.anchor) ?: return emptyList()
+        return eventFiles.indices.flatMap { h ->
+            val warps = files.getOrNull(eventFiles[h])?.warps ?: emptyList()
+            warps.indices.filter { i ->
+                val w = warps[i]
+                w.header == warp.header && !w.isLastDoor && !(h == header && w.isNextTo(warp)) && there.getOrNull(w.anchor)?.isNextTo(arrival) == true
+            }.map { h to it }
+        }
     }
+
+    private fun leadsTo(warp: Warp, file: Int) = !warp.isLastDoor && eventFiles.getOrNull(warp.header) == file
 }
+
+/** Warps this close to each other belong to one door. */
+private const val WIDE_DOOR = 2
+
+/** Whether the two are on the tiles of one door. */
+internal fun Warp.isNextTo(other: Warp): Boolean = abs(x - other.x) + abs(y - other.y) <= WIDE_DOOR

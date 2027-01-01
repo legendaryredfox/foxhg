@@ -44,6 +44,15 @@ class RecordEditorModel<T>(
         if (selectedIndex !in 0 until recordCount) selectedIndex = 0
     }
 
+    /** Reads the records again after something else wrote them; the selection stays. */
+    fun reload() {
+        when (val loaded = NarcRecords.load(project, spec)) {
+            is FoxResult.Ok -> table = loaded.value
+            is FoxResult.Err -> loadError = loaded.text()
+        }
+        version++
+    }
+
     val recordCount: Int get() = table?.records?.size ?: 0
 
     val records: List<T>

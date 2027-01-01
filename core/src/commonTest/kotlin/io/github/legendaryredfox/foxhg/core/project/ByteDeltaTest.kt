@@ -1,5 +1,6 @@
 package io.github.legendaryredfox.foxhg.core.project
 
+import io.github.legendaryredfox.foxhg.core.narc.Narc
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -50,5 +51,33 @@ class ByteDeltaTest {
         val delta = check(old, new)
         assertEquals(2, delta.hunks.size)
         assertTrue(delta.size < 300, "took ${delta.size}")
+    }
+
+    @Test
+    fun filesPutIntoANarcCostWhatTheyHoldAndNotTheArchive() {
+        val random = Random(4)
+        val files = List(200) { random.nextBytes(random.nextInt(100, 4000)) }
+        val old = Narc(files).toBytes()
+        val added = List(6) { random.nextBytes(1000) }
+        assertTrue(check(old, Narc(files + added).toBytes()).size < 6 * 1000 + 1500)
+        assertTrue(check(Narc(files + added).toBytes(), old).size < 6 * 1000 + 1500, "and taken out again")
+        // Another file changed in the same step.
+        val changed = files.toMutableList().also { it[50] = random.nextBytes(it[50].size) }
+        assertTrue(check(old, Narc(changed + added).toBytes()).size < 6 * 1000 + 10_000)
+    }
+
+    @Test
+    fun bigContentsWithPartsThatMovedGoBothWays() {
+        val random = Random(5)
+        repeat(60) {
+            val old = random.nextBytes(random.nextInt(50_000, 120_000)).also { b -> if (it % 3 == 0) b.fill(0, 20_000, 40_000) }
+            var new = old.copyOf()
+            repeat(random.nextInt(1, 5)) {
+                val from = random.nextInt(0, new.size)
+                val to = minOf(new.size, from + random.nextInt(0, 100))
+                new = new.copyOfRange(0, from) + random.nextBytes(random.nextInt(0, 100)) + new.copyOfRange(to, new.size)
+            }
+            check(old, new)
+        }
     }
 }

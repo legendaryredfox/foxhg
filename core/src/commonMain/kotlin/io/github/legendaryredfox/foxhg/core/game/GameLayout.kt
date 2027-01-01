@@ -74,6 +74,9 @@ interface GameLayout {
 
     val matrices: String
 
+    /** With the dynamic headers patch: one 24-byte file per map header. The original three files are not used by the game. */
+    val mapHeaderFiles: String
+
     val scripts: String
 
     val events: String

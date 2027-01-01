@@ -640,6 +640,11 @@
     <string name="map_header_battle_background">Battle background</string>
     <string name="map_header_follower_mode">Follower mode</string>
     <string name="map_header_permissions">Permissions</string>
+    <string name="map_add_title">Add a map</string>
+    <string name="map_add_subtitle">A copy of the selected map at the end of the list, with its own events, scripts, text, matrix and map files. Wild Pokémon, area, music and script flags stay the same as in the original. The first time, the map headers move into files (the toolbox patch Map headers in files).</string>
+    <string name="map_add_button">Copy this map</string>
+    <string name="map_added_x">Added map header %1$d. Lead a warp to it to reach it. Ctrl+Z undoes it.</string>
+    <string name="map_add_failed_x">Could not add the map: %1$s</string>
     <string name="map_header_what_the_player_may_do_on_this_map">What the player may do on this map</string>
     <string name="matrix_x_x">%1$s × %2$s</string>
     <string name="matrix_overview">Overview</string>
@@ -729,6 +734,10 @@
     <string name="warp_lead_back_here">Exit leads back here only</string>
     <string name="warp_show_arrival">Show the other side</string>
     <string name="warp_lead_back_note">Leading back to the door used lets several buildings share one interior. Leading back here only takes the exit away from the door it belongs to now.</string>
+    <string name="warp_own_interior">Give this door its own interior</string>
+    <string name="warp_own_interior_note">Another door leads into the same interior. This copies it for this door: rooms, events, scripts and text can then be changed without touching the other one.</string>
+    <string name="warp_own_interior_done_x">This door now leads to map header %1$s, a copy of the interior.</string>
+    <string name="warp_own_interior_shared_x">Its other exits still lead to maps of the first interior: %1$s. Go there with Show the other side, select such an exit and give it its own interior too.</string>
     <plurals name="plural_area">
         <item quantity="one">%1$d area</item>
         <item quantity="other">%1$d areas</item>
@@ -1768,4 +1777,8 @@
     <string name="err_texture_set_full">The texture file of the area has no room for more</string>
     <string name="err_model_no_textures">No textures were found for building model %1$s</string>
     <string name="err_area_models_full">An area can load at most %1$s building models</string>
+    <string name="err_map_none_to_copy">There is no map header %1$s to copy (0 to %2$s)</string>
+    <string name="err_map_headers_full">There can be at most %1$s map headers</string>
+    <string name="err_map_part_of_larger">This map is a part of a larger one and cannot be copied alone</string>
+    <string name="err_warp_no_interior">This warp does not lead into another map</string>
 </resources>

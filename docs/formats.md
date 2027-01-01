@@ -297,8 +297,14 @@ and `scripts/boot-test.sh`, 2400 frames). Nothing was tried in game past the int
 - **Script command table repoint**: the count (0x355 = 853, ARM9 0xFAC90) and table (0xFAD00) pointers live at ARM9 0x400E0 and 0x400E4. The table is
   copied to the synthetic overlay at 0x200 as `"COUN"`, count, `"TABL"`, table, and the pointers set to 0x023C8000 + 0x204 and + 0x20C. No command is added.
 - **Disable texture animations**: u16 at offset 4 of every `a/0/4/2` file set to 0xFFFF.
-- Not ported yet: dynamic headers (moves the header table to `a/0/5/0`; the Map headers editor reads the ARM9 table only), Sentence Case names,
-  Standardize items.
+- **Dynamic headers** ("Map headers in files"): the 20 bytes at ARM9 0x3B268, a function that only checked `header < 540`, become a loader: it reads
+  file `header` of `a/0/5/0` (0x02007524, NARC number 0x32), frees it again (0x0201AB0C) and leaves its address in r3. The 27 functions
+  after it that read one field multiplied the number by 24 and added the table's address; now they take r3, and their 27 address words hold only the place
+  of the field. No other word of the ARM9 points at the table. The three original files of `a/0/5/0` are not used by the game and become one file of 24 bytes
+  per header. A ROM patched by DSPRE is recognised by the `00 B5` at 0x3B268, and its headers are read and written in the files.
+  Seen in game: a town, a house and a map with number 540. **[UNVERIFIED]**: the radio's Pokemon Talk goes through all 540 headers at once, which is now
+  540 file reads.
+- Not ported yet: Sentence Case names, Standardize items.
 
 ## Trainer battle messages (`a/0/5/7`, `a/1/3/1`, bank 728)
 
@@ -346,8 +352,7 @@ HeartGold English, confirmed on the real ROM (`RealRomTrainerMessagesTest`); lay
 - 24 bytes each: wild encounter file (0xFF none), area data, packed world-map coordinates (u16), matrix, script, level
   script, text archive, day music, night music, event file (u16 each), location-name index (byte, into message bank 279),
   area properties (byte), 32 packed flag bits (weather, camera, battle background, ...). Layout from DSPRE's `HeaderHGSS`.
-- The table is in the **decompressed** ARM9. In English HeartGold header 0 is at `0xF6BE0` (24 bytes after the offset DSPRE
-  quotes, because DSPRE's image differs by one entry); there are **540** headers, 135 with encounters, all encounter ids
+- The table is in the **decompressed** ARM9. In English HeartGold header 0 is at `0xF6BE0`, as in DSPRE; there are **540** headers, 135 with encounters, all encounter ids
   below 142. **[UNVERIFIED]** for SoulSilver (assumed to be the same `0xF6BE0`, as in DSPRE).
 - Packed fields (from DSPRE's `HeaderHGSS`, all 32+16+8 bits covered so a header round-trips exactly): coordinate word =
   4 unknown bits, world-map X (6), Y (6); area-properties byte = area icon (low 4) and Mom's-call intro (high 4); flag word
@@ -356,6 +361,12 @@ HeartGold English, confirmed on the real ROM (`RealRomTrainerMessagesTest`); lay
   calls, radio. Confirmed on Route 29: Fly allowed, Escape Rope not; 170 maps allow the bicycle and 92 allow Fly.
   **[UNVERIFIED]**: the world-map X/Y of Route 29 decodes as (0, 0), so those two fields may not be where the player's
   position is stored for HGSS; treat them as raw.
+- With the dynamic headers patch (see the toolbox patches) the headers are files of `a/0/5/0` instead and there can be more, up to 4095 (a warp to
+  0xFFF is the door last used).
+- A new map (`NewMap`) is a header after the last with copies of the event file, script file, level script, text archive, matrix and map files of
+  another one. Two archives have one file per header and get one more: `a/2/5/2` and `a/2/5/3`. Only matrices 0 and 212 name a header per cell; a map
+  on them is a part of a larger one and is not copied. The game's own lists of maps do not grow: a copied Pokemon Center is not one for the
+  25 entry list of Pokemon Centers in the ARM9, and the Pokegear map markings refuse maps from 540 on.
 - Writing: `MapHeaderTable.write` patches the table into the decompressed ARM9 and stores it with `RomProject.writeArm9`;
   a ROM with edited headers (ARM9 recompressed) boots to the vanilla intro frame.
 
@@ -429,7 +440,8 @@ egg moves `a/2/2/9`, moves `a/0/1/1`, items `a/0/1/7`, scripts `a/0/1/2`, events
   renumbers what leads to the later ones. Of the 1317 warps, 1308 lead to a warp that exists, and nearly all of those can be taken back.
   The other nine have header 4095 (0x0FFF) and anchor 0x100: back to the door the player came in by (the game notes it on
   arrival at such a warp), which lets several buildings share one interior. Seen in the game: a second house with the interior
-  of the first, both doors lead in and out. The height is 0 in every warp.
+  of the first, both doors lead in and out; and with an interior of its own (`OwnInterior`, map header 540), while the first house keeps the
+  original one. The height is 0 in every warp.
 - Headers whose matrix has no headers of its own can share it (24 Pokemon Center headers have one matrix), each with its own
   event file. Overworld types seen: 0 normal (2260), 1 trainer (403), 4 (3), 7 (1); none of type 3.
 
@@ -651,7 +663,7 @@ egg moves `a/2/2/9`, moves `a/0/1/1`, items `a/0/1/7`, scripts `a/0/1/2`, events
 
 ## Project folder: history.bin
 
-- `FHGH`, u32 version 2, u32 states, u32 undo steps, u32 redo steps. A target is u8 kind (0 file, 1 ARM9, 2 overlay, 3 banner) and the
+- `FHGH`, u32 version 3, u32 states, u32 undo steps, u32 redo steps. A target is u8 kind (0 file, 1 ARM9, 2 overlay, 3 banner) and the
   path (u16 length + UTF-8) or the overlay id (u32).
 - States, one per target the steps touch: target, u8 edited, u32 CRC-32 of its content when saved, u32 CRC-32 of the ROM's own content.
 - Then every undo step (oldest first) and every redo step (next redo last): u32 changes, each a target, u8 flags (bit 0 it was an edit
@@ -659,7 +671,8 @@ egg moves `a/2/2/9`, moves `a/0/1/1`, items `a/0/1/7`, scripts `a/0/1/2`, events
 - Last a u32 CRC-32 of everything before it.
 - Steps hold the changed ranges, not the files (a painted tile of the 19,536,660-byte map archive is a range of a byte or two), so they only fit the
   exact contents they were made for: the history is dropped when any state differs, when the file is damaged and when it is version 1
-  (whole files, written up to 0.7.0). The edits of the project are not in this file. The journal keeps at most 200 steps and 64 MB, in memory
+  (whole files, written up to 0.7.0). Offsets count in the content before the step, and since version 3 any range can change the size (in version 2 only
+  the last one), so files added to a NARC, which move everything after its file table by 8 bytes each, cost only what they hold. The edits of the project are not in this file. The journal keeps at most 200 steps and 64 MB, in memory
   and here. Written when the project is saved explicitly or closed; deleted when the history is empty.
 
 ## BDHC (walking surface, last section of a map file)

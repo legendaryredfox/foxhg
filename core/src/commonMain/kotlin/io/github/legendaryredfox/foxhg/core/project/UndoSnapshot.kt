@@ -77,7 +77,9 @@ class UndoSnapshot(val undo: List<List<UndoChange>>, val redo: List<List<UndoCha
     }
 
     companion object {
-        private const val VERSION = 2L
+        /** Since 3 any hunk can change the size and not only the last one; 2 reads the same. */
+        private const val VERSION = 3L
+        private const val OLDEST_VERSION = 2L
 
         fun parse(b: ByteArray): FoxResult<UndoSnapshot> = try {
             read(b)
@@ -90,7 +92,7 @@ class UndoSnapshot(val undo: List<List<UndoChange>>, val redo: List<List<UndoCha
         private fun read(b: ByteArray): FoxResult<UndoSnapshot> {
             if (b.size < 24 || b.decodeToString(0, 4) != "FHGH") return FoxResult.Err("Not an undo history file")
             // Version 1 held whole files; its history is dropped, the edits of the project are not in this file.
-            if (b.u32(4) != VERSION) return FoxResult.Err("Unknown undo history version ${b.u32(4)}")
+            if (b.u32(4) !in OLDEST_VERSION..VERSION) return FoxResult.Err("Unknown undo history version ${b.u32(4)}")
             if (Crc32.compute(b, 0, b.size - 4) != b.u32(b.size - 4)) return FoxResult.Err("history.bin is damaged")
             val stateCount = b.u32(8).toInt()
             val undoCount = b.u32(12).toInt()

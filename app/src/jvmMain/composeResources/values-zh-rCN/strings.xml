@@ -636,6 +636,11 @@
     <string name="map_header_battle_background">战斗背景</string>
     <string name="map_header_follower_mode">跟随模式</string>
     <string name="map_header_permissions">权限</string>
+    <string name="map_add_title">添加地图</string>
+    <string name="map_add_subtitle">在列表末尾添加所选地图的副本，拥有自己的事件、脚本、文本、矩阵和地图文件。野生宝可梦、区域、音乐和脚本标志与原地图相同。首次添加时，地图头会移到文件中（工具箱补丁 Map headers in files）。</string>
+    <string name="map_add_button">复制此地图</string>
+    <string name="map_added_x">已添加地图头 %1$d。让一个传送点通往它即可到达。Ctrl+Z 可撤销。</string>
+    <string name="map_add_failed_x">无法添加地图：%1$s</string>
     <string name="map_header_what_the_player_may_do_on_this_map">玩家在此地图上可以做什么</string>
     <string name="matrix_x_x">%1$s × %2$s</string>
     <string name="matrix_overview">总览</string>
@@ -725,6 +730,10 @@
     <string name="warp_lead_back_here">出口只返回这里</string>
     <string name="warp_show_arrival">显示另一侧</string>
     <string name="warp_lead_back_note">返回进来时的门可以让多个建筑共用一个室内。只返回这里会使该出口不再属于它现在的门。</string>
+    <string name="warp_own_interior">为这扇门创建独立的室内</string>
+    <string name="warp_own_interior_note">另一扇门也通往同一个室内。此操作会为这扇门复制一份：之后修改房间、事件、脚本和文本都不会影响另一个。</string>
+    <string name="warp_own_interior_done_x">这扇门现在通往地图头 %1$s，即该室内的副本。</string>
+    <string name="warp_own_interior_shared_x">它的其他出口仍通往原室内的地图：%1$s。用“显示另一侧”前往那里，选择这样的出口，也为它创建独立的室内。</string>
     <plurals name="plural_area">
         <item quantity="other">%1$d 个区域</item>
     </plurals>
@@ -1748,4 +1757,8 @@
     <string name="err_texture_set_full">该区域的纹理文件已没有空间</string>
     <string name="err_model_no_textures">未找到建筑模型 %1$s 的纹理</string>
     <string name="err_area_models_full">一个区域最多可加载 %1$s 个建筑模型</string>
+    <string name="err_map_none_to_copy">没有可复制的地图头 %1$s（0 到 %2$s）</string>
+    <string name="err_map_headers_full">最多可以有 %1$s 个地图头</string>
+    <string name="err_map_part_of_larger">此地图是更大地图的一部分，不能单独复制</string>
+    <string name="err_warp_no_interior">此传送点不通往其他地图</string>
 </resources>

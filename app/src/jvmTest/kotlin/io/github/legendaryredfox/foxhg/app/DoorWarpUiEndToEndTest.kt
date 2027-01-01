@@ -2,6 +2,7 @@ package io.github.legendaryredfox.foxhg.app
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -82,5 +83,48 @@ class DoorWarpUiEndToEndTest {
 
         tap(onNodeWithText("Remove"))
         assertEquals(before[inside].warps.size - 1, events(project)[inside].warps.size)
+    }
+
+    @Test
+    fun aDoorThatSharesAnInteriorGetsOneOfItsOwn() = withHeartGoldApp(height = 1500) { model, project ->
+        val before = events(project)
+        val usages = MapUsages(project)
+        val town = usages.of(0).first().header
+        val file = usages.headers[town].eventFile
+        open("Maps")
+        tap(onNodeWithTag("chip:Edit events"))
+        tap(onNodeWithText("Add warp"))
+        val last = before[file].warps.last()
+        val new = usages.headers.size
+        tap(onNodeWithTag("warp-own-interior"))
+        onNodeWithTag("own-interior-note").performScrollTo().assertTextContains("This door now leads to map header $new, a copy of the interior.", substring = true)
+        onNodeWithTag("warp-way").assertTextEquals("The player can come back the same way.")
+        assertEquals(0, onAllNodesWithTag("warp-own-interior").fetchSemanticsNodes().size, "it shares nothing now")
+        val after = MapUsages(project)
+        assertEquals(new + 1, after.headers.size)
+        assertEquals(before[file].warps + events(project)[file].warps.last().also { assertEquals(new to last.anchor, it.header to it.anchor) }, events(project)[file].warps)
+        assertEquals(town to before[file].warps.size, events(project)[after.headers[new].eventFile].warps[last.anchor].let { it.header to it.anchor })
+
+        tap(onNodeWithTag("warp-show"))
+        waitForIdle()
+        onNodeWithTag("warp-way").performScrollTo().assertTextEquals("The player can come back the same way.")
+        model.undo()
+        waitForIdle()
+        assertEquals(new, MapUsages(project).headers.size, "one step back")
+    }
+
+    @Test
+    fun aMapIsCopiedInTheMapHeadersEditor() = withHeartGoldApp(height = 1500) { model, project ->
+        val headers = MapUsages(project).headers
+        model.selectionMemory[EditorKind.HEADERS] = 106
+        open("Map headers")
+        tap(onNodeWithTag("add-map"))
+        onNodeWithTag("add-map-note").performScrollTo().assertTextContains("Added map header ${headers.size}.", substring = true)
+        val after = MapUsages(project).headers
+        assertEquals(headers.size + 1, after.size)
+        assertEquals(headers[106].copy(matrix = after.last().matrix, eventFile = after.last().eventFile, script = after.last().script, levelScript = after.last().levelScript, textArchive = after.last().textArchive), after.last())
+        model.undo()
+        waitForIdle()
+        assertEquals(headers, MapUsages(project).headers)
     }
 }

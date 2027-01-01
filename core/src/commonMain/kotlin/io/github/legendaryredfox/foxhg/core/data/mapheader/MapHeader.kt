@@ -4,6 +4,7 @@ import io.github.legendaryredfox.foxhg.core.FoxResult
 import io.github.legendaryredfox.foxhg.core.arm9.Arm9
 import io.github.legendaryredfox.foxhg.core.data.csv.CsvColumn
 import io.github.legendaryredfox.foxhg.core.data.csv.RecordCsv
+import io.github.legendaryredfox.foxhg.core.narc.Narc
 import io.github.legendaryredfox.foxhg.core.nds.Game
 import io.github.legendaryredfox.foxhg.core.project.RomProject
 import io.github.legendaryredfox.foxhg.core.putU16
@@ -151,7 +152,10 @@ data class MapHeader(
     }
 }
 
-/** Reads the map header table from the (decompressed) ARM9. Read-only: writing needs ARM9 replacement. */
+/**
+ * The map headers: a table in the (decompressed) ARM9, or with the patch `DsprePatches.dynamicHeaders` one file each in
+ * [io.github.legendaryredfox.foxhg.core.game.GameLayout.mapHeaderFiles], where there can be more of them. A ROM that DSPRE patched is read the same way.
+ */
 object MapHeaderTable {
     /** Number of headers in the English HeartGold/SoulSilver table (the entries after it are not headers). */
     const val COUNT = 540
@@ -168,34 +172,52 @@ object MapHeaderTable {
         else -> null
     }
 
-    /** The headers including the project's ARM9 edits. */
-    fun load(project: RomProject, count: Int = COUNT): FoxResult<List<MapHeader>> =
+    /** In the decompressed ARM9: the function that checks a header number, or with the patch loads the header's file. */
+    const val LOADER = 0x3B268
+    private const val PATCHED_LOADER = 0xB500
+
+    private fun inFiles(plainArm9: ByteArray, game: Game): Boolean = offsetFor(game) != null && plainArm9.u16(LOADER) == PATCHED_LOADER
+
+    /** The headers including the project's edits. */
+    fun load(project: RomProject): FoxResult<List<MapHeader>> =
         when (val arm9 = project.readArm9()) {
-            is FoxResult.Ok -> read(arm9.value, project.rom.header.game, count)
+            is FoxResult.Ok -> read(arm9.value, project.rom.header.game) { project.read(project.layout.mapHeaderFiles) }
             is FoxResult.Err -> arm9
         }
 
     /** The headers as the ROM originally has them, ignoring edits. */
-    fun original(project: RomProject, count: Int = COUNT): List<MapHeader> {
+    fun original(project: RomProject): List<MapHeader> {
         val plain = (Arm9.decompressed(project.rom) as? FoxResult.Ok)?.value ?: return emptyList()
-        return (read(plain, project.rom.header.game, count) as? FoxResult.Ok)?.value ?: emptyList()
+        return (read(plain, project.rom.header.game) { project.rom.read(project.layout.mapHeaderFiles) } as? FoxResult.Ok)?.value ?: emptyList()
     }
 
-    /** Writes [headers] into the project's ARM9. An unchanged table leaves the project clean. */
+    /** Writes [headers] where the project keeps them. An unchanged table leaves the project clean. Only headers in files can be more than before. */
     fun write(project: RomProject, headers: List<MapHeader>): FoxResult<Unit> {
         val offset = offsetFor(project.rom.header.game) ?: return FoxResult.Err("No map header table known for ${project.rom.header.game}")
         val plain = when (val arm9 = project.readArm9()) {
             is FoxResult.Ok -> arm9.value
             is FoxResult.Err -> return arm9
         }
-        if (offset + headers.size * MapHeader.SIZE > plain.size) return FoxResult.Err("Map header table does not fit in the ARM9")
+        val files = inFiles(plain, project.rom.header.game)
+        if (!files && headers.size > COUNT) return FoxResult.Err("The ARM9 has room for $COUNT map headers, not ${headers.size}")
+        if (!files && offset + headers.size * MapHeader.SIZE > plain.size) return FoxResult.Err("Map header table does not fit in the ARM9")
         headers.forEachIndexed { i, h -> h.tooWide().firstOrNull()?.let { return FoxResult.Err("Map header $i does not fit its place in the ARM9: $it") } }
+        if (files) return project.write(project.layout.mapHeaderFiles, Narc(headers.map { it.toBytes() }).toBytes())
         headers.forEachIndexed { i, h -> h.toBytes().copyInto(plain, offset + i * MapHeader.SIZE) }
         return project.writeArm9(plain)
     }
 
-    fun read(plainArm9: ByteArray, game: Game, count: Int = COUNT): FoxResult<List<MapHeader>> {
+    private fun read(plainArm9: ByteArray, game: Game, files: () -> ByteArray?): FoxResult<List<MapHeader>> {
         val offset = offsetFor(game) ?: return FoxResult.Err("No map header table known for $game")
+        if (inFiles(plainArm9, game)) {
+            val narc = when (val n = Narc.parse(files() ?: return FoxResult.Err("The map headers are in files, but the ROM does not have them"))) {
+                is FoxResult.Ok -> n.value
+                is FoxResult.Err -> return n
+            }
+            narc.files.indexOfFirst { it.size < MapHeader.SIZE }.let { if (it >= 0) return FoxResult.Err("Map header file $it has ${narc.files[it].size} bytes, not ${MapHeader.SIZE}") }
+            return FoxResult.Ok(narc.files.map { MapHeader.parse(it, 0) })
+        }
+        val count = COUNT
         if (offset + count * MapHeader.SIZE > plainArm9.size) return FoxResult.Err("Map header table does not fit in the ARM9")
         return FoxResult.Ok(List(count) { MapHeader.parse(plainArm9, offset + it * MapHeader.SIZE) })
     }

@@ -10,13 +10,15 @@ import io.github.legendaryredfox.foxhg.core.FoxResult
 import io.github.legendaryredfox.foxhg.core.data.encounter.EncounterAreas
 import io.github.legendaryredfox.foxhg.core.data.mapheader.MapHeader
 import io.github.legendaryredfox.foxhg.core.data.mapheader.MapHeaderTable
+import io.github.legendaryredfox.foxhg.core.data.mapheader.NewMap
 import io.github.legendaryredfox.foxhg.core.game.GameNames
 import io.github.legendaryredfox.foxhg.core.project.RomProject
 
 /** State of the Map headers editor. Edits go into the project's ARM9 (where the header table lives). */
 class MapHeaderEditorModel(private val project: RomProject, private val onChanged: () -> Unit = {}) {
     val names: GameNames? = project.names
-    val pictures = MapPictures(project)
+    var pictures by mutableStateOf(MapPictures(project))
+        private set
     private var headers: List<MapHeader> = emptyList()
     private val original: List<MapHeader> = MapHeaderTable.original(project)
 
@@ -87,8 +89,28 @@ class MapHeaderEditorModel(private val project: RomProject, private val onChange
         }
     }
 
+    /** Whether the selected map can be copied to a new one: not when it is a part of the overworld. */
+    fun canCopy(): Boolean = NewMap.canCopy(project, selectedIndex)
+
+    /** Adds a map at the end of the list, a copy of the selected one with files of its own, and selects it; returns why it failed, or null. */
+    fun addCopy(): String? {
+        val added = when (val r = NewMap.add(project, selectedIndex)) {
+            is FoxResult.Ok -> r.value
+            is FoxResult.Err -> return r.text()
+        }
+        when (val loaded = MapHeaderTable.load(project)) {
+            is FoxResult.Ok -> headers = loaded.value
+            is FoxResult.Err -> return loaded.text()
+        }
+        pictures = MapPictures(project)
+        version++
+        selectedIndex = added
+        onChanged()
+        return null
+    }
+
     fun isEdited(index: Int): Boolean {
         version // subscribe
-        return original.getOrNull(index)?.let { it != headers.getOrNull(index) } ?: false
+        return original.isNotEmpty() && original.getOrNull(index) != headers.getOrNull(index)
     }
 }

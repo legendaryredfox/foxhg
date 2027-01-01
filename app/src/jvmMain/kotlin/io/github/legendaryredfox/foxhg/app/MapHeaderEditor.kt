@@ -9,10 +9,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -46,6 +52,25 @@ fun MapHeaderEditor(model: MapHeaderEditorModel, modifier: Modifier = Modifier, 
             leading = { i -> AsyncMapPicture(i) { model.pictures.ofHeader(i) } },
         )
         model.selected?.let { h -> DetailPane { Detail(model, h, onOpen) } }
+    }
+}
+
+@Composable
+private fun AddMap(model: MapHeaderEditorModel) {
+    var message by remember { mutableStateOf<String?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    val canCopy = remember(model.selectedIndex, model.selected) { model.canCopy() }
+    SectionCard(stringResource(Res.string.map_add_title), subtitle = stringResource(Res.string.map_add_subtitle)) {
+        FieldFlow {
+            Button(onClick = {
+                val problem = model.addCopy()
+                failed = problem != null
+                message = problem?.let { tr(Res.string.map_add_failed_x, it) } ?: tr(Res.string.map_added_x, model.selectedIndex)
+            }, enabled = canCopy, modifier = Modifier.testTag("add-map")) { Text(stringResource(Res.string.map_add_button)) }
+        }
+        (message ?: if (canCopy) null else stringResource(Res.string.err_map_part_of_larger))?.let {
+            Text(it, Modifier.testTag("add-map-note"), style = MaterialTheme.typography.bodySmall, color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 
@@ -88,6 +113,8 @@ private fun Detail(model: MapHeaderEditorModel, h: MapHeader, onOpen: (EditorKin
             if (h.wildEncounterFile != MapHeader.NO_ENCOUNTERS) TextButton(onClick = { onOpen(EditorKind.ENCOUNTERS, h.wildEncounterFile) }) { Text(stringResource(Res.string.map_header_open_wild_file)) }
         }
     }
+
+    AddMap(model)
 
     SectionCard(stringResource(Res.string.map_header_music_and_look)) {
         FieldFlow {

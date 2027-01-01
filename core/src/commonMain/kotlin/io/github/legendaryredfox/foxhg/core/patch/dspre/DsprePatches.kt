@@ -190,7 +190,10 @@ object DsprePatches {
         }
     }
 
-    val all: List<RomPatch> = listOf(arm9Expansion, dynamicCamera, buildingRotation, scriptCommandRepoint, matrixExpansion, trainerNames, TextureAnimationsPatch, ShinyRatesPatch, ReusableTmsPatch, FastHpBarPatch) + BattleBugFixPatches.all + BattleTweakPatches.all
+    /** The map headers as files instead of a table in the ARM9, so there can be more of them. */
+    val dynamicHeaders: RomPatch = dynamicHeadersPatch
+
+    val all: List<RomPatch> = listOf(arm9Expansion, dynamicCamera, buildingRotation, scriptCommandRepoint, matrixExpansion, dynamicHeaders, trainerNames, TextureAnimationsPatch, ShinyRatesPatch, ReusableTmsPatch, FastHpBarPatch) + BattleBugFixPatches.all + BattleTweakPatches.all
 
     /** A THUMB `bl` from the instruction at [source] to [target] (both runtime addresses), 4 bytes. */
     internal fun thumbBl(source: Int, target: Int): ByteArray {

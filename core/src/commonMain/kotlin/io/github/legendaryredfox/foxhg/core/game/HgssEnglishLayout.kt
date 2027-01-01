@@ -29,6 +29,7 @@ open class HgssLayoutBase : GameLayout {
     override val pokemonSprites: String = "a/0/0/4"
     override val alternatePokemonSprites: String = "a/1/1/4"
     override val matrices: String = "a/0/4/1"
+    override val mapHeaderFiles: String = "a/0/5/0"
     override val scripts: String = "a/0/1/2"
     override val events: String = "a/0/3/2"
     override val encountersHeartgold: String = "a/0/3/7"

@@ -640,6 +640,11 @@
     <string name="map_header_battle_background">Fondo de combate</string>
     <string name="map_header_follower_mode">Modo de seguidor</string>
     <string name="map_header_permissions">Permisos</string>
+    <string name="map_add_title">Añadir un mapa</string>
+    <string name="map_add_subtitle">Una copia del mapa seleccionado al final de la lista, con eventos, scripts, texto, matriz y archivos de mapa propios. Los Pokémon salvajes, el área, la música y los flags de script siguen siendo los del original. La primera vez, las cabeceras de mapa pasan a archivos (el parche Map headers in files de la caja de herramientas).</string>
+    <string name="map_add_button">Copiar este mapa</string>
+    <string name="map_added_x">Cabecera de mapa %1$d añadida. Dirige un warp hacia ella para llegar. Ctrl+Z lo deshace.</string>
+    <string name="map_add_failed_x">No se pudo añadir el mapa: %1$s</string>
     <string name="map_header_what_the_player_may_do_on_this_map">Lo que puede hacer el jugador en este mapa</string>
     <string name="matrix_x_x">%1$s × %2$s</string>
     <string name="matrix_overview">Vista general</string>
@@ -729,6 +734,10 @@
     <string name="warp_lead_back_here">La salida vuelve solo aquí</string>
     <string name="warp_show_arrival">Mostrar el otro lado</string>
     <string name="warp_lead_back_note">Volver a la puerta usada permite que varios edificios compartan un interior. Volver solo aquí le quita la salida a la puerta a la que pertenece ahora.</string>
+    <string name="warp_own_interior">Dar a esta puerta un interior propio</string>
+    <string name="warp_own_interior_note">Otra puerta lleva al mismo interior. Esto hace una copia para esta puerta: habitaciones, eventos, scripts y texto se pueden cambiar entonces sin tocar el otro.</string>
+    <string name="warp_own_interior_done_x">Esta puerta lleva ahora a la cabecera de mapa %1$s, una copia del interior.</string>
+    <string name="warp_own_interior_shared_x">Sus otras salidas aún llevan a mapas del primer interior: %1$s. Ve allí con Mostrar el otro lado, selecciona una de esas salidas y dale también un interior propio.</string>
     <plurals name="plural_area">
         <item quantity="one">%1$d zona</item>
         <item quantity="other">%1$d zonas</item>
@@ -1768,4 +1777,8 @@
     <string name="err_texture_set_full">El archivo de texturas del área no tiene más espacio</string>
     <string name="err_model_no_textures">No se encontraron texturas para el modelo de edificio %1$s</string>
     <string name="err_area_models_full">Un área puede cargar como máximo %1$s modelos de edificios</string>
+    <string name="err_map_none_to_copy">No existe la cabecera de mapa %1$s para copiar (0 a %2$s)</string>
+    <string name="err_map_headers_full">Puede haber como máximo %1$s cabeceras de mapa</string>
+    <string name="err_map_part_of_larger">Este mapa es parte de uno mayor y no se puede copiar solo</string>
+    <string name="err_warp_no_interior">Este warp no lleva a otro mapa</string>
 </resources>

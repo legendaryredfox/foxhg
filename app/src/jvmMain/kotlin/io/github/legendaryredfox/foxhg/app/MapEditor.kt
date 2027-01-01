@@ -53,7 +53,9 @@ import io.github.legendaryredfox.foxhg.core.data.event.OverworldEvent
 import io.github.legendaryredfox.foxhg.core.data.event.Spawnable
 import io.github.legendaryredfox.foxhg.core.data.event.Trigger
 import io.github.legendaryredfox.foxhg.core.data.event.Warp
+import io.github.legendaryredfox.foxhg.core.data.event.OwnInterior
 import io.github.legendaryredfox.foxhg.core.data.event.WarpLinks
+import io.github.legendaryredfox.foxhg.core.data.mapheader.NewMap
 import io.github.legendaryredfox.foxhg.core.data.map.AreaModels
 import io.github.legendaryredfox.foxhg.core.data.map.Areas
 import io.github.legendaryredfox.foxhg.core.data.map.Building
@@ -84,12 +86,14 @@ enum class MapTool(private val labelResource: StringResource) {
 
 /** State of the Maps editor: the map files are a [RecordEditorModel], the rest is how they are shown and painted. */
 class MapEditorModel(private val project: RomProject, private val onChanged: () -> Unit = {}) {
-    private val usages = MapUsages(project)
+    private var usages by mutableStateOf(MapUsages(project))
     private val names = project.names
     private var areas by mutableStateOf(Areas(project, usages))
     private val events = RecordEditorModel(project, EventFile.SPEC, { "%03d".format(it) }, onChanged)
-    val eventLabels = EventLabels(project)
-    val pictures = MapPictures(project)
+    var eventLabels by mutableStateOf(EventLabels(project))
+        private set
+    var pictures by mutableStateOf(MapPictures(project))
+        private set
 
     val maps: RecordEditorModel<MapFile> = RecordEditorModel(project, MapFile.SPEC, ::label) { pictures.invalidate(maps.selectedIndex); onChanged() }
 
@@ -290,6 +294,34 @@ class MapEditorModel(private val project: RomProject, private val onChanged: () 
     fun leadBack(usage: MapUsage, index: Int, anyDoor: Boolean) {
         val warp = eventsOf(usage)?.warps?.getOrNull(index) ?: return
         events.updateAll { files -> eventLabels.links(files).changeArrival(warp) { if (anyDoor) it.toLastDoor() else it.copy(header = usage.header, anchor = index) } }
+    }
+
+    /** Whether warp [index] shares the interior it leads to with another door, and that can be copied for this one. */
+    fun sharesInterior(usage: MapUsage, index: Int): Boolean =
+        eventsOf(usage)?.warps?.getOrNull(index)?.let { NewMap.canCopy(project, it.header) && eventLabels.links(events.records).otherDoors(usage.header, index).isNotEmpty() } ?: false
+
+    /** What came of the last [giveOwnInterior], for the warp [index] of map header [header] it was about. */
+    class InteriorNote(val header: Int, val index: Int, val text: String, val ok: Boolean)
+
+    var interiorNote: InteriorNote? by mutableStateOf(null)
+        private set
+
+    /** Makes warp [index] lead into a copy of the interior it leads to now, which belongs to this door alone. */
+    fun giveOwnInterior(usage: MapUsage, index: Int) {
+        val given = when (val r = OwnInterior.give(project, usage.header, index)) {
+            is FoxResult.Ok -> r.value
+            is FoxResult.Err -> { interiorNote = InteriorNote(usage.header, index, r.text(), false); return }
+        }
+        usages = MapUsages(project)
+        areas = Areas(project, usages)
+        eventLabels = EventLabels(project)
+        pictures = MapPictures(project)
+        events.reload()
+        maps.reload()
+        val lines = arrayListOf(tr(Res.string.warp_own_interior_done_x, given.header))
+        if (given.shared.isNotEmpty()) lines += tr(Res.string.warp_own_interior_shared_x, given.shared.joinToString { "$it (${headerName(it)})" })
+        interiorNote = InteriorNote(usage.header, index, lines.joinToString(" "), true)
+        onChanged()
     }
 
     /** Whether some map shows header [header], so [showArrival] has something to show. */
@@ -608,6 +640,14 @@ private fun WarpWay(model: MapEditorModel, usage: MapUsage, index: Int, warp: Wa
         OutlinedButton(onClick = { model.leadBack(usage, index, anyDoor = true) }, enabled = fixable, modifier = Modifier.testTag("warp-any-door")) { Text(stringResource(Res.string.warp_lead_back_any)) }
         OutlinedButton(onClick = { model.leadBack(usage, index, anyDoor = false) }, enabled = fixable, modifier = Modifier.testTag("warp-lead-back")) { Text(stringResource(Res.string.warp_lead_back_here)) }
         OutlinedButton(onClick = { model.showArrival(warp) }, enabled = !warp.isLastDoor && model.hasMap(warp.header), modifier = Modifier.testTag("warp-show")) { Text(stringResource(Res.string.warp_show_arrival)) }
+    }
+    val shares = remember(model.eventLabels, model.eventsOf(usage), usage, index) { model.sharesInterior(usage, index) }
+    if (shares) {
+        OutlinedButton(onClick = { model.giveOwnInterior(usage, index) }, modifier = Modifier.testTag("warp-own-interior")) { Text(stringResource(Res.string.warp_own_interior)) }
+        Text(stringResource(Res.string.warp_own_interior_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    model.interiorNote?.takeIf { it.header == usage.header && it.index == index }?.let {
+        Text(it.text, Modifier.testTag("own-interior-note"), style = MaterialTheme.typography.bodySmall, color = if (it.ok) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
     }
     if (way is WarpLinks.Way.OneWay || way is WarpLinks.Way.OtherDoor) Text(stringResource(Res.string.warp_lead_back_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }

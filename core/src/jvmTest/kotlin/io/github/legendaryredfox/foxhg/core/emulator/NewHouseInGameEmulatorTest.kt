@@ -3,6 +3,7 @@ package io.github.legendaryredfox.foxhg.core.emulator
 import io.github.legendaryredfox.foxhg.core.FoxResult
 import io.github.legendaryredfox.foxhg.core.data.event.EventFile
 import io.github.legendaryredfox.foxhg.core.data.event.EventKind
+import io.github.legendaryredfox.foxhg.core.data.event.OwnInterior
 import io.github.legendaryredfox.foxhg.core.data.event.WarpLinks
 import io.github.legendaryredfox.foxhg.core.data.map.Areas
 import io.github.legendaryredfox.foxhg.core.data.map.Building
@@ -33,11 +34,23 @@ class SharedHouseInGameEmulatorTest {
     fun theOldHouseKeepsItsDoor() = HouseInTheTown.check("shared-house", newDoor = false)
 }
 
+/** The second house with an interior of its own: the player stands in a map the game did not have, and comes out at the new door. */
+class OwnInteriorInGameEmulatorTest {
+    @Test
+    fun thePlayerEntersAndLeavesAMapThatWasAdded() = HouseInTheTown.check("own-interior", newDoor = true, own = true)
+}
+
+/** The same ROM and the first house: its interior is still the original one. */
+class FirstInteriorInGameEmulatorTest {
+    @Test
+    fun theOldHouseKeepsItsInterior() = HouseInTheTown.check("first-interior", newDoor = false, own = true)
+}
+
 private object HouseInTheTown {
     /** The map header of a town with room for a second house, and nothing in the first one that stops the player. */
     private const val TOWN = 59
 
-    fun check(shot: String, newDoor: Boolean) {
+    fun check(shot: String, newDoor: Boolean, own: Boolean = false) {
         if (!available() || !EmulatorSaves.available("cherrygrove")) return
         val work = Files.createTempDirectory("foxhg-house")
         try {
@@ -79,11 +92,13 @@ private object HouseInTheTown {
                 val old = town.warps[place.warp]
                 val added = town.added(EventKind.WARP, x, y).let { f -> f.copy(warps = f.warps.dropLast(1) + old.copy(x = x, y = y)) }
                 val links = WarpLinks(eventFiles, events.records.toMutableList().also { it[eventFiles[TOWN]] = added })
-                val shared = links.changeArrival(old) { it.toLastDoor() }
+                val shared = if (own) events.records.toMutableList().also { it[eventFiles[TOWN]] = added } else links.changeArrival(old) { it.toLastDoor() }
                 check(events.withAll(shared).save(project) is FoxResult.Ok)
+                val interior = if (own) (OwnInterior.give(project, TOWN, added.warps.lastIndex) as FoxResult.Ok).value.header else old.header
+                if (own) check(interior == usages.headers.size) { "the new map is the one after the last" }
                 index = if (newDoor) added.warps.lastIndex else place.warp
                 at = added.warps[index].let { it.x to it.y }
-                house = old.header to old.anchor
+                house = (if (newDoor) interior else old.header) to old.anchor
                 println("$shot: model ${place.building.modelId} on map ${place.map}, warp $index at $at to header $house")
             }
             val footer = (SaveFile.parse(Files.readAllBytes(EmulatorSaves.cached("cherrygrove"))) as FoxResult.Ok).value.dsvFooter!!
