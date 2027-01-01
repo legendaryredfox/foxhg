@@ -7,6 +7,7 @@ import io.github.legendaryredfox.foxhg.core.data.map.Areas
 import io.github.legendaryredfox.foxhg.core.data.map.Building
 import io.github.legendaryredfox.foxhg.core.data.map.MapFile
 import io.github.legendaryredfox.foxhg.core.data.map.MapUsages
+import io.github.legendaryredfox.foxhg.core.data.matrix.GameMatrix
 import io.github.legendaryredfox.foxhg.core.narc.Narc
 import io.github.legendaryredfox.foxhg.core.patch.PatchStatus
 import io.github.legendaryredfox.foxhg.core.patch.dspre.DsprePatches
@@ -102,6 +103,36 @@ class MapScenes(private val project: RomProject) {
     fun scene(map: Int, buildings: List<Building> = maps.getOrNull(map)?.buildings ?: emptyList()): List<Mesh3d>? {
         val base = terrainMeshes(map) ?: return null
         return base + buildingsOf(map, buildings)
+    }
+
+    /** One thing of a [MatrixScene]: the terrain of map file [map] in cell ([x], [y]), or its building [building] when that is not null. */
+    data class MatrixPart(val x: Int, val y: Int, val map: Int, val building: Int?)
+
+    /** All maps of a matrix side by side in tiles around its middle; the meshes tagged `i` are [parts]`[i]`. */
+    class MatrixScene(val meshes: List<Mesh3d>, val parts: List<MatrixPart>)
+
+    /**
+     * The maps of [matrix] with their buildings where the game puts them: a cell is [MapFile.SIZE] tiles wide and its altitude raises it by half a
+     * tile a step. Cells without a map, and maps without a scene, are left out; null if that leaves nothing. A map in several cells looks the same
+     * in all of them, with the textures of the first area that uses it.
+     */
+    fun matrixScene(matrix: GameMatrix): MatrixScene? {
+        val scenes = HashMap<Int, List<Mesh3d>?>() // not kept: a big matrix has hundreds of maps
+        val meshes = ArrayList<Mesh3d>()
+        val parts = ArrayList<MatrixPart>()
+        for (y in 0 until matrix.height) for (x in 0 until matrix.width) {
+            val map = matrix.map(x, y)
+            if (map !in maps.indices) continue
+            val scene = scenes.getOrPut(map) { (if (map in terrain) terrain[map] else buildTerrain(map))?.let { it + buildingsOf(map, maps[map].buildings) } } ?: continue
+            val dx = (x - (matrix.width - 1) / 2f) * MapFile.SIZE
+            val dy = (matrix.altitude(x, y) ?: 0) * ALTITUDE_STEP
+            val dz = (y - (matrix.height - 1) / 2f) * MapFile.SIZE
+            for ((tag, things) in scene.groupBy { it.tag }) {
+                things.mapTo(meshes) { it.moved(dx, dy, dz, parts.size) }
+                parts += MatrixPart(x, y, map, tag.takeIf { it >= 0 })
+            }
+        }
+        return if (parts.isEmpty()) null else MatrixScene(meshes, parts)
     }
 
     /** Building model [modelId] of map [map] alone, unscaled around its own origin, with the textures it has there; null if there is nothing to see. */
@@ -237,6 +268,11 @@ class MapScenes(private val project: RomProject) {
         val model = (Nsbmd.parse(bytes) as? FoxResult.Ok)?.value ?: return@getOrPut null
         val set = key.set?.let { buildingSets.getOrPut(it) { buildingTextures?.files?.getOrNull(it)?.let { b -> (Nsbtx.parse(b) as? FoxResult.Ok)?.value } } }
         BuildingModel(model, (Nsbtx.parse(bytes) as? FoxResult.Ok)?.value, set)
+    }
+
+    private companion object {
+        /** How many tiles one step of a matrix altitude is: the game shifts it left by 15, which is 8 units of 16 per tile. */
+        const val ALTITUDE_STEP = 0.5f
     }
 
     private class Canvas(val size: Int) {

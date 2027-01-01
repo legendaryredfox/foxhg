@@ -64,6 +64,9 @@ class Mesh3d(
     /** What the pixels of this mesh stand for in [Render3d.tagAt]: -1 terrain, 0 and up the building with that number. */
     val tag: Int = -1,
 ) {
+    /** This mesh [x], [y], [z] further on, as thing [tag]. */
+    fun moved(x: Float, y: Float, z: Float, tag: Int) = Mesh3d(image, vertices, repeatS, repeatT, flipS, flipT, offsetX + x, offsetY + y, offsetZ + z, tag)
+
     /** The same triangles standing at ([x], [y], [z]) as thing [tag]. */
     fun placed(x: Double, y: Double, z: Double, tag: Int) = Mesh3d(image, vertices, repeatS, repeatT, flipS, flipT, x.toFloat(), y.toFloat(), z.toFloat(), tag)
 

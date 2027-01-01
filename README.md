@@ -76,7 +76,7 @@ O idioma padrão da interface do aplicativo é o português do Brasil. Também h
   de GPU). Gire, incline, mova e dê zoom; clique em uma construção para selecioná-la; sobreposições para eventos, colisão e a superfície
   de caminhada (BDHC).
 - **Exportar o mapa em 3D:** salve terreno e construções, com as texturas, em um arquivo `.glb` (glTF 2.0) para abrir em ferramentas 3D,
-  ou só o modelo da construção selecionada.
+  ou só o modelo da construção selecionada. No editor de matrizes, todos os mapas da matriz em um só arquivo.
 - **Texturas dos mapas:** veja as texturas dos tilesets e das construções, exporte em PNG e substitua por outra imagem do mesmo tamanho, com
   redução automática de cores.
 - **Edição de construções:** adicione, mova (arrastando em 3D ou clicando no chão), duplique, redimensione e remova construções, escolha um
@@ -323,7 +323,7 @@ and White 2), then Game Boy and Game Boy Advance, but none of those is supported
 - **3D map view:** terrain and buildings rendered with their real textures by a built-in software renderer (no GPU library). Turn, tilt,
   pan and zoom; click a building to select it; overlays for events, collision and the walking surface (BDHC).
 - **3D map export:** save terrain and buildings, textures included, as one `.glb` file (glTF 2.0) for 3D tools, or only the model of the
-  selected building.
+  selected building. The matrix editor saves all maps of a matrix in one file.
 - **Map textures:** see the textures of the tilesets and the buildings, export them as PNG and replace them with another picture of the same
   size; colours are reduced when there are too many.
 - **Building editing:** add, move (drag in 3D or click the ground), duplicate, scale and remove buildings, pick a model from a browser with

@@ -66,4 +66,19 @@ class Map3dOverlayUiEndToEndTest {
         val buildings = MapScenes(project).maps[0].buildings
         assertTrue(buildings.isNotEmpty() && "building 1 (model ${buildings[0].modelId})" in bytes.decodeToString(), "the buildings are named")
     }
+
+    @Test
+    fun aMatrixIsExportedAsOneGlbFileWithItsEditedCells() = withHeartGoldApp(height = 1400) { _, project ->
+        val target = tempDir("foxhg-glb").resolve("matrix.glb")
+        open("Matrices")
+        clickFirstText("005")
+        onNodeWithTag("number:Map file").typeNumber(0)
+        waitForIdle()
+        withChoosers(file = { _, _, extension -> assertEquals(".glb", extension); target }) { tap(onNodeWithTag("export-matrix")) }
+        waitUntil(timeoutMillis = 30_000) { runCatching { onNodeWithTag("export-matrix-status").assertTextEquals("Wrote matrix.glb") }.isSuccess }
+        val text = java.nio.file.Files.readAllBytes(target).decodeToString()
+        assertEquals("glTF", text.take(4))
+        val first = MapScenes(project).maps[0].buildings[0]
+        assertTrue("cell 0,0 map 0 terrain" in text && "cell 0,0 map 0 building 1 (model ${first.modelId})" in text, "the map now in the cell is in the file")
+    }
 }

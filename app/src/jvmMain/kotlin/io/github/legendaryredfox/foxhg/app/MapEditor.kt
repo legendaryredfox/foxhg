@@ -196,19 +196,11 @@ class MapEditorModel(private val project: RomProject, private val switches: Buil
 
     /** Writes the 3D scene of map file [map] to [target] as a `.glb` and says what happened. */
     fun exportGlb(map: Int, target: java.nio.file.Path): String =
-        pictures.glb(map, maps.records.getOrNull(map)?.buildings ?: emptyList())?.let { write(it, target) } ?: tr(Res.string.map3d_view_no_scene)
+        pictures.glb(map, maps.records.getOrNull(map)?.buildings ?: emptyList())?.let { writeExport(it, target) } ?: tr(Res.string.map3d_view_no_scene)
 
     /** Writes building model [modelId] of map file [map] alone to [target] as a `.glb` and says what happened. */
     fun exportModelGlb(map: Int, modelId: Int, target: java.nio.file.Path): String =
-        pictures.modelGlb(map, modelId)?.let { write(it, target) } ?: tr(Res.string.building_export_empty)
-
-    private fun write(bytes: ByteArray, target: java.nio.file.Path): String =
-        try {
-            java.nio.file.Files.write(target, bytes)
-            tr(Res.string.app_wrote_x, target.fileName)
-        } catch (e: java.io.IOException) {
-            tr(Res.string.app_cannot_write_x_x, target.fileName, e.message)
-        }
+        pictures.modelGlb(map, modelId)?.let { writeExport(it, target) } ?: tr(Res.string.building_export_empty)
 
     private fun buildings(): List<Building> = maps.selected?.buildings ?: emptyList()
 
@@ -727,3 +719,12 @@ private fun WarpWay(model: MapEditorModel, usage: MapUsage, index: Int, warp: Wa
     }
     if (way is WarpLinks.Way.OneWay || way is WarpLinks.Way.OtherDoor) Text(stringResource(Res.string.warp_lead_back_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
+
+/** Writes [bytes] to [target] and says what happened. */
+internal fun writeExport(bytes: ByteArray, target: java.nio.file.Path): String =
+    try {
+        java.nio.file.Files.write(target, bytes)
+        tr(Res.string.app_wrote_x, target.fileName)
+    } catch (e: java.io.IOException) {
+        tr(Res.string.app_cannot_write_x_x, target.fileName, e.message)
+    }

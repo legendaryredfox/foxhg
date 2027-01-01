@@ -21,7 +21,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.platform.testTag
@@ -43,9 +45,14 @@ import io.github.legendaryredfox.foxhg.app.ui.SectionCard
 import io.github.legendaryredfox.foxhg.app.ui.ToggleChip
 import io.github.legendaryredfox.foxhg.core.data.mapheader.MapHeader
 import io.github.legendaryredfox.foxhg.core.data.matrix.GameMatrix
+import java.awt.FileDialog
 
 /** Matrix editor state: the generic record model plus which maps (by header) use each matrix. */
-class MatrixEditorModel(val records: RecordEditorModel<GameMatrix>, val usedBy: Map<Int, List<String>>, val headerNames: List<String>, val pictures: MapPictures)
+class MatrixEditorModel(val records: RecordEditorModel<GameMatrix>, val usedBy: Map<Int, List<String>>, val headerNames: List<String>, val pictures: MapPictures) {
+    /** Writes all maps of [matrix] in 3D to [target] as one `.glb` and says what happened. */
+    fun exportGlb(matrix: GameMatrix, target: java.nio.file.Path): String =
+        pictures.matrixGlb(matrix)?.let { writeExport(it, target) } ?: tr(Res.string.matrix_export_empty)
+}
 
 @Composable
 fun MatrixEditor(model: MatrixEditorModel, modifier: Modifier = Modifier) {
@@ -81,6 +88,7 @@ fun MatrixEditor(model: MatrixEditorModel, modifier: Modifier = Modifier) {
             }
             val width = minOf(720f, schematic.width * 2f)
             MapPicture(bitmap, width.dp, (width * schematic.height / schematic.width).dp)
+            ExportMatrix(model, matrix, index)
         }
 
         SectionCard(stringResource(Res.string.matrix_grid), subtitle = stringResource(Res.string.matrix_each_cell_is_a_map_file_click_a_ce)) {
@@ -115,6 +123,31 @@ fun MatrixEditor(model: MatrixEditorModel, modifier: Modifier = Modifier) {
             }
         }
     }
+}
+
+/** The button that saves [matrix] as a `.glb`; made in the background, the overworld takes some seconds. */
+@Composable
+private fun ExportMatrix(model: MatrixEditorModel, matrix: GameMatrix, index: Int) {
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var status by remember(index) { mutableStateOf<String?>(null) }
+    OutlinedButton(
+        onClick = {
+            val target = pickFile(tr(Res.string.map3d_view_export_model), FileDialog.SAVE, ".glb") ?: return@OutlinedButton
+            busy = true
+            status = tr(Res.string.matrix_exporting)
+            scope.launch {
+                try {
+                    status = withContext(Dispatchers.Default) { model.exportGlb(matrix, target) }
+                } finally {
+                    busy = false
+                }
+            }
+        },
+        enabled = !busy,
+        modifier = Modifier.testTag("export-matrix"),
+    ) { Text(stringResource(Res.string.map3d_view_export_model)) }
+    status?.let { Text(it, Modifier.testTag("export-matrix-status"), style = MaterialTheme.typography.bodySmall) }
 }
 
 private val CELL = 40.dp

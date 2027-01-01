@@ -3,6 +3,7 @@ package io.github.legendaryredfox.foxhg.core.data
 import io.github.legendaryredfox.foxhg.core.FoxResult
 import io.github.legendaryredfox.foxhg.core.TestRoms
 import io.github.legendaryredfox.foxhg.core.data.map.Building
+import io.github.legendaryredfox.foxhg.core.data.matrix.GameMatrix
 import io.github.legendaryredfox.foxhg.core.graphics.GlbWriter
 import io.github.legendaryredfox.foxhg.core.graphics.MapScenes
 import io.github.legendaryredfox.foxhg.core.graphics.Mesh3d
@@ -62,13 +63,15 @@ class GlbWriterRealRomTest {
         if (c.map { it.take(3) }.toSet().size < 3) emptyList() else c
     }
 
-    private fun withScenes(block: (MapScenes) -> Unit) {
+    private fun withScenes(block: (MapScenes) -> Unit) = withProject { block(MapScenes(it)) }
+
+    private fun withProject(block: (RomProject) -> Unit) {
         val path = TestRoms.heartGoldEnglish
         if (!Files.exists(path)) {
             check(System.getenv("FOXHG_REQUIRE_ROM") == null) { "no ROM at $path (FOXHG_REQUIRE_ROM is set)" }
             println("SKIPPED: no ROM at $path"); return
         }
-        FileRomSource(path).use { block(MapScenes((RomProject.open(it) as FoxResult.Ok).value)) }
+        FileRomSource(path).use { block((RomProject.open(it) as FoxResult.Ok).value) }
     }
 
     @Test
@@ -121,6 +124,59 @@ class GlbWriterRealRomTest {
             }
         }
         assertEquals(null, scenes.modelMeshes(0, scenes.buildingModelCount(0)), "there is no such model")
+    }
+
+    @Test
+    fun aMatrixIsItsMapsSideBySideAtTheirAltitudes() = withProject { project ->
+        val scenes = MapScenes(project)
+        val matrices = (GameMatrix.load(project) as FoxResult.Ok).value.records
+        // a matrix of one map is the scene of this map
+        val single = matrices.first { it.width * it.height == 1 && scenes.scene(it.map(0, 0)).orEmpty().any { m -> m.tag >= 0 } }
+        val alone = scenes.scene(single.map(0, 0))!!
+        val same = scenes.matrixScene(single)!!
+        assertEquals(alone.map { listOf(it.offsetX, it.offsetY, it.offsetZ) }, same.meshes.map { listOf(it.offsetX, it.offsetY, it.offsetZ) })
+        assertEquals(alone.map { it.tag.takeIf { t -> t >= 0 } }, same.meshes.map { same.parts[it.tag].building })
+
+        // the overworld: every map that has a scene is in it once per cell, 32 tiles from the next and half a tile up for each altitude step
+        val world = matrices[0]
+        val scene = scenes.matrixScene(world)!!
+        val terrain = scene.meshes.filter { scene.parts[it.tag].building == null }.groupBy { scene.parts[it.tag] }
+        val cells = (0 until world.height).flatMap { y -> (0 until world.width).map { x -> x to y } }.filter { (x, y) -> world.map(x, y).let { it != GameMatrix.EMPTY && scenes.hasScene(it) } }
+        assertEquals(cells, terrain.keys.map { it.x to it.y })
+        for ((part, meshes) in terrain) {
+            val place = listOf((part.x - 23f) * 32, world.altitude(part.x, part.y)!! / 2f, (part.y - 8f) * 32)
+            assertTrue(part.map == world.map(part.x, part.y) && meshes.all { listOf(it.offsetX, it.offsetY, it.offsetZ) == place }, "cell ${part.x},${part.y}")
+        }
+
+        // at that altitude the ground goes on from one map to the next where their altitudes differ; the maps that fill the gaps of the
+        // overworld stand in many cells and are left uneven where they only meet each other, so one of the two has to be a map with one place
+        val once = world.maps.toList().groupingBy { it }.eachCount().filterValues { it == 1 }.keys
+        var joined = 0; var flat = 0; var tiles = 0
+        for ((x, y) in cells) for ((nx, ny) in listOf(x + 1 to y, x to y + 1)) {
+            if ((nx to ny) !in cells || world.altitude(x, y) == world.altitude(nx, ny) || (world.map(x, y) !in once && world.map(nx, ny) !in once)) continue
+            val here = scenes.heightGrid(world.map(x, y))
+            val there = scenes.heightGrid(world.map(nx, ny))
+            val step = (world.altitude(nx, ny)!! - world.altitude(x, y)!!) / 2f
+            for (i in 0 until 32) {
+                val a = if (nx > x) here[i * 32 + 31] else here[31 * 32 + i]
+                val b = if (nx > x) there[i * 32] else there[i]
+                tiles++
+                if (kotlin.math.abs(b + step - a) < 0.1f) joined++
+                if (kotlin.math.abs(b - a) < 0.1f) flat++
+            }
+        }
+        println("altitude borders: $tiles tiles, $joined joined with the altitude, $flat without")
+        assertTrue(tiles > 0 && joined > tiles / 2 && joined > flat * 10, "$joined of $tiles tiles go on with the altitude, $flat without")
+
+        val start = System.nanoTime()
+        val bytes = GlbWriter.write(scene.meshes, { scene.parts[it].toString() }, ::png)
+        println("overworld: ${cells.size} cells, ${scene.parts.size} parts, ${bytes.size} bytes, ${(System.nanoTime() - start) / 1_000_000} ms")
+        System.getenv("FOXHG_DUMP_DIR")?.let { Files.write(Path.of(it, "matrix0.glb"), bytes) }
+        val glb = Glb(bytes)
+        val shown = scene.meshes.filter { corners(it).isNotEmpty() }.map { it.tag }.distinct()
+        assertEquals(shown.map { scene.parts[it].toString() }, glb.list("nodes").map { it["name"]!!.jsonPrimitive.content })
+
+        assertEquals(null, scenes.matrixScene(GameMatrix(2, 1, ByteArray(0), null, null, intArrayOf(GameMatrix.EMPTY, 60000))), "there is nothing to see")
     }
 
     @Test

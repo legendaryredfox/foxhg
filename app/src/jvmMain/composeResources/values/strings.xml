@@ -1258,6 +1258,8 @@
     <string name="map3d_view_reset_view">Reset view</string>
     <string name="map3d_view_export_model">Export 3D model (.glb)</string>
     <string name="map3d_view_no_scene">This map has no 3D scene to export</string>
+    <string name="matrix_exporting">Making the 3D model…</string>
+    <string name="matrix_export_empty">No map of this matrix has a 3D scene to export</string>
     <string name="map3d_view_collision">Collision</string>
     <string name="map3d_view_walking_surface">Walking surface</string>
     <string name="map3d_view_events">Events</string>

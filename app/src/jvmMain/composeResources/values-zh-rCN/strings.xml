@@ -1246,6 +1246,8 @@
     <string name="map3d_view_reset_view">重置视角</string>
     <string name="map3d_view_export_model">导出3D模型 (.glb)</string>
     <string name="map3d_view_no_scene">此地图没有可导出的3D场景</string>
+    <string name="matrix_exporting">正在生成3D模型…</string>
+    <string name="matrix_export_empty">此矩阵中没有可导出3D场景的地图</string>
     <string name="map3d_view_collision">碰撞</string>
     <string name="map3d_view_walking_surface">行走面</string>
     <string name="map3d_view_events">事件</string>

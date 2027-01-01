@@ -136,6 +136,15 @@ class MapPictures(project: RomProject) {
     fun modelGlb(index: Int, modelId: Int): ByteArray? = synchronized(lock) { scenes.modelMeshes(index, modelId)?.let { it to scenes.buildingModelName(index, modelId) } }
         ?.let { (meshes, name) -> GlbWriter.write(meshes, { name ?: "model $modelId" }, ::png) }
 
+    /** All maps of [matrix] with their buildings as a `.glb` file; null when none has a scene. Takes seconds for a big matrix, so call it off the UI thread. */
+    fun matrixGlb(matrix: GameMatrix): ByteArray? = synchronized(lock) { scenes.matrixScene(matrix)?.let { it to maps } }?.let { (scene, files) ->
+        GlbWriter.write(scene.meshes, { tag ->
+            val part = scene.parts[tag]
+            val cell = "cell ${part.x},${part.y} map ${part.map}"
+            part.building?.let { "$cell building ${it + 1} (model ${files[part.map].buildings[it].modelId})" } ?: "$cell terrain"
+        }, ::png)
+    }
+
     private fun png(image: RgbaImage): ByteArray {
         val picture = BufferedImage(image.width, image.height, BufferedImage.TYPE_INT_ARGB).also { it.setRGB(0, 0, image.width, image.height, image.argb, 0, image.width) }
         return ByteArrayOutputStream().also { ImageIO.write(picture, "png", it) }.toByteArray()

@@ -378,6 +378,9 @@ HeartGold English, confirmed on the real ROM (`RealRomTrainerMessagesTest`); lay
 - **The NARC re-serializes byte-for-byte; every matrix round-trips.** Matrix 0 `map` is the 47 x 17 overworld with headers
   and altitudes; the other 287 are small (218 are 1 x 1). Only two matrices have the optional sections. Every matrix id used
   by a map header exists, and every header id in the overworld grid is a real map header.
+- A cell is 32 x 32 tiles and one altitude step raises its map by half a tile: the game shifts the altitude left by 15 and the cell by 21 (fx32, 16
+  units per tile; decomp `ov01_021F5FB8`). In the overworld the ground of 6215 of the 10944 tiles at the borders of maps with different altitudes goes on with
+  this step and of 90 without it; the others are cliffs, water edges and the like. The filler maps (208 to 210) are left uneven where they only meet each other.
 
 ## Wiki path table (to verify per editor)
 
@@ -648,6 +651,9 @@ egg moves `a/2/2/9`, moves `a/0/1/1`, items `a/0/1/7`, scripts `a/0/1/2`, events
   glTF's, so only the division by the texture size is needed. Repeat and flip become the wrap modes 10497 (repeat), 33648 (mirrored) and 33071
   (clamp). Triangles without area (strips have them) are dropped. The Khronos glTF validator finds no errors or warnings in maps 0, 1 and 300.
   A building model alone is one node at the origin, unscaled, named like the model, with the textures of the area's building set.
+  A whole matrix is every cell at its place and altitude around the middle of the matrix, one node per terrain and building; a map in several
+  cells is stored once, with the textures of the first area that uses it. The overworld (492 cells) is 15.7 MB and the
+  validator finds nothing in it either.
 
 ## Pokémon pictures
 
