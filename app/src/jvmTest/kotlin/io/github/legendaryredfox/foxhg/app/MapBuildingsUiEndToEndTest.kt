@@ -168,6 +168,36 @@ class MapBuildingsUiEndToEndTest {
     }
 
     @Test
+    fun aModelNoBuildingUsesIsTakenOutAgainInOneUndoStep() = withHeartGoldApp(height = 1100) { model, project ->
+        fun loaded() = io.github.legendaryredfox.foxhg.core.data.map.Areas(project).modelsOfMap(0)!!
+        val before = loaded()
+        val textures = project.read(project.layout.buildingTextures)!!
+        val other = (1 until 340).first { it !in before }
+        open("Maps")
+        onNodeWithTag("building:2").performScrollTo().performClick()
+        waitForIdle()
+        val own = buildings(project)[2].modelId
+        onNodeWithTag("number:Model").performScrollTo().performTextReplacement(other.toString())
+        waitForIdle()
+        tap(onNodeWithTag("load-model"))
+        tap(onNodeWithTag("unused-models"))
+        assertEquals(0, onAllNodesWithTag("unused:$other").fetchSemanticsNodes().size, "the building stands there")
+        onNodeWithTag("number:Model").performScrollTo().performTextReplacement(own.toString())
+        waitForIdle()
+        onNodeWithTag("unused-browser").performScrollTo().performScrollToNode(androidx.compose.ui.test.hasTestTag("unused:$other"))
+        onNodeWithTag("unused:$other").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        waitForIdle()
+        tap(onNodeWithTag("unload-model"))
+        assertEquals(before, loaded())
+        kotlin.test.assertContentEquals(textures, project.read(project.layout.buildingTextures), "the textures that came with it are gone")
+        onNodeWithTag("unload-note").performScrollTo()
+        assertEquals(0, onAllNodesWithTag("unused:$other").fetchSemanticsNodes().size)
+        model.undo()
+        waitForIdle()
+        assertEquals(before + other, loaded(), "one step")
+    }
+
+    @Test
     fun theTilesUnderABuildingAreFreedBlockedAndUndone() = withHeartGoldApp(height = 1100) { model, project ->
         fun map() = (MapFile.load(project) as FoxResult.Ok).value.records[0]
         fun MapFile.shut() = (0 until 32 * 32).filter { io.github.legendaryredfox.foxhg.core.data.map.Collision.isBlocked(collision(it % 32, it / 32)) }.toSet()

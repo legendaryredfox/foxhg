@@ -717,6 +717,12 @@
     <string name="building_model_loaded_x">O modelo %1$s e as texturas dele agora são carregados; mapas que compartilham estas construções: %2$s.</string>
     <string name="building_textures_shared_x">A área já tem outras texturas com os mesmos nomes, e o modelo é desenhado com elas: %1$s.</string>
     <string name="building_area_heavy">A área agora carrega mais do que qualquer área do jogo original e pode não caber na memória: teste no jogo.</string>
+    <string name="building_unused_open">Modelos que nenhuma construção usa</string>
+    <string name="building_unused_close">Fechar os modelos sem uso</string>
+    <string name="building_unused_none">Este mapa não carrega nenhum modelo sem construção.</string>
+    <string name="building_unused_note">Carregados para este mapa, mas em nenhum dos mapas que compartilham as construções dele. Tirar um libera memória. O jogo original também tem modelos assim, e não se sabe para quê: tire os que você adicionou, e teste o jogo depois de tirar qualquer outro.</string>
+    <string name="building_unload_model">Parar de carregar este modelo</string>
+    <string name="building_model_unloaded_x">O modelo %1$s não é mais carregado, e as texturas que só ele tinha saíram; mapas que compartilham estas construções: %2$s.</string>
     <string name="building_block_tiles">Bloquear os tiles embaixo</string>
     <string name="building_free_tiles">Liberar os tiles embaixo</string>
     <string name="building_tiles_game_x">A construção em si não barra ninguém, quem barra são os tiles. Marcados no mapa de tiles: %1$s tiles bloqueados, com portas onde houver, como na maioria das %2$s construções do jogo original com este modelo.</string>
@@ -1779,6 +1785,8 @@
     <string name="err_texture_set_full">O arquivo de texturas da área não tem mais espaço</string>
     <string name="err_model_no_textures">Nenhuma textura foi encontrada para o modelo de construção %1$s</string>
     <string name="err_area_models_full">Uma área pode carregar no máximo %1$s modelos de construção</string>
+    <string name="err_area_model_used">O modelo de construção %1$s ainda está nestes arquivos de mapa: %2$s</string>
+    <string name="err_area_model_first">O jogo carrega o modelo de construção 0 em todas as áreas</string>
     <string name="err_map_none_to_copy">Não existe o cabeçalho de mapa %1$s para copiar (0 a %2$s)</string>
     <string name="err_map_headers_full">Pode haver no máximo %1$s cabeçalhos de mapa</string>
     <string name="err_map_part_of_larger">Este mapa é parte de um maior e não pode ser copiado sozinho</string>

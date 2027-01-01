@@ -81,6 +81,8 @@ enum class FoxErrorCode(val template: String) {
     TEXTURE_SET_FULL("The texture file of the area has no room for more"),
     MODEL_NO_TEXTURES("No textures were found for building model %1\$s"),
     AREA_MODELS_FULL("An area can load at most %1\$s building models"),
+    AREA_MODEL_USED("Building model %1\$s still stands on these map files: %2\$s"),
+    AREA_MODEL_FIRST("The game loads building model 0 in every area"),
     MAP_NONE_TO_COPY("There is no map header %1\$s to copy (0 to %2\$s)"),
     MAP_HEADERS_FULL("There can be at most %1\$s map headers"),
     MAP_PART_OF_LARGER("This map is a part of a larger one and cannot be copied alone"),

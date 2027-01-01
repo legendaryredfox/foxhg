@@ -717,6 +717,12 @@
     <string name="building_model_loaded_x">El modelo %1$s y sus texturas ya se cargan; mapas que comparten estos edificios: %2$s.</string>
     <string name="building_textures_shared_x">El área ya tiene otras texturas con los mismos nombres, y el modelo se dibuja con ellas: %1$s.</string>
     <string name="building_area_heavy">El área ahora carga más que cualquier área del juego original y puede no caber en la memoria: pruébalo en el juego.</string>
+    <string name="building_unused_open">Modelos que ningún edificio usa</string>
+    <string name="building_unused_close">Cerrar los modelos sin uso</string>
+    <string name="building_unused_none">Este mapa no carga ningún modelo sin edificio.</string>
+    <string name="building_unused_note">Se cargan para este mapa, pero no están en ninguno de los mapas que comparten sus edificios. Quitar uno libera memoria. El juego original también tiene modelos así, y no se sabe para qué: quita los que añadiste, y prueba el juego después de quitar cualquier otro.</string>
+    <string name="building_unload_model">Dejar de cargar este modelo</string>
+    <string name="building_model_unloaded_x">El modelo %1$s ya no se carga, y las texturas que solo tenía él se quitaron; mapas que comparten estos edificios: %2$s.</string>
     <string name="building_block_tiles">Bloquear las casillas de debajo</string>
     <string name="building_free_tiles">Liberar las casillas de debajo</string>
     <string name="building_tiles_game_x">El edificio en sí no detiene a nadie, lo hacen las casillas. Marcadas en el mapa de casillas: %1$s casillas bloqueadas, con puertas donde las tenga, como en la mayoría de los %2$s edificios del juego original con este modelo.</string>
@@ -1779,6 +1785,8 @@
     <string name="err_texture_set_full">El archivo de texturas del área no tiene más espacio</string>
     <string name="err_model_no_textures">No se encontraron texturas para el modelo de edificio %1$s</string>
     <string name="err_area_models_full">Un área puede cargar como máximo %1$s modelos de edificios</string>
+    <string name="err_area_model_used">El modelo de edificio %1$s todavía está en estos archivos de mapa: %2$s</string>
+    <string name="err_area_model_first">El juego carga el modelo de edificio 0 en todas las áreas</string>
     <string name="err_map_none_to_copy">No existe la cabecera de mapa %1$s para copiar (0 a %2$s)</string>
     <string name="err_map_headers_full">Puede haber como máximo %1$s cabeceras de mapa</string>
     <string name="err_map_part_of_larger">Este mapa es parte de uno mayor y no se puede copiar solo</string>

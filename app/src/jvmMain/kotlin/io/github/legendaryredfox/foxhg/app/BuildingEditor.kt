@@ -90,6 +90,7 @@ fun BuildingCard(model: MapEditorModel, map: MapFile, under: BuildingTiles.Under
                 )
             }
         }
+        UnusedModels(model, index, names)
         if (selected != null) {
             val b = map.buildings[selected]
             var browsing by remember(selected) { mutableStateOf(false) }
@@ -140,23 +141,49 @@ fun BuildingCard(model: MapEditorModel, map: MapFile, under: BuildingTiles.Under
 /** A stored rotation in degrees with the two decimals it is good for, so what was typed is what stays in the field. */
 private fun degrees(rotation: Long): Double = round(Building.degrees(rotation) * 100) / 100
 
-/** The building models the map loads, or all there are for it, as pictures; click one to use it. Only the rows on screen are drawn. */
+/** The building models the map loads, or all there are for it, as pictures; click one to use it. */
 @Composable
 private fun ModelBrowser(model: MapEditorModel, map: Int, names: List<String?>, loaded: Set<Int>?, current: Int, onPick: (Int) -> Unit) {
     var onlyLoaded by remember(map) { mutableStateOf(true) }
     val shown = names.indices.filter { !onlyLoaded || loaded == null || it in loaded }
     if (loaded != null) ToggleChip(stringResource(Res.string.building_only_loaded), onlyLoaded, { onlyLoaded = it }, Modifier.testTag("chip:Only loaded"))
-    LazyVerticalGrid(GridCells.Adaptive(76.dp), Modifier.fillMaxWidth().height(260.dp).testTag("model-browser"), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    ModelGrid(model, map, names, shown, current, 260, "model", onPick)
+}
+
+/** The building models the map loads that no building uses, to take them out of its area again. */
+@Composable
+private fun UnusedModels(model: MapEditorModel, map: Int, names: List<String?>) {
+    var open by remember(map) { mutableStateOf(false) }
+    var picked: Int? by remember(map) { mutableStateOf(null) }
+    OutlinedButton(onClick = { open = !open }, modifier = Modifier.testTag("unused-models")) { Text(stringResource(if (open) Res.string.building_unused_close else Res.string.building_unused_open)) }
+    if (open) {
+        val unused = remember(model.maps.records, model.loadedModels(map), map) { model.unusedModels(map).toList() }
+        val id = picked?.takeIf { it in unused }
+        Text(stringResource(if (unused.isEmpty()) Res.string.building_unused_none else Res.string.building_unused_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (unused.isNotEmpty()) {
+            ModelGrid(model, map, names, unused, id ?: -1, 180, "unused") { picked = it }
+            OutlinedButton(onClick = { id?.let { model.unloadModel(map, it) } }, enabled = id != null, modifier = Modifier.testTag("unload-model")) { Text(stringResource(Res.string.building_unload_model)) }
+        }
+    }
+    model.unloadNote?.takeIf { it.map == map }?.let {
+        Text(it.text, Modifier.testTag("unload-note"), style = MaterialTheme.typography.bodySmall, color = if (it.ok) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
+    }
+}
+
+/** The building models [shown] as pictures with number and name; the test tags start with [tag]. Only the rows on screen are drawn. */
+@Composable
+private fun ModelGrid(model: MapEditorModel, map: Int, names: List<String?>, shown: List<Int>, current: Int, height: Int, tag: String, onPick: (Int) -> Unit) {
+    LazyVerticalGrid(GridCells.Adaptive(76.dp), Modifier.fillMaxWidth().height(height.dp).testTag("$tag-browser"), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         items(shown) { id ->
             Column(
-                Modifier.testTag("model:$id")
+                Modifier.testTag("$tag:$id")
                     .background(if (id == current) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f), MaterialTheme.shapes.small)
                     .clickable { onPick(id) }.padding(4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 BuildingPreview(model, map, id, 64)
                 Text(id.toString(), style = Fox.mono, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(names[id] ?: "", style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(names.getOrNull(id) ?: "", style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

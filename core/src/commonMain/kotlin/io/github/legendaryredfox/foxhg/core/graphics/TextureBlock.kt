@@ -77,6 +77,50 @@ class TextureBlock private constructor(
         return FoxResult.Ok(TextureBlock(newTextures, newPalettes, pictures, colors))
     }
 
+    /**
+     * This block without the textures and palettes that the materials [gone] name and none of [kept] does, and without the bytes only they
+     * had. What is here under a name that no material has stays.
+     */
+    fun without(gone: List<Nsbmd.Material>, kept: List<Nsbmd.Material>): TextureBlock {
+        val noTextures = gone.mapNotNullTo(HashSet()) { it.textureName } - kept.mapNotNullTo(HashSet()) { it.textureName }
+        val noPalettes = gone.mapNotNullTo(HashSet()) { it.paletteName } - kept.mapNotNullTo(HashSet()) { it.paletteName }
+        val (oldTextures, newTextures) = textures.partition { it.name in noTextures }
+        val (oldPalettes, newPalettes) = palettes.partition { it.name in noPalettes }
+
+        /** The colours of [p] up to the next palette, and those after it that a texture drawn with it uses too. */
+        fun colors(p: Palette, materials: List<Nsbmd.Material>): IntRange {
+            val end = palettes.map { it.offset }.filter { it > p.offset }.minOrNull() ?: paletteData.size
+            val used = materials.filter { it.paletteName == p.name }.mapNotNull { m -> textures.firstOrNull { it.name == m.textureName } }.maxOfOrNull(::colorsUsed) ?: 0
+            return p.offset until maxOf(end, p.offset + used * 2).coerceAtMost(paletteData.size)
+        }
+        fun pixels(t: Texture) = t.offset until (if (t.size == 0) textureData.size else t.offset + t.size)
+        val pictures = Cut(textureData, oldTextures.map(::pixels), newTextures.map(::pixels), 8)
+        val colors = Cut(paletteData, oldPalettes.map { p -> p.offset until (palettes.map { it.offset }.filter { it > p.offset }.minOrNull() ?: paletteData.size) }, newPalettes.map { colors(it, kept) }, 16)
+        return TextureBlock(
+            newTextures.map { Texture(it.name, pictures.moved(it.offset), it.image, it.extra) }, newPalettes.map { Palette(it.name, colors.moved(it.offset), it.flag) },
+            pictures.left, colors.left,
+        )
+    }
+
+    /** [data] without the whole units of [unit] bytes that lie in a range of [gone] and touch none of [kept]. */
+    private class Cut(data: ByteArray, gone: List<IntRange>, kept: List<IntRange>, private val unit: Int) {
+        private val stays = BooleanArray((data.size + unit - 1) / unit) { true }.also { stays ->
+            for (r in gone) for (i in (r.first + unit - 1) / unit until (if (r.last + 1 == data.size) stays.size else (r.last + 1) / unit)) stays[i] = false
+            for (r in kept) if (!r.isEmpty()) for (i in r.first / unit..r.last / unit) stays[i] = true
+        }
+
+        /** How many units are left before each. */
+        private val before = stays.runningFold(0) { n, stay -> if (stay) n + 1 else n }
+
+        val left: ByteArray = stays.indices.filter { stays[it] }.fold(ArrayList<IntRange>()) { parts, i ->
+            val last = parts.lastOrNull()
+            if (last != null && last.last + 1 == i) parts[parts.size - 1] = last.first..i else parts += i..i
+            parts
+        }.map { data.copyOfRange(it.first * unit, minOf(data.size, (it.last + 1) * unit)) }.fold(ByteArray(0), ByteArray::plus)
+
+        fun moved(offset: Int): Int = before[offset / unit] * unit + offset % unit
+    }
+
     /** The textures of [materials] that this block and [other] both have, with other pixels or another size. */
     fun differing(other: TextureBlock, materials: List<Nsbmd.Material>): List<String> = materials.mapNotNull { it.textureName }.distinct().filter { name ->
         val mine = textures.firstOrNull { it.name == name } ?: return@filter false

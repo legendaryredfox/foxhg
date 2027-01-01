@@ -88,6 +88,8 @@ internal val FoxErrorCode.resource: StringResource
         FoxErrorCode.TEXTURE_SET_FULL -> Res.string.err_texture_set_full
         FoxErrorCode.MODEL_NO_TEXTURES -> Res.string.err_model_no_textures
         FoxErrorCode.AREA_MODELS_FULL -> Res.string.err_area_models_full
+        FoxErrorCode.AREA_MODEL_USED -> Res.string.err_area_model_used
+        FoxErrorCode.AREA_MODEL_FIRST -> Res.string.err_area_model_first
         FoxErrorCode.MAP_NONE_TO_COPY -> Res.string.err_map_none_to_copy
         FoxErrorCode.MAP_HEADERS_FULL -> Res.string.err_map_headers_full
         FoxErrorCode.MAP_PART_OF_LARGER -> Res.string.err_map_part_of_larger

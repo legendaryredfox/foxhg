@@ -23,7 +23,10 @@ data class AreaLoad(val models: Int, val modelBytes: Int, val textureBytes: Int,
         AreaLoad(maxOf(models, other.models), maxOf(modelBytes, other.modelBytes), maxOf(textureBytes, other.textureBytes), maxOf(paletteBytes, other.paletteBytes))
 }
 
-/** Gives an area more building models to load: the model goes into its list, and the textures it needs into the texture file of its buildings. */
+/**
+ * Changes which building models an area loads: a new one goes into its list, and the textures it needs into the texture file of its buildings;
+ * one that stands nowhere can go again, with the textures only it had.
+ */
 class AreaModels(private val project: RomProject) {
     private val areas = Areas(project)
 
@@ -64,7 +67,7 @@ class AreaModels(private val project: RomProject) {
         if (before.size >= most) return foxErr(FoxErrorCode.AREA_MODELS_FULL, most)
 
         // An area without buildings has a file of a few bytes.
-        val old = if (file.size < 16) TextureBlock.EMPTY else when (val t = TextureBlock.parse(file)) {
+        val old = if (file.size < SMALLEST_BLOCK) TextureBlock.EMPTY else when (val t = TextureBlock.parse(file)) {
             is FoxResult.Ok -> t.value
             is FoxResult.Err -> return t
         }
@@ -77,13 +80,79 @@ class AreaModels(private val project: RomProject) {
             is FoxResult.Ok -> n.value
             is FoxResult.Err -> return n
         }
-        val ids = before + model
-        val listBytes = ByteArray(2 + ids.size * 2).also { out -> out.putU16(0, ids.size); ids.forEachIndexed { i, id -> out.putU16(2 + i * 2, id) } }
-        for ((path, narc, content) in listOf(Triple(layout.areaBuildings, lists, listBytes), Triple(layout.buildingTextures, sets, new.toFile()))) {
-            val written = project.write(path, Narc(narc.files.toMutableList().also { it[area.buildingSet] = content }, narc.nameTable).toBytes())
+        (write(area.buildingSet, lists, before + model, sets, new.toFile()) as? FoxResult.Err)?.let { return it }
+        return FoxResult.Ok(old.differing(source, materials))
+    }
+
+    /** What came of [remove]: [headers] are the maps that do not load the model any more. */
+    class Removed(val headers: List<Int>, val load: AreaLoad)
+
+    /** The map files with building model [model] on them among those that share buildings with map file [map] and load it. */
+    private fun usersOf(map: Int, model: Int, maps: List<MapFile>): List<Int> =
+        areas.mapsWith(holders(map, model).mapTo(HashSet()) { it.buildingSet }).filter { m -> maps.getOrNull(m)?.buildings?.any { it.modelId == model.toLong() } == true }
+
+    /** One area for each building set map file [map] is used with that loads [model]. */
+    private fun holders(map: Int, model: Int): List<AreaData> = areas.allOfMap(map).filter { model in areas.modelsOf(it.buildingSet) }.distinctBy { it.buildingSet }
+
+    /**
+     * Makes the areas map file [map] is used in stop loading building model [model], and drops the textures that no other model of theirs
+     * names. Refused while the model stands on a map that is drawn with the same buildings, where the game would show model 0.
+     */
+    fun remove(map: Int, model: Int): FoxResult<Removed> = project.atomically {
+        if (model == 0) return@atomically foxErr(FoxErrorCode.AREA_MODEL_FIRST)
+        val holders = holders(map, model)
+        if (holders.isEmpty()) return@atomically foxErr(FoxErrorCode.ROM_HAS_NO, "${project.layout.areaBuildings}/$map")
+        val maps = when (val m = MapFile.load(project)) {
+            is FoxResult.Ok -> m.value.records
+            is FoxResult.Err -> return@atomically m
+        }
+        val users = usersOf(map, model, maps)
+        if (users.isNotEmpty()) return@atomically foxErr(FoxErrorCode.AREA_MODEL_USED, model, users.joinToString())
+        for (area in holders) (removeFrom(area, model) as? FoxResult.Err)?.let { return@atomically it }
+        val sets = holders.mapTo(HashSet()) { it.buildingSet }
+        FoxResult.Ok(Removed(areas.headersWhere { it.buildingSet in sets }, holders.map { load(it) }.reduce(AreaLoad::max)))
+    }
+
+    private fun removeFrom(area: AreaData, model: Int): FoxResult<Unit> {
+        val layout = project.layout
+        val lists = narc(layout.areaBuildings) ?: return foxErr(FoxErrorCode.ROM_HAS_NO, layout.areaBuildings)
+        val sets = narc(layout.buildingTextures) ?: return foxErr(FoxErrorCode.ROM_HAS_NO, layout.buildingTextures)
+        val file = sets.files.getOrNull(area.buildingSet) ?: return foxErr(FoxErrorCode.ROM_HAS_NO, "${layout.buildingTextures}/${area.buildingSet}")
+        val modelPath = if (area.outdoor) layout.buildingModels else layout.indoorBuildingModels
+        val models = narc(modelPath)?.files ?: return foxErr(FoxErrorCode.ROM_HAS_NO, modelPath)
+        fun materials(id: Int): FoxResult<List<Nsbmd.Material>> = when (val m = Nsbmd.parse(models.getOrNull(id) ?: return foxErr(FoxErrorCode.ROM_HAS_NO, "$modelPath/$id"))) {
+            is FoxResult.Ok -> FoxResult.Ok(m.value.materials)
+            is FoxResult.Err -> m
+        }
+        val left = areas.modelsOf(area.buildingSet) - model
+        val gone = when (val m = materials(model)) {
+            is FoxResult.Ok -> m.value
+            is FoxResult.Err -> return m
+        }
+        // The game draws model 0 with this set too when the list does not have it.
+        val kept = (left + 0).flatMap { id ->
+            when (val m = materials(id)) {
+                is FoxResult.Ok -> m.value
+                is FoxResult.Err -> return m
+            }
+        }
+        val block = when (val t = if (file.size < SMALLEST_BLOCK) FoxResult.Ok(TextureBlock.EMPTY) else TextureBlock.parse(file)) {
+            is FoxResult.Ok -> t.value.without(gone, kept)
+            is FoxResult.Err -> return t
+        }
+        // The game has a file of a few bytes for an area without buildings.
+        val textures = if (left.isEmpty() && block.textureNames.isEmpty()) sets.files.firstOrNull { it.size < SMALLEST_BLOCK } ?: block.toFile() else block.toFile()
+        return write(area.buildingSet, lists, left, sets, textures)
+    }
+
+    /** Stores the list of [models] and the [textures] of building set [set]. */
+    private fun write(set: Int, lists: Narc, models: Collection<Int>, sets: Narc, textures: ByteArray): FoxResult<Unit> {
+        val list = ByteArray(2 + models.size * 2).also { out -> out.putU16(0, models.size); models.forEachIndexed { i, id -> out.putU16(2 + i * 2, id) } }
+        for ((path, narc, content) in listOf(Triple(project.layout.areaBuildings, lists, list), Triple(project.layout.buildingTextures, sets, textures))) {
+            val written = project.write(path, Narc(narc.files.toMutableList().also { it[set] = content }, narc.nameTable).toBytes())
             if (written is FoxResult.Err) return written
         }
-        return FoxResult.Ok(old.differing(source, materials))
+        return FoxResult.Ok(Unit)
     }
 
     private fun narc(path: String): Narc? = project.read(path)?.let { (Narc.parse(it) as? FoxResult.Ok)?.value }
@@ -122,5 +191,8 @@ class AreaModels(private val project: RomProject) {
     companion object {
         /** The game keeps room for this many loaded building models. */
         const val MAX_MODELS = 128
+
+        /** A shorter texture file has no textures: that of an area without buildings. */
+        private const val SMALLEST_BLOCK = 16
     }
 }

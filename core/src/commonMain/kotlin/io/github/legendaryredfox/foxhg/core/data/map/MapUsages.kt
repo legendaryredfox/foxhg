@@ -34,6 +34,9 @@ class MapUsages(project: RomProject) {
         }
     }
 
+    /** The map files that some matrix has, in order. */
+    val maps: List<Int> get() = byMap.keys.sorted()
+
     fun of(map: Int): List<MapUsage> = byMap[map] ?: emptyList()
 
     /** Every cell that uses [header], with its map file, in the order of the map files. */

@@ -717,6 +717,12 @@
     <string name="building_model_loaded_x">Model %1$s and its textures are now loaded; maps that share these buildings: %2$s.</string>
     <string name="building_textures_shared_x">The area already has other textures with the same names, and the model is drawn with those: %1$s.</string>
     <string name="building_area_heavy">The area now loads more than any area of the original game, so it may not fit in memory: test it in the game.</string>
+    <string name="building_unused_open">Models no building uses</string>
+    <string name="building_unused_close">Close the unused models</string>
+    <string name="building_unused_none">This map loads no model without a building.</string>
+    <string name="building_unused_note">Loaded for this map, but on none of the maps that share its buildings. Taking one out frees memory. The original game has such models too, and what for is not known: take out the ones you added, and test the game after any other.</string>
+    <string name="building_unload_model">Stop loading this model</string>
+    <string name="building_model_unloaded_x">Model %1$s is no longer loaded, and the textures only it had are gone; maps that share these buildings: %2$s.</string>
     <string name="building_block_tiles">Block the tiles under it</string>
     <string name="building_free_tiles">Free the tiles under it</string>
     <string name="building_tiles_game_x">The building itself stops no one, the tiles do. Marked on the tile map: %1$s blocked tiles, with doors where it has them, like most of the %2$s buildings of the original game with this model.</string>
@@ -1779,6 +1785,8 @@
     <string name="err_texture_set_full">The texture file of the area has no room for more</string>
     <string name="err_model_no_textures">No textures were found for building model %1$s</string>
     <string name="err_area_models_full">An area can load at most %1$s building models</string>
+    <string name="err_area_model_used">Building model %1$s still stands on these map files: %2$s</string>
+    <string name="err_area_model_first">The game loads building model 0 in every area</string>
     <string name="err_map_none_to_copy">There is no map header %1$s to copy (0 to %2$s)</string>
     <string name="err_map_headers_full">There can be at most %1$s map headers</string>
     <string name="err_map_part_of_larger">This map is a part of a larger one and cannot be copied alone</string>

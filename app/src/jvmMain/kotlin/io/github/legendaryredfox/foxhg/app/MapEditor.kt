@@ -151,6 +151,28 @@ class MapEditorModel(private val project: RomProject, private val switches: Buil
                 val fits = areas.ofMap(map)?.let { !r.value.load.exceeds(adder.most(it.outdoor)) } ?: true
                 if (!fits) lines += tr(Res.string.building_area_heavy)
                 loadNote = LoadNote(map, modelId, lines.joinToString(" "), fits)
+                unloadNote = null
+                onChanged()
+            }
+        }
+    }
+
+    /** The building models that the areas of map [map] load and that stand on none of their maps. */
+    fun unusedModels(map: Int): Set<Int> = areas.unusedModels(map, maps.records.map { it.buildings })
+
+    /** What came of the last [unloadModel]. */
+    var unloadNote: LoadNote? by mutableStateOf(null)
+        private set
+
+    /** Makes the areas of map [map] stop loading building model [modelId], which stands on none of their maps. */
+    fun unloadModel(map: Int, modelId: Int) {
+        when (val r = AreaModels(project).remove(map, modelId)) {
+            is FoxResult.Err -> unloadNote = LoadNote(map, modelId, r.text(), false)
+            is FoxResult.Ok -> {
+                areas = Areas(project, usages)
+                pictures.invalidateAreas()
+                unloadNote = LoadNote(map, modelId, tr(Res.string.building_model_unloaded_x, modelId, r.value.headers.size), true)
+                loadNote = null
                 onChanged()
             }
         }

@@ -604,6 +604,10 @@ egg moves `a/2/2/9`, moves `a/0/1/1`, items `a/0/1/7`, scripts `a/0/1/2`, events
   the game has room for 128 loaded models (`Field3dRenderObjManager_New`; model 0 is loaded as well when the list does not have it), and for the files of the models in memory. Tried in the
   Cherrygrove shop: 127 small models (262 KB of files) and 111 models (293 KB) work, 119 models with 318 KB give a black screen. The most an area of the unedited game loads is 251 KB indoors and
   200 KB outdoors, with at most 85 KB of ground and building textures. In game an added bed is drawn, at scale 2 it is twice as large, and with the building rotation patch it turns.
+- Taking a model out of an area again (`AreaModels.remove`): its id leaves the list, and the textures and palettes that only its materials name leave the set with their bytes; a model
+  added and taken out leaves both files as they were, byte for byte. Refused while the model stands on a map drawn with the same set, and for model 0. The game itself loads many models
+  that stand on none of the maps of their area (653 counted over its sets); what they are for was not looked up. Checked in the Cherrygrove shop: without its 28 idle models (51 to 23 models,
+  131 KB to 58 KB of files, 38 KB to 33 KB of textures) the picture of the game is the same pixel for pixel. Places where a script or the code of a map could ask for one of them are **[UNVERIFIED]**.
 - `BMD0`/`BTX0` header: `u16` block count at 0xE, `u32` block offsets from 0x10. A Nitro dictionary (used everywhere below): 8 byte
   head (count at +1), a tree of 4 bytes per entry plus one, `u16` entry size and `u16` total, the entries, then 16 byte names.
   Head: `u8` 0, `u8` count, `u16` size of all, `u16` 8, `u16` offset of the entries. The tree (`NitroDictionary`) is a Patricia tree over the name read as a 128 bit little-endian number;

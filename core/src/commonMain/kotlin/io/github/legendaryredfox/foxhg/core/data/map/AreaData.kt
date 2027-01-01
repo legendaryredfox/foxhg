@@ -48,6 +48,23 @@ class Areas(project: RomProject, private val usages: MapUsages = MapUsages(proje
      */
     fun modelsOfMap(map: Int): Set<Int>? = allOfMap(map).map { modelsOf(it.buildingSet) }.reduceOrNull { a, b -> a intersect b }
 
+    /** The map files that are drawn with one of the building sets [sets] somewhere. */
+    fun mapsWith(sets: Set<Int>): Set<Int> = usages.maps.filterTo(LinkedHashSet()) { map -> allOfMap(map).any { it.buildingSet in sets } }
+
+    /**
+     * The building models the areas of map file [map] load that stand on none of the maps that load them, by the [buildings] of each map
+     * file. The original game has such models too. Model 0 is not among them, because the game loads it in any case.
+     */
+    fun unusedModels(map: Int, buildings: List<List<Building>>): Set<Int> {
+        val unused = LinkedHashSet<Int>()
+        val used = HashSet<Int>()
+        for (set in allOfMap(map).mapTo(LinkedHashSet()) { it.buildingSet }) {
+            val standing = mapsWith(setOf(set)).flatMapTo(HashSet()) { m -> buildings.getOrNull(m)?.map { it.modelId.toInt() } ?: emptyList() }
+            for (id in modelsOf(set)) (if (id in standing) used else unused) += id
+        }
+        return unused.filterTo(LinkedHashSet()) { it != 0 && it !in used }
+    }
+
     /** Outdoor or indoor models, by building set; a set no area uses is missing. */
     val outdoorBySet: Map<Int, Boolean> = areas.filterNotNull().associate { it.buildingSet to it.outdoor }
 

@@ -713,6 +713,12 @@
     <string name="building_model_loaded_x">模型 %1$s 及其纹理现已加载；共用这些建筑的地图数：%2$s。</string>
     <string name="building_textures_shared_x">该区域已有同名的其他纹理，模型将使用它们绘制：%1$s。</string>
     <string name="building_area_heavy">该区域现在加载的内容超过原版游戏的任何区域，内存可能不足：请在游戏中测试。</string>
+    <string name="building_unused_open">没有建筑使用的模型</string>
+    <string name="building_unused_close">关闭未使用的模型</string>
+    <string name="building_unused_none">此地图没有加载未使用的模型。</string>
+    <string name="building_unused_note">这些模型会为此地图加载，但共用其建筑的地图上都没有放置。移除模型可释放内存。原版游戏也有这样的模型，用途不明：请移除您自己添加的模型；若移除其他模型，请在游戏中测试。</string>
+    <string name="building_unload_model">停止加载该模型</string>
+    <string name="building_model_unloaded_x">模型 %1$s 不再加载，仅由它使用的纹理也已移除；共用这些建筑的地图数：%2$s。</string>
     <string name="building_block_tiles">阻挡建筑下方的图块</string>
     <string name="building_free_tiles">开放建筑下方的图块</string>
     <string name="building_tiles_game_x">建筑本身不会阻挡玩家，起作用的是图块。图块地图上已标出：%1$s 个阻挡图块（有门的位置带门），与原版游戏中使用此模型的 %2$s 个建筑里的多数一致。</string>
@@ -1759,6 +1765,8 @@
     <string name="err_texture_set_full">该区域的纹理文件已没有空间</string>
     <string name="err_model_no_textures">未找到建筑模型 %1$s 的纹理</string>
     <string name="err_area_models_full">一个区域最多可加载 %1$s 个建筑模型</string>
+    <string name="err_area_model_used">建筑模型 %1$s 仍放置在以下地图文件中：%2$s</string>
+    <string name="err_area_model_first">游戏在每个区域都会加载建筑模型 0</string>
     <string name="err_map_none_to_copy">没有可复制的地图头 %1$s（0 到 %2$s）</string>
     <string name="err_map_headers_full">最多可以有 %1$s 个地图头</string>
     <string name="err_map_part_of_larger">此地图是更大地图的一部分，不能单独复制</string>

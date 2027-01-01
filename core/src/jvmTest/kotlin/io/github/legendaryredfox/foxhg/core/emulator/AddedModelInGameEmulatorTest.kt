@@ -38,6 +38,12 @@ class TurnedModelInGameEmulatorTest {
     fun theGameTurnsABuildingWithThePatch() = BedInTheShop.check("added-model-turned.png", turn = 90.0) { (pixels, _, width) -> assertTrue(pixels > 300 && width in 35..50, "$pixels magenta pixels, $width wide") }
 }
 
+/** The bed again, in an area that loads only what stands on its maps: the models no map has are taken out with their textures. */
+class RemovedModelsInGameEmulatorTest {
+    @Test
+    fun theGameDrawsTheShopWithoutTheModelsNoMapHas() = BedInTheShop.check("removed-models.png", tidy = true) { (pixels, _, width) -> assertTrue(pixels in 200..800 && width in 20..33, "$pixels magenta pixels, $width wide") }
+}
+
 /** The bed in the way of the player, with the tiles under it blocked: the player walks up to it and no further. */
 class BlockedModelInGameEmulatorTest {
     @Test
@@ -61,7 +67,7 @@ private object BedInTheShop {
     private const val BED = 17
     private const val MAGENTA = 0xFFFF00FF.toInt()
 
-    fun check(shot: String, scale: Double = 1.0, turn: Double = 0.0, x: Double = -9.0, blocked: Boolean = false, walk: String = "", seen: (Triple<Int, Int, Int>) -> Unit) {
+    fun check(shot: String, scale: Double = 1.0, turn: Double = 0.0, x: Double = -9.0, blocked: Boolean = false, walk: String = "", tidy: Boolean = false, seen: (Triple<Int, Int, Int>) -> Unit) {
         if (!available() || !EmulatorSaves.available("cherrygrove")) return
         val work = Files.createTempDirectory("foxhg-model")
         try {
@@ -92,6 +98,13 @@ private object BedInTheShop {
                 val room = maps.records[map].let { it.withBuildings(it.buildings + bed) }
                 val done = if (blocked) tiles.block(room, tiles.under(map, bed).tiles) else room
                 check(maps.with(map, done).save(project) is FoxResult.Ok)
+                if (tidy) {
+                    val before = AreaModels(project).load(area)
+                    val unused = Areas(project).unusedModels(map, maps.with(map, done).records.map { it.buildings })
+                    check(unused.isNotEmpty() && BED !in unused) { "$unused" }
+                    for (id in unused) (AreaModels(project).remove(map, id) as? FoxResult.Err)?.let { error(it.message) }
+                    println("taken out of the shop: $unused; $before, now ${AreaModels(project).load(area)}")
+                }
             }
             val saves = work.resolve("saves")
             EmulatorSaves.install("cherrygrove", rom, saves)
