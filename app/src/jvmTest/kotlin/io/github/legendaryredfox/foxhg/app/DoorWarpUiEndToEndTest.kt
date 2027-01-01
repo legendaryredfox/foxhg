@@ -25,7 +25,7 @@ class DoorWarpUiEndToEndTest {
 
     @Test
     fun aNewHouseGetsAWarpAtItsDoorAndTheExitServesBothHouses() = withHeartGoldApp(height = 1500) { model, project ->
-        val house = 21L
+        val house = 22L
         val buildings = { (MapFile.load(project) as FoxResult.Ok).value.records[0].buildings }
         val original = buildings().indexOfFirst { it.modelId == house }
         val usages = MapUsages(project)

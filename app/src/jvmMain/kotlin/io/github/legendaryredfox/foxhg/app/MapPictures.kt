@@ -143,6 +143,9 @@ class MapPictures(project: RomProject) {
     /** Map file [map] with [under] blocked, or open again. */
     fun withTiles(map: MapFile, under: BuildingTiles.Under, blocked: Boolean): MapFile = if (blocked) tiles.block(map, under.tiles) else tiles.free(map, under.tiles)
 
+    /** Map file [index], [map] now, with building [building] put where [to] is and its tiles moved along. */
+    fun withMoved(index: Int, map: MapFile, building: Int, to: Building): BuildingTiles.Moved = synchronized(lock) { tiles.move(index, map, building, to) }
+
     /** Building model [modelId] of map [map] alone as a small picture, or null when the ROM has no such model. */
     fun buildingPreview(map: Int, modelId: Int): ImageBitmap? = synchronized(lock) {
         cache.getOrPut("building${scenes.buildingLook(map, modelId)}") {

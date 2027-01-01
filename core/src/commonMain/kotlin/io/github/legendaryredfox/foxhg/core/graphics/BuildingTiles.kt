@@ -1,9 +1,11 @@
 package io.github.legendaryredfox.foxhg.core.graphics
 
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.data.event.EventFile
 import io.github.legendaryredfox.foxhg.core.data.map.Areas
 import io.github.legendaryredfox.foxhg.core.data.map.Building
 import io.github.legendaryredfox.foxhg.core.data.map.Collision
+import io.github.legendaryredfox.foxhg.core.data.map.FixedPos
 import io.github.legendaryredfox.foxhg.core.data.map.MapFile
 import io.github.legendaryredfox.foxhg.core.data.map.TileTypes
 import io.github.legendaryredfox.foxhg.core.narc.Narc
@@ -20,14 +22,26 @@ import kotlin.math.min
  * that no original map has in the same place on its tiles is judged by its shape.
  */
 class BuildingTiles(private val project: RomProject, private val scenes: MapScenes) {
-    /** A tile of the map: whether the building blocks it, and the tile type it gets (null: the one it has). */
-    data class Tile(val x: Int, val y: Int, val type: Int?, val blocked: Boolean)
+    /** A tile of the map: whether the building blocks it, and the tile type it gets (null: the one it has). A [hidden] one is behind the building, not under it. */
+    data class Tile(val x: Int, val y: Int, val type: Int?, val blocked: Boolean, val hidden: Boolean = false)
 
     /** The [tiles] a building needs, those outside its map left out, and how many buildings of the original game say so (0: its shape does). */
     class Under(val tiles: List<Tile>, val examples: Int) {
         /** The tiles of [file] among them that are a way in, or become one when the tiles are blocked: where the building needs its warps. */
         fun doors(file: MapFile): List<Pair<Int, Int>> =
-            tiles.filter { if (it.type != null) !it.blocked && TileTypes.info(it.type).passage else TileTypes.info(file.type(it.x, it.y)).passage }.map { it.x to it.y }
+            tiles.filter { if (it.type != null) TileTypes.info(it.type).isWayIn(it.blocked) else TileTypes.info(file.type(it.x, it.y)).passage }.map { it.x to it.y }
+    }
+
+    /** A map [file] with a building moved, and where its tiles went, by where they were: what stands on them, like the warp of a door, goes along. */
+    class Moved(val file: MapFile, val tiles: Map<Pair<Int, Int>, Pair<Int, Int>>) {
+        /** [events] with the warps and signs on the tiles taken along, for a map whose corner is at tile ([left], [top]) of its matrix. */
+        fun along(events: EventFile, left: Int, top: Int): EventFile {
+            fun went(x: Int, y: Int) = tiles[x - left to y - top]?.let { (tx, ty) -> left + tx to top + ty }?.takeIf { it.first >= 0 && it.second >= 0 } ?: (x to y)
+            return events.copy(
+                warps = events.warps.map { w -> went(w.x, w.y).let { (x, y) -> w.copy(x = x, y = y) } },
+                spawnables = events.spawnables.map { s -> went(s.x, s.y).let { (x, y) -> s.copy(x = x, y = y) } },
+            )
+        }
     }
 
     private class Original(val outdoor: Boolean, val permissions: ByteArray, val buildings: List<Building>)
@@ -83,6 +97,89 @@ class BuildingTiles(private val project: RomProject, private val scenes: MapScen
         return own.filterNot { (x, y) -> isOpenGround(file, x, y) }.fold(file) { m, (x, y) -> m.withTile(x, y, ground.first, ground.second) }
     }
 
+    /**
+     * Map file [map], [file] now, with building [index] put where [to] is and its tiles moved along: the ones under it that are blocked or a
+     * way in. The door of a house is a building too and goes along ([partsOf]). A building that does not have its tiles yet, like one that was
+     * only just added, moves alone. Tiles another building needs too stay as they are, and so do the ones behind it that are part of a longer wall.
+     */
+    fun move(map: Int, file: MapFile, index: Int, to: Building): Moved {
+        val from = file.buildings[index]
+        val parts = partsOf(map, file.buildings, index)
+        val others = file.buildings.flatMapIndexed { i, b -> if (i == index || i in parts) emptyList() else under(map, b).tiles.map { it.x to it.y } }.toSet()
+        val under = under(map, from).tiles.filter { (it.x to it.y) !in others }
+        fun isSet(t: Tile) = !isOpenGround(file, t.x, t.y)
+        val has = under.filter(::isSet)
+        val dx = snapped(to.x.value) - snapped(from.x.value)
+        val dy = snapped(to.z.value) - snapped(from.z.value)
+        val alone = dx == 0.0 && dy == 0.0 || has.size * 2 <= under.size
+        val placed = file.withBuildings(file.buildings.mapIndexed { i, b ->
+            when {
+                i == index -> to
+                i in parts && !alone -> b.copy(x = FixedPos.of(b.x.value + to.x.value - from.x.value), z = FixedPos.of(b.z.value + to.z.value - from.z.value))
+                else -> b
+            }
+        })
+        if (alone) return Moved(placed, emptyMap())
+
+        val behind = has.filter { it.hidden }.mapTo(HashSet()) { it.x to it.y }
+        fun inWall(t: Tile): Boolean {
+            var y = t.y
+            while (t.x to y in behind) y--
+            return t.hidden && y >= 0 && !isOpenGround(file, t.x, y)
+        }
+        val freed = free(placed, has.filterNot(::inWall))
+
+        // By whole tiles the tiles go as they are, painted doors included; on another half the building covers others.
+        val whole = dx % 1 == 0.0 && dy % 1 == 0.0
+        val stepX = floor(dx).toInt()
+        val stepY = floor(dy).toInt()
+        val asItWas = if (whole) has.associateBy { it.x to it.y } else emptyMap()
+        val opened = if (whole) under.filterNot(::isSet).mapTo(HashSet()) { it.x to it.y } else emptySet()
+        val result = under(map, to).tiles.fold(freed) { m, t ->
+            val was = t.x - stepX to t.y - stepY
+            when {
+                was in asItWas -> m.withTile(t.x, t.y, file.type(was.first, was.second), file.collision(was.first, was.second))
+                was in opened -> m
+                else -> block(m, listOf(t))
+            }
+        }
+
+        val steps = has.filterNot { it.hidden }.associateTo(HashMap()) { (it.x to it.y) to (it.x + stepX to it.y + stepY) }
+        if (!whole) {
+            val before = has.filter { TileTypes.info(file.type(it.x, it.y)).passage }
+            val after = under(map, to).tiles.filter { TileTypes.info(result.type(it.x, it.y)).passage }
+            if (before.size == after.size) before.zip(after) { a, b -> steps[a.x to a.y] = b.x to b.y }
+        }
+        return Moved(result, steps)
+    }
+
+    /**
+     * The [buildings] that are a part of building [index], by their place in the list: smaller and inside its outline, like the door of a house.
+     * Something with a tile of its own beside the building, like a sign post, is none.
+     */
+    fun partsOf(map: Int, buildings: List<Building>, index: Int): Set<Int> {
+        val whole = outline(map, buildings[index]) ?: return emptySet()
+        val inside = buildings.indices.filter { i -> i != index && outline(map, buildings[i])?.let { it.area * 2 < whole.area && whole.holds(it) } == true }.ifEmpty { return emptySet() }
+        val tiles = under(map, buildings[index]).tiles.mapTo(HashSet()) { it.x to it.y }
+        return inside.filterTo(HashSet()) { i -> under(map, buildings[i]).tiles.all { it.x to it.y in tiles } }
+    }
+
+    /** The rectangle a building covers, in tiles from the map's centre. */
+    private class Outline(val left: Float, val top: Float, val right: Float, val bottom: Float) {
+        val area get() = (right - left) * (bottom - top)
+        fun holds(o: Outline) = o.left > left - MARGIN && o.top > top - MARGIN && o.right < right + MARGIN && o.bottom < bottom + MARGIN
+    }
+
+    private fun outline(map: Int, b: Building): Outline? {
+        var found: Outline? = null
+        for (mesh in scenes.buildingMeshes(map, b)) for (o in mesh.vertices.indices step 5) {
+            val x = mesh.vertices[o] + mesh.offsetX
+            val y = mesh.vertices[o + 2] + mesh.offsetZ
+            found = found?.let { Outline(min(it.left, x), min(it.top, y), max(it.right, x), max(it.bottom, y)) } ?: Outline(x, y, x, y)
+        }
+        return found
+    }
+
     private fun isOpenGround(file: MapFile, x: Int, y: Int) = !Collision.isBlocked(file.collision(x, y)) && !TileTypes.info(file.type(x, y)).passage
 
     /** Whether [b] has the size and direction the buildings of the original game have, so their tiles fit it. */
@@ -132,7 +229,7 @@ class BuildingTiles(private val project: RomProject, private val scenes: MapScen
             val top = covered.filter { it.first == x }.minOf { it.second }
             (1..HIDDEN_ROWS).map { row -> examples.mapNotNull { it.tile(x, top - row) } }
                 .takeWhile { seen -> seen.size >= 2 && seen.count { it.second } * 4 > seen.size * 3 }
-                .mapIndexed { i, seen -> seen.filter { it.second }.map { it.first }.let { Tile(x, top - 1 - i, most(it, it.size), true) } }
+                .mapIndexed { i, seen -> seen.filter { it.second }.map { it.first }.let { Tile(x, top - 1 - i, most(it, it.size), true, hidden = true) } }
         }
     }
 
@@ -179,6 +276,9 @@ class BuildingTiles(private val project: RomProject, private val scenes: MapScen
         const val SAMPLES = PER_TILE * PER_TILE
 
         const val HIDDEN_ROWS = 2
+
+        /** How far in tiles a part may stick out of its building: a door stands a little before the wall. */
+        const val MARGIN = 0.5f
 
         /** Up to this height in tiles a thing lies on the ground and can be walked on. */
         const val FLAT = 0.3f

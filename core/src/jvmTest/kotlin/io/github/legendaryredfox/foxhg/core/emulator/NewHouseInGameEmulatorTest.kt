@@ -46,11 +46,20 @@ class FirstInteriorInGameEmulatorTest {
     fun theOldHouseKeepsItsInterior() = HouseInTheTown.check("first-interior", newDoor = false, own = true)
 }
 
+/** A house of New Bark Town somewhere else, as dragged in the editor: its door, tiles and warp came along, and no way in or out was changed. */
+class MovedHouseInGameEmulatorTest {
+    @Test
+    fun thePlayerEntersAndLeavesAHouseThatWasMoved() = HouseInTheTown.check("moved-house", newDoor = false, move = true, town = HouseInTheTown.NEW_BARK)
+}
+
 private object HouseInTheTown {
     /** The map header of a town with room for a second house, and nothing in the first one that stops the player. */
     private const val TOWN = 59
 
-    fun check(shot: String, newDoor: Boolean, own: Boolean = false) {
+    /** A town where the door of a house is a building of its own, as in most. */
+    const val NEW_BARK = 60
+
+    fun check(shot: String, newDoor: Boolean, own: Boolean = false, move: Boolean = false, town: Int = TOWN) {
         if (!available() || !EmulatorSaves.available("cherrygrove")) return
         val work = Files.createTempDirectory("foxhg-house")
         try {
@@ -64,37 +73,50 @@ private object HouseInTheTown {
                 val maps = (MapFile.load(project) as FoxResult.Ok).value
                 val events = (EventFile.load(project) as FoxResult.Ok).value
                 val eventFiles = usages.headers.map { it.eventFile }
-                val town = events.records[eventFiles[TOWN]]
+                val townEvents = events.records[eventFiles[town]]
 
                 fun open(m: MapFile, x: Int, y: Int) = x in 0 until MapFile.SIZE && y in 0 until MapFile.SIZE && !Collision.isBlocked(m.collision(x, y)) && TileTypes.info(m.type(x, y)).let { !it.passage && !it.surfable }
                 // A house of the town with a door and a warp on it, and a place for another one where everything is open ground.
-                val place = usages.cellsOf(TOWN).firstNotNullOf { (map, cell) ->
+                val place = usages.cellsOf(town).firstNotNullOf { (map, cell) ->
                     val m = maps.records[map]
-                    m.buildings.filter { it.modelId.toInt() in Areas(project).modelsOfMap(map)!! }.firstNotNullOfOrNull { b ->
+                    m.buildings.withIndex().filter { it.value.modelId.toInt() in Areas(project).modelsOfMap(map)!! }.firstNotNullOfOrNull { (number, b) ->
                         val door = tiles.under(map, b).doors(m).singleOrNull() ?: return@firstNotNullOfOrNull null
-                        val warp = town.warps.indexOfFirst { it.x == cell.x * 32 + door.first && it.y == cell.y * 32 + door.second }
-                        if (warp < 0) return@firstNotNullOfOrNull null
+                        val warp = townEvents.warps.indexOfFirst { it.x == cell.x * 32 + door.first && it.y == cell.y * 32 + door.second }
+                        // The house with a sign post as well is the player's own, where the story starts.
+                        if (warp < 0 || move && tiles.partsOf(map, m.buildings, number).size != 1) return@firstNotNullOfOrNull null
                         (-31..31).flatMap { dy -> (-31..31).map { dx -> dx to dy } }.sortedBy { (dx, dy) -> dx * dx + dy * dy }.firstNotNullOfOrNull { (dx, dy) ->
                             val moved = b.copy(x = FixedPos.of(b.x.value + dx), z = FixedPos.of(b.z.value + dy))
                             val under = tiles.under(map, moved)
                             val way = under.doors(m).singleOrNull()
                             if (way == null || under.tiles.size != tiles.under(map, b).tiles.size || !under.tiles.all { open(m, it.x, it.y) }) null
-                            else if ((1..3).any { !open(m, way.first, way.second + it) || town.at(cell.x * 32 + way.first, cell.y * 32 + way.second + it).isNotEmpty() }) null
-                            else Placed(map, cell.x * 32, cell.y * 32, warp, moved, under, way)
+                            else if ((1..3).any { !open(m, way.first, way.second + it) || townEvents.at(cell.x * 32 + way.first, cell.y * 32 + way.second + it).isNotEmpty() }) null
+                            else Placed(map, cell.x * 32, cell.y * 32, warp, number, moved, under, way)
                         }
                     }
                 }
                 val m = maps.records[place.map]
+                if (move) {
+                    val moved = tiles.move(place.map, m, place.number, place.building)
+                    check(maps.with(place.map, moved.file).save(project) is FoxResult.Ok)
+                    val along = moved.along(townEvents, place.left, place.top)
+                    check(events.with(eventFiles[town], along).save(project) is FoxResult.Ok)
+                    index = place.warp
+                    at = along.warps[index].let { it.x to it.y }
+                    check(at == place.left + place.door.first to place.top + place.door.second) { "the warp is at the door: $at" }
+                    house = along.warps[index].let { it.header to it.anchor }
+                    println("$shot: model ${place.building.modelId} with parts ${tiles.partsOf(place.map, m.buildings, place.number)} from ${townEvents.warps[index].let { it.x to it.y }} to $at")
+                    return@build
+                }
                 check(maps.with(place.map, tiles.block(m.withBuildings(m.buildings + place.building), place.under.tiles)).save(project) is FoxResult.Ok)
 
                 val x = place.left + place.door.first
                 val y = place.top + place.door.second
-                val old = town.warps[place.warp]
-                val added = town.added(EventKind.WARP, x, y).let { f -> f.copy(warps = f.warps.dropLast(1) + old.copy(x = x, y = y)) }
-                val links = WarpLinks(eventFiles, events.records.toMutableList().also { it[eventFiles[TOWN]] = added })
-                val shared = if (own) events.records.toMutableList().also { it[eventFiles[TOWN]] = added } else links.changeArrival(old) { it.toLastDoor() }
+                val old = townEvents.warps[place.warp]
+                val added = townEvents.added(EventKind.WARP, x, y).let { f -> f.copy(warps = f.warps.dropLast(1) + old.copy(x = x, y = y)) }
+                val links = WarpLinks(eventFiles, events.records.toMutableList().also { it[eventFiles[town]] = added })
+                val shared = if (own) events.records.toMutableList().also { it[eventFiles[town]] = added } else links.changeArrival(old) { it.toLastDoor() }
                 check(events.withAll(shared).save(project) is FoxResult.Ok)
-                val interior = if (own) (OwnInterior.give(project, TOWN, added.warps.lastIndex) as FoxResult.Ok).value.header else old.header
+                val interior = if (own) (OwnInterior.give(project, town, added.warps.lastIndex) as FoxResult.Ok).value.header else old.header
                 if (own) check(interior == usages.headers.size) { "the new map is the one after the last" }
                 index = if (newDoor) added.warps.lastIndex else place.warp
                 at = added.warps[index].let { it.x to it.y }
@@ -102,7 +124,7 @@ private object HouseInTheTown {
                 println("$shot: model ${place.building.modelId} on map ${place.map}, warp $index at $at to header $house")
             }
             val footer = (SaveFile.parse(Files.readAllBytes(EmulatorSaves.cached("cherrygrove"))) as FoxResult.Ok).value.dsvFooter!!
-            val save = (NewSave.create("FOX", 0, Location(TOWN, -1, at.first, at.second + 2, 0)) as FoxResult.Ok).value
+            val save = (NewSave.create("FOX", 0, Location(town, -1, at.first, at.second + 2, 0)) as FoxResult.Ok).value
             val saves = work.resolve("saves")
             Files.createDirectories(saves)
             Files.write(saves.resolve("house.dsv"), save.bytes + footer)
@@ -112,17 +134,17 @@ private object HouseInTheTown {
                 emu.savePicture(MartInGame.shotDir.resolve("$shot-outside.png"))
                 emu.run("UP:16*3,s400")
                 emu.savePicture(MartInGame.shotDir.resolve("$shot-inside.png"))
-                assertTrue(emu.stands(house, TOWN to index), "inside $house")
+                assertTrue(emu.stands(house, town to index), "inside $house")
                 emu.run("DOWN:16*3,s500")
                 emu.savePicture(MartInGame.shotDir.resolve("$shot-back.png"))
-                assertTrue(emu.stands(TOWN to index, house), "back in the town at warp $index")
+                assertTrue(emu.stands(town to index, house), "back in the town at warp $index")
             }
         } finally {
             work.toFile().deleteRecursively()
         }
     }
 
-    private class Placed(val map: Int, val left: Int, val top: Int, val warp: Int, val building: Building, val under: BuildingTiles.Under, val door: Pair<Int, Int>)
+    private class Placed(val map: Int, val left: Int, val top: Int, val warp: Int, val number: Int, val building: Building, val under: BuildingTiles.Under, val door: Pair<Int, Int>)
 
     /**
      * Whether the player stands where warp [here] leads out, having come in by warp [from] (each a map header and a warp number): the game keeps

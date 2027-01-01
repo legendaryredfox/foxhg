@@ -67,10 +67,12 @@ fun BuildingCard(model: MapEditorModel, map: MapFile, under: BuildingTiles.Under
         FieldFlow {
             ToggleChip(stringResource(Res.string.building_move_here), model.moveBuildings, { model.moveBuildings = it }, Modifier.testTag("chip:Move here"))
             ToggleChip(stringResource(Res.string.building_snap), model.snapBuildings, { model.snapBuildings = it }, Modifier.testTag("chip:Snap"))
+            ToggleChip(stringResource(Res.string.building_move_along), model.moveAlong, { model.moveAlong = it }, Modifier.testTag("chip:Move along"))
             OutlinedButton(enabled = !full, onClick = { model.addBuilding(map.buildings.getOrNull(selected ?: -1)?.modelId?.toInt() ?: map.buildings.lastOrNull()?.modelId?.toInt() ?: 0, 0.5, 0.5) }) { Text(stringResource(Res.string.building_add_building)) }
             OutlinedButton(onClick = { selected?.let(model::duplicateBuilding) }, enabled = selected != null && !full) { Text(stringResource(Res.string.building_duplicate_building)) }
             OutlinedButton(onClick = { selected?.let(model::removeBuilding) }, enabled = selected != null) { Text(stringResource(Res.string.building_remove_building)) }
         }
+        if (model.moveAlong) Text(stringResource(Res.string.building_move_along_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (full) Text(stringResource(Res.string.building_full_x, Building.MAX), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (map.buildings.isEmpty()) Text(stringResource(Res.string.building_none), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         map.buildings.forEachIndexed { i, b ->

@@ -498,6 +498,11 @@ egg moves `a/2/2/9`, moves `a/0/1/1`, items `a/0/1/7`, scripts `a/0/1/2`, events
   North of a high building the game also blocks tiles the camera does not see: one or two rows are taken when more than three quarters of at least two maps agree
   (about nine in ten are right; trees and walls that happen to be there are the rest).
   Tried in the game: a bed in the way of the player in the shop of Cherrygrove City is walked through without these tiles and stops the player with them.
+- The door of a house (tile type 0x69) is blocked and still a way in: it opens for who walks against it. 189 of the 207 blocked ones have a warp on them, and none of the 6
+  open ones has. Every other way in (0x5E to 0x6F) has its warps on open tiles only.
+- The door of a house is also a building of its own (`wk_door2`, `ch_door1`, `gym_door`), at most half a tile outside the outline of the house. `BuildingTiles.partsOf` finds
+  such parts by outline and size, and leaves out what has a tile of its own beside the house, like most sign posts: 116 parts on the outdoor maps, 105 of them doors.
+  Tried in the game: a house of New Bark Town moved with its door, tiles and warp is entered and left at the new place.
 - A map file belongs to a matrix cell (`a/0/4/1`): outdoor matrices store a header per cell, indoor ones use the header that
   owns the matrix; the event file of that header holds the cell's events at matrix coordinates (32 tiles per cell).
 

@@ -114,7 +114,9 @@ class MapBuildingsUiEndToEndTest {
         assertEquals(before[index].z.value, moved.z.value, 0.51, "the camera looks north, so it stays on its row")
         assertEquals(0.0, moved.x.value * 2 % 1, "snapped to half tiles")
         assertEquals(before[index].y, moved.y)
-        assertEquals(before.filterIndexed { i, _ -> i != index }, buildings(project).filterIndexed { i, _ -> i != index })
+        // The door is a building of its own, the one after the house; it goes along.
+        assertEquals(moved.x.value - before[index].x.value, buildings(project)[index + 1].x.value - before[index + 1].x.value)
+        assertEquals(before.filterIndexed { i, _ -> i !in index..index + 1 }, buildings(project).filterIndexed { i, _ -> i !in index..index + 1 })
         model.undo()
         waitForIdle()
         assertEquals(before, buildings(project), "one undo takes the whole drag back")
@@ -188,4 +190,66 @@ class MapBuildingsUiEndToEndTest {
         waitForIdle()
         assertEquals(before, map())
     }
+
+    /** Drags the lab of New Bark Town, which has two doors, to the left, with the switch for its tiles on or off. */
+    private fun dragHouse(along: Boolean) = withHeartGoldApp(height = 1100) { model, project ->
+        fun map() = (MapFile.load(project) as FoxResult.Ok).value.records[0]
+        fun events() = (io.github.legendaryredfox.foxhg.core.data.event.EventFile.load(project) as FoxResult.Ok).value.records
+        val before = map()
+        val eventsBefore = events()
+        val usages = io.github.legendaryredfox.foxhg.core.data.map.MapUsages(project)
+        val cell = usages.of(0).first()
+        val file = usages.headers[cell.header].eventFile
+        val picture = io.github.legendaryredfox.foxhg.core.graphics.MapScenes(project).render3d(0, io.github.legendaryredfox.foxhg.core.graphics.Camera3d(), 640, 400)!!
+        val index = before.buildings.indexOfFirst { it.modelId == 21L }
+        val shown = (0 until 400).flatMap { y -> (0 until 640).map { x -> x to y } }.filter { (x, y) -> picture.tagAt(x, y) == index }
+        val (px, py) = shown[shown.size / 2]
+        open("Maps")
+        onNodeWithTag("building:$index").performScrollTo().performClick()
+        tap(onNodeWithTag("chip:Snap"))
+        tap(onNodeWithTag("chip:Snap"))
+        if (!along) tap(onNodeWithTag("chip:Move along"))
+        waitUntil(timeoutMillis = 30_000) { onAllNodesWithTag("tiles-note").fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 30_000) {
+            tap(onNodeWithTag("reset-view"))
+            onNodeWithTag("map3d").performScrollTo().performMouseInput {
+                moveTo(Offset(px.toFloat(), py.toFloat())); press()
+                moveBy(Offset(-20f, 0f)); moveBy(Offset(-40f, 0f))
+                release()
+            }
+            waitForIdle()
+            map().buildings[index] != before.buildings[index]
+        }
+        val dx = map().buildings[index].x.value - before.buildings[index].x.value
+        val dy = map().buildings[index].z.value - before.buildings[index].z.value
+        println("moved by $dx, $dy; warps ${eventsBefore[file].warps.map { it.x to it.y }} to ${events()[file].warps.map { it.x to it.y }}")
+        if (along) {
+            val gone = eventsBefore[file].warps.indices.filter { eventsBefore[file].warps[it] != events()[file].warps[it] }
+            assertEquals(2, gone.size, "the warps of the front and the side door went along")
+            for (i in gone) {
+                val (was, now) = eventsBefore[file].warps[i] to events()[file].warps[i]
+                assertEquals(was.copy(x = now.x, y = now.y), now)
+                assertEquals(dx, (now.x - was.x).toDouble(), 0.5)
+                assertEquals(dy, (now.y - was.y).toDouble(), 0.5)
+                assertTrue(io.github.legendaryredfox.foxhg.core.data.map.TileTypes.info(map().type(now.x % 32, now.y % 32)).passage, "the door is under the warp")
+            }
+            val (door, doorBefore) = map().buildings.single { it.modelId == 26L } to before.buildings.single { it.modelId == 26L }
+            assertEquals(dx to dy, door.x.value - doorBefore.x.value to door.z.value - doorBefore.z.value, "the door itself")
+            assertTrue(map().permissions.toList() != before.permissions.toList())
+        } else {
+            assertEquals(eventsBefore, events())
+            assertEquals(before.buildings.filterIndexed { i, _ -> i != index }, map().buildings.filterIndexed { i, _ -> i != index })
+            assertEquals(before.permissions.toList(), map().permissions.toList())
+        }
+        model.undo()
+        waitForIdle()
+        assertEquals(before, map(), "one undo takes back all of it")
+        assertEquals(eventsBefore, events())
+    }
+
+    @Test
+    fun aDraggedHouseTakesItsTilesAndDoorsAlong() = dragHouse(along = true)
+
+    @Test
+    fun withTheSwitchOffOnlyTheBuildingMoves() = dragHouse(along = false)
 }

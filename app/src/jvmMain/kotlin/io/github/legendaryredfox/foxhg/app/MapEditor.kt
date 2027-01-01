@@ -69,6 +69,7 @@ import io.github.legendaryredfox.foxhg.core.data.map.MapUsages
 import io.github.legendaryredfox.foxhg.core.data.map.TileTypes
 import io.github.legendaryredfox.foxhg.core.project.RomProject
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
@@ -117,6 +118,9 @@ class MapEditorModel(private val project: RomProject, private val onChanged: () 
 
     /** Buildings put down with the pointer go to the nearest half tile, where the game has nearly all of its own. */
     var snapBuildings by mutableStateOf(true)
+
+    /** A building moved with the pointer takes its tiles along, and the warps and signs on them. */
+    var moveAlong by mutableStateOf(true)
 
     /** The building models the game has loaded on map [map]; null when that is not known. */
     fun loadedModels(map: Int): Set<Int>? = areas.modelsOfMap(map)
@@ -180,6 +184,21 @@ class MapEditorModel(private val project: RomProject, private val onChanged: () 
     fun updateBuilding(index: Int, change: (Building) -> Building) {
         val list = buildings()
         if (index in list.indices) setBuildings(list.toMutableList().also { it[index] = change(list[index]) })
+    }
+
+    /** Puts building [index] where [to] is, moved with the pointer: with [moveAlong] its tiles go too, and the warps and signs on them, in one undo step. */
+    fun putBuilding(index: Int, to: Building) {
+        val map = maps.selected?.takeIf { index in it.buildings.indices } ?: return
+        if (!moveAlong) return updateBuilding(index) { to }
+        val moved = pictures.withMoved(maps.selectedIndex, map, index, to)
+        project.atomically {
+            maps.update { moved.file }
+            // A map can be a cell of several maps, each with events of its own.
+            val cells = usagesOf(maps.selectedIndex).mapNotNull { u -> eventFileOf(u)?.let { Triple(it, u.x * MapFile.SIZE, u.y * MapFile.SIZE) } }.distinct()
+            val files = cells.fold(events.records) { files, (file, left, top) -> files.mapIndexed { i, f -> if (i == file) moved.along(f, left, top) else f } }
+            if (files != events.records) events.updateAll { files }
+            FoxResult.Ok(Unit)
+        }
     }
 
     /** A new building of [modelId] at ([x], [z]) tiles from the map's centre, standing on the ground (y = 0); it is selected. */
@@ -397,7 +416,11 @@ fun MapEditor(model: MapEditorModel, modifier: Modifier = Modifier) {
         val usages = model.usagesOf(index)
         val usage = model.usage(index)
         val building = model.selectedBuilding?.let(map.buildings::getOrNull)
-        val under by produceState<BuildingTiles.Under?>(null, index, building) { value = building?.let { withContext(Dispatchers.Default) { model.pictures.tilesUnder(index, it) } } }
+        val under by produceState<BuildingTiles.Under?>(null, index, building) {
+            value = building?.let { withContext(Dispatchers.Default) { model.pictures.tilesUnder(index, it) } }
+            // Moving it asks for the tiles of the others too, and the first time for a model takes a while.
+            if (building != null) withContext(Dispatchers.Default) { for (b in map.buildings) { ensureActive(); model.pictures.tilesUnder(index, b) } }
+        }
         if (usages.size > 1) {
             PickerField(stringResource(Res.string.map_used_as), model.usageIndex.coerceAtMost(usages.size - 1), usages.map { tr(Res.string.map_matrix_x_cell_x_x_x, it.matrix, it.x, it.y, "${it.header} ${model.headerName(it.header)}") }, { model.usageIndex = it }, Modifier.width(420.dp))
         } else if (usage != null) {

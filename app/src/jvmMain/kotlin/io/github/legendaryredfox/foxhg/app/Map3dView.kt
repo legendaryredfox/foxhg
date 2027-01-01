@@ -136,7 +136,7 @@ fun Map3dView(model: MapEditorModel, map: Int) {
                                     last = change.position
                                 }
                                 PointerEventType.Release -> {
-                                    held?.let { (index, b) -> model.updateBuilding(index) { b } }
+                                    held?.let { (index, b) -> model.putBuilding(index, b) }
                                     held = null
                                     grabbed = null
                                     if (!dragged && !pan) current?.let { r ->
@@ -153,7 +153,7 @@ fun Map3dView(model: MapEditorModel, map: Int) {
                                         val ground = r.picture.pointAt(px, py)
                                         val chosen = model.selectedBuilding
                                         if (model.moveBuildings && chosen != null && ground != null) {
-                                            model.updateBuilding(chosen) { b -> model.placedBuilding(b, ground[0], ground[2]) }
+                                            model.maps.selected?.buildings?.getOrNull(chosen)?.let { model.putBuilding(chosen, model.placedBuilding(it, ground[0], ground[2])) }
                                         } else model.selectedBuilding = tag.takeIf { it >= 0 }
                                     }
                                     dragged = false

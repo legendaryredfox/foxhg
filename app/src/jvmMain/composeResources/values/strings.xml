@@ -708,6 +708,8 @@
     <string name="building_rotation_on">Scale 1 is the size of the model. The rotation is on in this ROM (building rotation patch).</string>
     <string name="building_rotation_off">Scale 1 is the size of the model. The game ignores the rotation, and so does the 3D view, until the building rotation patch of the toolbox is applied.</string>
     <string name="building_snap">Snap to half tiles</string>
+    <string name="building_move_along">Tiles and door move along</string>
+    <string name="building_move_along_note">Moved in the 3D view, a building takes its blocked tiles along, and the warps and signs on them. Typed positions move only the building.</string>
     <string name="building_full_x">The game shows at most %1$s buildings on a map.</string>
     <string name="building_not_loaded_x">The area of this map does not load model %1$s: the game shows model 0 instead.</string>
     <string name="building_only_loaded">Only models this map loads</string>

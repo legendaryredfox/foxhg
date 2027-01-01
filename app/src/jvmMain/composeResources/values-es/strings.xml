@@ -708,6 +708,8 @@
     <string name="building_rotation_on">Escala 1 es el tamaño del modelo. La rotación está activa en esta ROM (parche de rotación de edificios).</string>
     <string name="building_rotation_off">Escala 1 es el tamaño del modelo. El juego ignora la rotación, y la vista 3D también, hasta que se aplique el parche de rotación de edificios de la caja de herramientas.</string>
     <string name="building_snap">Ajustar a medio tile</string>
+    <string name="building_move_along">Casillas y puerta van con él</string>
+    <string name="building_move_along_note">Movido en la vista 3D, el edificio se lleva sus casillas bloqueadas y los warps y carteles que hay en ellas. Las posiciones escritas mueven solo el edificio.</string>
     <string name="building_full_x">El juego muestra como máximo %1$s edificios en un mapa.</string>
     <string name="building_not_loaded_x">El área de este mapa no carga el modelo %1$s: el juego muestra el modelo 0 en su lugar.</string>
     <string name="building_only_loaded">Solo modelos que carga este mapa</string>
