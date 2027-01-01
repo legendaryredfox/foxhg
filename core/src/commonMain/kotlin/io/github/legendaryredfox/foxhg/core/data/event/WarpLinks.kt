@@ -70,6 +70,14 @@ class WarpLinks(private val eventFiles: List<Int>, private val files: List<Event
         }
     }
 
+    /** The event files without the warps and signs of event file [file] on [tiles], which are counted as the file does; each warp goes as in [removed]. */
+    fun cleared(file: Int, tiles: Set<Pair<Int, Int>>): List<EventFile> {
+        val old = files.getOrNull(file) ?: return files
+        val without = old.warps.indices.reversed().filter { old.warps[it].let { w -> w.x to w.y } in tiles }.fold(files) { all, i -> WarpLinks(eventFiles, all).removed(file, i) }
+        if (old.spawnables.none { it.x to it.y in tiles }) return without
+        return without.mapIndexed { i, f -> if (i == file) f.copy(spawnables = f.spawnables.filterNot { it.x to it.y in tiles }) else f }
+    }
+
     /**
      * The other doors that lead to the place warp [index] of map header [header] arrives at, each a header and the number of its warp: with any
      * of them the interior is shared.

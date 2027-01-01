@@ -140,6 +140,8 @@ class AppModel(
     /** The record each editor had selected, so rebuilding an editor (undo, switching screens) keeps the place. */
     val selectionMemory = HashMap<EditorKind, Int>()
 
+    val buildingSwitches = BuildingSwitches()
+
     /** Opens [kind] on the record [index] (the same number [selectionMemory] keeps for it), for links between editors. */
     fun openAt(kind: EditorKind, index: Int) {
         selectionMemory[kind] = index

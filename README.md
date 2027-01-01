@@ -82,6 +82,7 @@ O idioma padrão da interface do aplicativo é o português do Brasil. Também h
   modelo em um navegador com prévias dos que o mapa carrega (340 modelos externos e 222 internos); um modelo que o jogo não mostraria é avisado,
   e um botão faz o mapa carregá-lo com as texturas. Os tiles que barram o jogador embaixo de uma construção são bloqueados ou liberados com um
   clique, com a porta, do jeito que os mapas originais têm. Uma construção arrastada leva junto a porta, esses tiles e os warps e placas neles.
+  Uma cópia vai para o lugar livre mais próximo com porta e tiles próprios, e remover uma construção tira tudo isso também.
 - **Portas e saídas:** ponha o warp na porta de uma construção nova, veja onde cada warp chega e se o jogador consegue voltar, e faça a saída
   voltar para a porta usada, para que várias casas dividam o mesmo interior. Remover um warp renumera os que levam aos seguintes.
 - **Mapas novos:** dê a uma porta um interior próprio com um clique: uma cópia do interior atual com eventos, scripts, texto, matriz e
@@ -327,6 +328,7 @@ and White 2), then Game Boy and Game Boy Advance, but none of those is supported
   previews of those the map loads (340 outdoor and 222 indoor models); a model the game would not show is pointed out, and
   a button makes the map load it, textures included. The tiles that stop the player under a building are blocked or freed with a click, door
   included, the way the original maps have them. A building that is dragged takes its door, those tiles and the warps and signs on them along.
+  A copy goes to the nearest free place with a door and tiles of its own, and removing a building takes all of that away.
 - **Doors and exits:** put the warp at the door of a new building, see where each warp arrives and whether the player can come back, and make
   the exit lead back to the door used, so several houses share one interior. Removing a warp renumbers those that lead to the later ones.
 - **New maps:** give a door an interior of its own with one click: a copy of the one it leads to, with its own events, scripts, text, matrix and

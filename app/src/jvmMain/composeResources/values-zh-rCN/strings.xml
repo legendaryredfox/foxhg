@@ -705,7 +705,7 @@
     <string name="building_rotation_off">缩放为 1 时即模型原大小。在应用工具箱中的建筑旋转补丁之前，游戏会忽略旋转，3D视图也是如此。</string>
     <string name="building_snap">对齐到半格</string>
     <string name="building_move_along">图块和门一起移动</string>
-    <string name="building_move_along_note">在 3D 视图中移动建筑时，它的阻挡图块以及其上的传送点和告示牌会一起移动。直接输入坐标只移动建筑本身。</string>
+    <string name="building_move_along_note">在 3D 视图中移动建筑时，它的阻挡图块以及其上的传送点和告示牌会一起移动。复制的建筑会放到最近的空地，带有自己的门和图块，但没有传送点；移除建筑时这些都会一并移除。直接输入坐标只移动建筑本身。</string>
     <string name="building_full_x">游戏在一张地图上最多显示 %1$s 个建筑。</string>
     <string name="building_not_loaded_x">此地图所在区域不加载模型 %1$s：游戏会改为显示模型 0。</string>
     <string name="building_only_loaded">仅显示此地图加载的模型</string>

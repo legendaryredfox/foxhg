@@ -502,7 +502,9 @@ egg moves `a/2/2/9`, moves `a/0/1/1`, items `a/0/1/7`, scripts `a/0/1/2`, events
   open ones has. Every other way in (0x5E to 0x6F) has its warps on open tiles only.
 - The door of a house is also a building of its own (`wk_door2`, `ch_door1`, `gym_door`), at most half a tile outside the outline of the house. `BuildingTiles.partsOf` finds
   such parts by outline and size, and leaves out what has a tile of its own beside the house, like most sign posts: 116 parts on the outdoor maps, 105 of them doors.
-  Tried in the game: a house of New Bark Town moved with its door, tiles and warp is entered and left at the new place.
+  Tried in the game: a house of New Bark Town moved with its door, tiles and warp is entered and left at the new place, and so is a copy of it with a door, tiles and a warp of its own.
+- The terrain under a house and on the row before its door can be about half a tile lower than the ground around it (New Bark Town), so the height a building stands on is
+  the one most open tiles around it have (`BuildingTiles.roomFor`).
 - A map file belongs to a matrix cell (`a/0/4/1`): outdoor matrices store a header per cell, indoor ones use the header that
   owns the matrix; the event file of that header holds the cell's events at matrix coordinates (32 tiles per cell).
 

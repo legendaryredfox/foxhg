@@ -252,4 +252,53 @@ class MapBuildingsUiEndToEndTest {
 
     @Test
     fun withTheSwitchOffOnlyTheBuildingMoves() = dragHouse(along = false)
+
+    /** Copies and removes a house of New Bark Town with its door, with the switch for its tiles on or off. */
+    private fun copyAndRemoveHouse(along: Boolean) = withHeartGoldApp(height = 1100) { model, project ->
+        fun map() = (MapFile.load(project) as FoxResult.Ok).value.records[0]
+        fun events() = (io.github.legendaryredfox.foxhg.core.data.event.EventFile.load(project) as FoxResult.Ok).value.records
+        val before = map()
+        val eventsBefore = events()
+        val usages = io.github.legendaryredfox.foxhg.core.data.map.MapUsages(project)
+        val file = usages.headers[usages.of(0).first().header].eventFile
+        val house = 9
+        val parts = if (along) 2 else 1
+        open("Maps")
+        onNodeWithTag("building:$house").performScrollTo().performClick()
+        if (!along) tap(onNodeWithTag("chip:Move along"))
+        waitUntil(timeoutMillis = 30_000) { onAllNodesWithTag("tiles-note").fetchSemanticsNodes().isNotEmpty() }
+
+        tap(onNodeWithText("Duplicate building"))
+        assertEquals(before.buildings, map().buildings.take(before.buildings.size))
+        assertEquals(before.buildings.size + parts, map().buildings.size)
+        assertEquals(before.buildings[house].modelId, map().buildings[before.buildings.size].modelId)
+        assertEquals(along, before.permissions.toList() != map().permissions.toList(), "the copy has tiles of its own")
+        assertEquals(eventsBefore, events(), "a copy has no warp")
+        model.undo()
+        waitForIdle()
+        assertEquals(before, map(), "one undo takes the copy back")
+
+        waitLoaded()
+        onNodeWithTag("building:$house").performScrollTo().performClick()
+        waitForIdle()
+        tap(onNodeWithText("Remove building"))
+        assertEquals(before.buildings.filterIndexed { i, _ -> i !in house until house + parts }, map().buildings)
+        if (along) {
+            assertEquals(eventsBefore[file].warps.size - 1, events()[file].warps.size, "the warp of its door is gone")
+            assertTrue(before.permissions.toList() != map().permissions.toList())
+        } else {
+            assertEquals(eventsBefore, events())
+            assertEquals(before.permissions.toList(), map().permissions.toList())
+        }
+        model.undo()
+        waitForIdle()
+        assertEquals(before, map(), "one undo brings all of it back")
+        assertEquals(eventsBefore, events())
+    }
+
+    @Test
+    fun aHouseIsCopiedAndRemovedWithItsDoorAndTiles() = copyAndRemoveHouse(along = true)
+
+    @Test
+    fun withTheSwitchOffOnlyTheBuildingIsCopiedAndRemoved() = copyAndRemoveHouse(along = false)
 }

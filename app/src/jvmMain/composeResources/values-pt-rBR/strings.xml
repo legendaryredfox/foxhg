@@ -709,7 +709,7 @@
     <string name="building_rotation_off">Escala 1 é o tamanho do modelo. O jogo ignora a rotação, e a vista 3D também, até o patch de rotação de construções da caixa de ferramentas ser aplicado.</string>
     <string name="building_snap">Encaixar em meio tile</string>
     <string name="building_move_along">Tiles e porta vão junto</string>
-    <string name="building_move_along_note">Movida na vista 3D, a construção leva junto os tiles bloqueados dela e os warps e placas que estão neles. Posições digitadas movem só a construção.</string>
+    <string name="building_move_along_note">Movida na vista 3D, a construção leva junto os tiles bloqueados dela e os warps e placas que estão neles. Uma cópia vai para o lugar livre mais próximo com porta e tiles próprios, mas sem warp; remover uma construção tira tudo isso. Posições digitadas movem só a construção.</string>
     <string name="building_full_x">O jogo mostra no máximo %1$s construções em um mapa.</string>
     <string name="building_not_loaded_x">A área deste mapa não carrega o modelo %1$s: o jogo mostra o modelo 0 no lugar.</string>
     <string name="building_only_loaded">Só modelos que este mapa carrega</string>

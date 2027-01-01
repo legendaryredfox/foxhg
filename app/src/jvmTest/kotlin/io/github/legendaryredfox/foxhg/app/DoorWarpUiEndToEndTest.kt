@@ -42,7 +42,7 @@ class DoorWarpUiEndToEndTest {
         onNodeWithTag("warp-lead-back").assertIsNotEnabled()
 
         tap(onNodeWithText("Duplicate building"))
-        val copy = buildings().lastIndex
+        val copy = buildings().indexOfLast { it.modelId == house }
         onNodeWithTag("decimal:X").performScrollTo().performTextReplacement((buildings()[original].x.value - 2).toString())
         waitForIdle()
         onNodeWithTag("decimal:Z").performScrollTo().performTextReplacement((buildings()[original].z.value + 4).toString())

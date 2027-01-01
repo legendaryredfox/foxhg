@@ -341,7 +341,7 @@ private fun Content(model: AppModel, modifier: Modifier) {
             KeepSelection(model, EditorKind.TRAINERS, editor.selectedIndex)
             TrainerEditor(editor, modifier.padding(16.dp))
         }
-        selected == EditorKind.MAPS -> Loading(project, "maps", { MapEditorModel(project, onChanged = model::projectChanged).also { m -> model.selectionMemory[EditorKind.MAPS]?.let(m::select) } }) { editor ->
+        selected == EditorKind.MAPS -> Loading(project, "maps", { MapEditorModel(project, model.buildingSwitches, model::projectChanged).also { m -> model.selectionMemory[EditorKind.MAPS]?.let(m::select) } }) { editor ->
             KeepSelection(model, EditorKind.MAPS, editor.maps.selectedIndex)
             MapEditor(editor, modifier.padding(16.dp))
         }

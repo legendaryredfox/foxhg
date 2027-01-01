@@ -44,6 +44,12 @@ class BuildingTiles(private val project: RomProject, private val scenes: MapScen
         }
     }
 
+    /** A map [file] without a building, and the [tiles] it had: what stands on them, like the warp of its door, has to go too. */
+    class Removed(val file: MapFile, val tiles: Set<Pair<Int, Int>>)
+
+    /** A map [file] with a copy of a building, which is number [index] there. */
+    class Copied(val file: MapFile, val index: Int)
+
     private class Original(val outdoor: Boolean, val permissions: ByteArray, val buildings: List<Building>)
 
     /** An original building with the wanted model; ([x], [y]) is the tile the others are counted from. */
@@ -104,45 +110,26 @@ class BuildingTiles(private val project: RomProject, private val scenes: MapScen
      */
     fun move(map: Int, file: MapFile, index: Int, to: Building): Moved {
         val from = file.buildings[index]
-        val parts = partsOf(map, file.buildings, index)
-        val others = file.buildings.flatMapIndexed { i, b -> if (i == index || i in parts) emptyList() else under(map, b).tiles.map { it.x to it.y } }.toSet()
-        val under = under(map, from).tiles.filter { (it.x to it.y) !in others }
-        fun isSet(t: Tile) = !isOpenGround(file, t.x, t.y)
-        val has = under.filter(::isSet)
+        val own = belongings(map, file, index)
+        val has = own.has
         val dx = snapped(to.x.value) - snapped(from.x.value)
         val dy = snapped(to.z.value) - snapped(from.z.value)
-        val alone = dx == 0.0 && dy == 0.0 || has.size * 2 <= under.size
+        val stays = dx == 0.0 && dy == 0.0
         val placed = file.withBuildings(file.buildings.mapIndexed { i, b ->
             when {
                 i == index -> to
-                i in parts && !alone -> b.copy(x = FixedPos.of(b.x.value + to.x.value - from.x.value), z = FixedPos.of(b.z.value + to.z.value - from.z.value))
+                i in own.parts && !stays -> b.by(to.x.value - from.x.value, to.z.value - from.z.value)
                 else -> b
             }
         })
-        if (alone) return Moved(placed, emptyMap())
-
-        val behind = has.filter { it.hidden }.mapTo(HashSet()) { it.x to it.y }
-        fun inWall(t: Tile): Boolean {
-            var y = t.y
-            while (t.x to y in behind) y--
-            return t.hidden && y >= 0 && !isOpenGround(file, t.x, y)
-        }
-        val freed = free(placed, has.filterNot(::inWall))
+        if (stays || !own.settled) return Moved(placed, emptyMap())
 
         // By whole tiles the tiles go as they are, painted doors included; on another half the building covers others.
         val whole = dx % 1 == 0.0 && dy % 1 == 0.0
         val stepX = floor(dx).toInt()
         val stepY = floor(dy).toInt()
-        val asItWas = if (whole) has.associateBy { it.x to it.y } else emptyMap()
-        val opened = if (whole) under.filterNot(::isSet).mapTo(HashSet()) { it.x to it.y } else emptySet()
-        val result = under(map, to).tiles.fold(freed) { m, t ->
-            val was = t.x - stepX to t.y - stepY
-            when {
-                was in asItWas -> m.withTile(t.x, t.y, file.type(was.first, was.second), file.collision(was.first, was.second))
-                was in opened -> m
-                else -> block(m, listOf(t))
-            }
-        }
+        val freed = free(placed, openable(file, has))
+        val result = if (whole) withTilesOf(file, own, freed, under(map, to).tiles, stepX, stepY) else block(freed, under(map, to).tiles)
 
         val steps = has.filterNot { it.hidden }.associateTo(HashMap()) { (it.x to it.y) to (it.x + stepX to it.y + stepY) }
         if (!whole) {
@@ -152,6 +139,113 @@ class BuildingTiles(private val project: RomProject, private val scenes: MapScen
         }
         return Moved(result, steps)
     }
+
+    /** Map file [map], [file] now, without building [index], its door and the like, and with its tiles open again: the same ones that go along in [move]. */
+    fun remove(map: Int, file: MapFile, index: Int): Removed {
+        val own = belongings(map, file, index)
+        val left = file.withBuildings(file.buildings.filterIndexed { i, _ -> i != index && i !in own.parts })
+        if (!own.settled) return Removed(left, emptySet())
+        return Removed(free(left, openable(file, own.has)), own.has.filterNot { it.hidden }.mapTo(HashSet()) { it.x to it.y })
+    }
+
+    /**
+     * Map file [map], [file] now, with a copy of building [index] at the end of the list, its door and the like after it. The copy goes to the
+     * nearest place with room for it, on open and level ground without a tile that is [taken] by something else, and gets the tiles of the first.
+     * Without such a place, or when the first has no tiles either, it is put beside the first and leaves the tiles alone.
+     */
+    fun duplicate(map: Int, file: MapFile, index: Int, taken: (Int, Int) -> Boolean = { _, _ -> false }): Copied {
+        val own = belongings(map, file, index)
+        val from = file.buildings[index]
+        val parts = own.parts.sorted().take(max(0, Building.MAX - file.buildings.size - 1))
+        val room = if (own.settled) roomFor(map, file, index, own, taken) else null
+        val (dx, dy) = room ?: if (parts.isEmpty()) 1 to 1 else beside(map, from)
+        val copies = (listOf(index) + parts).map { file.buildings[it].by(dx.toDouble(), dy.toDouble()) }
+        val placed = file.withBuildings(file.buildings + copies)
+        return Copied(if (room == null) placed else withTilesOf(file, own, placed, under(map, copies.first()).tiles, dx, dy), file.buildings.size)
+    }
+
+    private fun Building.by(dx: Double, dy: Double) = copy(x = FixedPos.of(x.value + dx), z = FixedPos.of(z.value + dy))
+
+    /**
+     * What goes with a building: its [parts], by their place in the list, and the tiles under it that no other building needs and that it [has] on
+     * the map, being blocked or a way in. The ones that should be and are not are [opened]. One that is not [settled] does not have its tiles yet, like one that was only just added.
+     */
+    private class Belongings(val parts: Set<Int>, val has: List<Tile>, val opened: Set<Pair<Int, Int>>, val settled: Boolean)
+
+    private fun belongings(map: Int, file: MapFile, index: Int): Belongings {
+        val parts = partsOf(map, file.buildings, index)
+        val others = file.buildings.flatMapIndexed { i, b -> if (i == index || i in parts) emptyList() else under(map, b).tiles.map { it.x to it.y } }.toSet()
+        val all = under(map, file.buildings[index]).tiles
+        val opened = all.filter { isOpenGround(file, it.x, it.y) }.mapTo(HashSet()) { it.x to it.y }
+        val under = all.filter { (it.x to it.y) !in others }
+        val has = under.filter { (it.x to it.y) !in opened }
+        if (has.size * 2 > under.size) return Belongings(parts, has, opened, true)
+        // It may have been put over another building: a door that is inside both is not taken from that one.
+        val mine = if (parts.isEmpty() || under.isEmpty()) emptySet()
+        else parts - file.buildings.indices.filter { it != index && it !in parts }.flatMapTo(HashSet()) { partsOf(map, file.buildings, it) }
+        return Belongings(mine, has, opened, false)
+    }
+
+    /** Those of the tiles a building [has] that open when it goes: not the ones behind it that are part of a longer wall. */
+    private fun openable(file: MapFile, has: List<Tile>): List<Tile> {
+        val behind = has.filter { it.hidden }.mapTo(HashSet()) { it.x to it.y }
+        return has.filterNot { t ->
+            var y = t.y
+            while (t.x to y in behind) y--
+            t.hidden && y >= 0 && !isOpenGround(file, t.x, y)
+        }
+    }
+
+    /** [onto] with the tiles [there] of a building that stood ([stepX], [stepY]) tiles before on [file]: as they were there, and as it needs them where it had none. */
+    private fun withTilesOf(file: MapFile, own: Belongings, onto: MapFile, there: List<Tile>, stepX: Int, stepY: Int): MapFile {
+        val asItWas = own.has.mapTo(HashSet()) { it.x to it.y }
+        return there.fold(onto) { m, t ->
+            val was = t.x - stepX to t.y - stepY
+            when (was) {
+                in asItWas -> m.withTile(t.x, t.y, file.type(was.first, was.second), file.collision(was.first, was.second))
+                in own.opened -> m
+                else -> block(m, listOf(t))
+            }
+        }
+    }
+
+    /** How many tiles to the east and south of building [index] the nearest place for a copy of it is; null when there is none on the map. */
+    private fun roomFor(map: Int, file: MapFile, index: Int, own: Belongings, taken: (Int, Int) -> Boolean): Pair<Int, Int>? {
+        val b = file.buildings[index]
+        val covered = coveredTiles(map, b).ifEmpty { return null }
+        val built = file.buildings.flatMapTo(HashSet()) { other -> coveredTiles(map, other) + under(map, other).tiles.map { it.x to it.y } }
+        val ground = scenes.heightGrid(map)
+        fun height(x: Int, y: Int) = ground[y * MapFile.SIZE + x]
+        // The height most of the open ground around the building has: under it and right before its door the terrain can be lower.
+        val level = (covered.flatMapTo(HashSet()) { (x, y) -> (-AROUND..AROUND).flatMap { dy -> (-AROUND..AROUND).map { dx -> x + dx to y + dy } } } - covered)
+            .filter { (x, y) -> x in 0 until MapFile.SIZE && y in 0 until MapFile.SIZE && isOpenGround(file, x, y) }
+            .groupingBy { (x, y) -> height(x, y) }.eachCount().maxByOrNull { it.value }?.key ?: return null
+        fun isFree(x: Int, y: Int) = x in 0 until MapFile.SIZE && y in 0 until MapFile.SIZE && isOpenGround(file, x, y) && !TileTypes.info(file.type(x, y)).surfable &&
+            (x to y) !in built && abs(height(x, y) - level) <= LEVEL && !taken(x, y)
+        val wanted = covered + own.has.filter { TileTypes.info(file.type(it.x, it.y)).passage }.map { it.x to it.y + 1 }
+        val steps = -(MapFile.SIZE - 1) until MapFile.SIZE
+        return steps.flatMap { dy -> steps.map { dx -> dx to dy } }.sortedBy { (dx, dy) -> dx * dx + dy * dy }.firstOrNull { (dx, dy) ->
+            wanted.all { (x, y) -> isFree(x + dx, y + dy) } && under(map, b.by(dx.toDouble(), dy.toDouble())).tiles.all { isFree(it.x, it.y) }
+        }
+    }
+
+    /** A step to the side by which a copy of [b] stands clear of it, on the map if that can be. */
+    private fun beside(map: Int, b: Building): Pair<Int, Int> {
+        val o = outline(map, b) ?: return 1 to 1
+        val wide = ceil(o.right - o.left + MARGIN).toInt()
+        val deep = ceil(o.bottom - o.top + MARGIN).toInt()
+        val edge = MapFile.SIZE / 2
+        return when {
+            o.right + wide <= edge -> wide to 0
+            o.left - wide >= -edge -> -wide to 0
+            o.bottom + deep <= edge -> 0 to deep
+            o.top - deep >= -edge -> 0 to -deep
+            else -> 1 to 1
+        }
+    }
+
+    /** The tiles that have at least a quarter of building [b] over them, also outside the map. */
+    private fun coveredTiles(map: Int, b: Building): Set<Pair<Int, Int>> = cover(map, b).filterValues { it.any * 4 >= SAMPLES }.keys
 
     /**
      * The [buildings] that are a part of building [index], by their place in the list: smaller and inside its outline, like the door of a house.
@@ -282,6 +376,12 @@ class BuildingTiles(private val project: RomProject, private val scenes: MapScen
 
         /** Up to this height in tiles a thing lies on the ground and can be walked on. */
         const val FLAT = 0.3f
+
+        /** Ground that differs by no more than this, in tiles, is level. */
+        const val LEVEL = 0.1f
+
+        /** How many tiles around a building tell what ground it stands on. */
+        const val AROUND = 2
 
         /** A position from the map's centre as one from its corner, on the nearest half tile. */
         fun snapped(position: Double): Double = floor(position * 2 + 0.5) / 2 + MapFile.SIZE / 2

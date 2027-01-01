@@ -57,4 +57,15 @@ class WarpLinksTest {
         val shared = files.toMutableList().also { it[1] = EventFile(warps = listOf(warp(5, 0, 0).toLastDoor())) }
         assertEquals(shared[1], links(shared).removed(0, 0)[1], "leading back to the door used has no number to change")
     }
+
+    @Test
+    fun clearingTilesTakesTheirWarpsAndSignsAndKeepsTheOthersConnected() {
+        val signs = files.toMutableList().also { it[0] = town.added(EventKind.SIGN, 20, 0).added(EventKind.SIGN, 30, 0) }
+        val after = links(signs).cleared(0, setOf(10 to 0, 20 to 0))
+        assertEquals(listOf(town.warps[2]), after[0].warps)
+        assertEquals(listOf(30), after[0].spawnables.map { it.x })
+        assertEquals(WarpLinks.Way.Both, links(after).way(0, 0), "the other half of the wide door is the first warp now")
+        assertSame(files, links().cleared(0, setOf(99 to 0)))
+        assertSame(files, links().cleared(7, setOf(10 to 0)))
+    }
 }

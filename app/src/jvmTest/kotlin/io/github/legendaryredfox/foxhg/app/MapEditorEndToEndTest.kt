@@ -22,7 +22,7 @@ class MapEditorEndToEndTest {
         try {
             app.openRom(romPath)
             val project = app.project!!
-            val editor = MapEditorModel(project, app::projectChanged)
+            val editor = MapEditorModel(project, onChanged = app::projectChanged)
             editor.select(14) // Route 27
             assertTrue(editor.label(14).contains("Route 27"), editor.label(14))
             assertNotNull(editor.usage(14))
@@ -74,7 +74,7 @@ class MapEventsEndToEndTest {
         try {
             app.openRom(romPath)
             val project = app.project!!
-            val editor = MapEditorModel(project, app::projectChanged)
+            val editor = MapEditorModel(project, onChanged = app::projectChanged)
             // a map whose cell holds an NPC
             val map = (0 until editor.maps.recordCount).first { m ->
                 val u = editor.usage(m)

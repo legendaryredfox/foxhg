@@ -85,8 +85,17 @@ enum class MapTool(private val labelResource: StringResource) {
     val label: String get() = tr(labelResource)
 }
 
+/** How buildings are put down in the Maps editor: switches that stay when the editor is built again, like after an undo. */
+class BuildingSwitches {
+    /** Buildings put down with the pointer go to the nearest half tile, where the game has nearly all of its own. */
+    var snap by mutableStateOf(true)
+
+    /** A building moved with the pointer takes its door and tiles along, and the warps and signs on them; one that is copied or removed does so too. */
+    var along by mutableStateOf(true)
+}
+
 /** State of the Maps editor: the map files are a [RecordEditorModel], the rest is how they are shown and painted. */
-class MapEditorModel(private val project: RomProject, private val onChanged: () -> Unit = {}) {
+class MapEditorModel(private val project: RomProject, private val switches: BuildingSwitches = BuildingSwitches(), private val onChanged: () -> Unit = {}) {
     private var usages by mutableStateOf(MapUsages(project))
     private val names = project.names
     private var areas by mutableStateOf(Areas(project, usages))
@@ -116,11 +125,8 @@ class MapEditorModel(private val project: RomProject, private val onChanged: () 
     /** "Select" picks buildings by clicking them in the 3D view; "Move here" puts the selected one where you click. */
     var moveBuildings by mutableStateOf(false)
 
-    /** Buildings put down with the pointer go to the nearest half tile, where the game has nearly all of its own. */
-    var snapBuildings by mutableStateOf(true)
-
-    /** A building moved with the pointer takes its tiles along, and the warps and signs on them. */
-    var moveAlong by mutableStateOf(true)
+    var snapBuildings by switches::snap
+    var moveAlong by switches::along
 
     /** The building models the game has loaded on map [map]; null when that is not known. */
     fun loadedModels(map: Int): Set<Int>? = areas.modelsOfMap(map)
@@ -193,13 +199,14 @@ class MapEditorModel(private val project: RomProject, private val onChanged: () 
         val moved = pictures.withMoved(maps.selectedIndex, map, index, to)
         project.atomically {
             maps.update { moved.file }
-            // A map can be a cell of several maps, each with events of its own.
-            val cells = usagesOf(maps.selectedIndex).mapNotNull { u -> eventFileOf(u)?.let { Triple(it, u.x * MapFile.SIZE, u.y * MapFile.SIZE) } }.distinct()
-            val files = cells.fold(events.records) { files, (file, left, top) -> files.mapIndexed { i, f -> if (i == file) moved.along(f, left, top) else f } }
+            val files = eventCells().fold(events.records) { files, (file, left, top) -> files.mapIndexed { i, f -> if (i == file) moved.along(f, left, top) else f } }
             if (files != events.records) events.updateAll { files }
             FoxResult.Ok(Unit)
         }
     }
+
+    /** The event files of the selected map, each with the tile of its matrix the map's corner is at: a map can be a cell of several maps, each with events of its own. */
+    private fun eventCells(): List<Triple<Int, Int, Int>> = usagesOf(maps.selectedIndex).mapNotNull { u -> eventFileOf(u)?.let { Triple(it, u.x * MapFile.SIZE, u.y * MapFile.SIZE) } }.distinct()
 
     /** A new building of [modelId] at ([x], [z]) tiles from the map's centre, standing on the ground (y = 0); it is selected. */
     fun addBuilding(modelId: Int, x: Double, z: Double) {
@@ -214,17 +221,36 @@ class MapEditorModel(private val project: RomProject, private val onChanged: () 
         selectedBuilding = list.size
     }
 
+    /** A copy of building [index], which is selected: with [moveAlong] where there is room for it, with a door and tiles like the first has; its door has no warp yet. */
     fun duplicateBuilding(index: Int) {
-        val list = buildings()
-        val original = list.getOrNull(index)?.takeIf { list.size < Building.MAX } ?: return
-        setBuildings(list + original.copy(x = FixedPos.of(original.x.value + 1), z = FixedPos.of(original.z.value + 1)))
-        selectedBuilding = list.size
+        val map = maps.selected?.takeIf { index in it.buildings.indices && it.buildings.size < Building.MAX } ?: return
+        val copied = if (moveAlong) {
+            val cells = eventCells().mapNotNull { (file, left, top) -> events.records.getOrNull(file)?.let { Triple(it, left, top) } }
+            pictures.withCopy(maps.selectedIndex, map, index) { x, y -> cells.any { (file, left, top) -> file.at(left + x, top + y).isNotEmpty() } }
+        } else {
+            val original = map.buildings[index]
+            BuildingTiles.Copied(map.withBuildings(map.buildings + original.copy(x = FixedPos.of(original.x.value + 1), z = FixedPos.of(original.z.value + 1))), map.buildings.size)
+        }
+        maps.update { copied.file }
+        selectedBuilding = copied.index
     }
 
+    /** Takes building [index] away: with [moveAlong] its door and tiles too, and the warps and signs on them, in one undo step. */
     fun removeBuilding(index: Int) {
-        val list = buildings()
-        if (index !in list.indices) return
-        setBuildings(list.filterIndexed { i, _ -> i != index })
+        val map = maps.selected?.takeIf { index in it.buildings.indices } ?: return
+        if (!moveAlong) setBuildings(map.buildings.filterIndexed { i, _ -> i != index })
+        else {
+            val removed = pictures.withRemoved(maps.selectedIndex, map, index)
+            project.atomically {
+                maps.update { removed.file }
+                val files = eventCells().fold(events.records) { files, (file, left, top) -> eventLabels.links(files).cleared(file, removed.tiles.mapTo(HashSet()) { (x, y) -> left + x to top + y }) }
+                if (files != events.records) {
+                    events.updateAll { files }
+                    selectedEvent = null
+                }
+                FoxResult.Ok(Unit)
+            }
+        }
         selectedBuilding = null
     }
 

@@ -223,4 +223,94 @@ class BuildingTilesRealRomTest {
         val at = copy.buildings.lastIndex
         assertEquals(copy.withBuildings(m.buildings + m.buildings[9].by(5.0, 5.0)), tiles.move(0, copy, at, m.buildings[9].by(5.0, 5.0)).file)
     }
+
+    private fun MapFile.sameTilesAs(o: MapFile, except: Set<Pair<Int, Int>> = emptySet()) {
+        for (y in 0 until 32) for (x in 0 until 32) if (x to y !in except) assertEquals(o.type(x, y) to o.collision(x, y), type(x, y) to collision(x, y), "tile $x, $y")
+    }
+
+    @Test
+    fun aRemovedHouseTakesItsDoorAndTilesAway() = withTiles { _, scenes, tiles ->
+        val open = alone(scenes, tiles)
+        val under = tiles.under(0, open.buildings.single()).tiles
+        val removed = tiles.remove(0, open, 0)
+        assertEquals(MapFile(open.sound, ByteArray(MapFile.PERMISSION_BYTES) { if (it % 2 == 0) 2 else 0 }, emptyList(), open.model, open.bdhc), removed.file)
+        assertTrue(under.single { it.type == door }.let { it.x to it.y } in removed.tiles)
+
+        val m = scenes.maps[0]
+        val town = tiles.remove(0, m, 9)
+        assertEquals(m.buildings.filterIndexed { i, _ -> i != 9 && i != 10 }, town.file.buildings)
+        val mine = tiles.under(0, m.buildings[9]).tiles.mapTo(HashSet()) { it.x to it.y }
+        town.file.sameTilesAs(m, mine)
+        assertTrue(town.tiles.isNotEmpty() && town.tiles.all { (x, y) -> x to y in mine && !blocked(town.file, x, y) })
+
+        // Without tiles of its own it goes alone, and nothing on the map is its.
+        val copy = m.withBuildings(m.buildings + m.buildings[9].by(1.0, 1.0))
+        val back = tiles.remove(0, copy, copy.buildings.lastIndex)
+        assertEquals(m, back.file)
+        assertTrue(back.tiles.isEmpty())
+    }
+
+    @Test
+    fun aCopiedHouseStandsInAFreePlaceWithADoorAndTilesOfItsOwn() = withTiles { _, scenes, tiles ->
+        val m = scenes.maps[0]
+        val made = tiles.duplicate(0, m, 9)
+        assertEquals(m.buildings.size, made.index)
+        assertEquals(m.buildings, made.file.buildings.take(m.buildings.size), "the others stay")
+        val added = made.file.buildings.drop(m.buildings.size)
+        assertEquals(listOf(m.buildings[9].modelId, m.buildings[10].modelId), added.map { it.modelId })
+        val dx = added[0].x.value - m.buildings[9].x.value
+        val dy = added[0].z.value - m.buildings[9].z.value
+        assertEquals(added, listOf(9, 10).map { m.buildings[it].by(dx, dy) })
+        println("the copy is $dx, $dy from the first")
+        assertTrue(!made.file.permissions.contentEquals(m.permissions), "there is room in New Bark Town")
+        val there = tiles.under(0, added[0])
+        val own = there.tiles.mapTo(HashSet()) { it.x to it.y }
+        made.file.sameTilesAs(m, own)
+        for (t in there.tiles) assertEquals(blocked(m, t.x - dx.toInt(), t.y - dy.toInt()), blocked(made.file, t.x, t.y), "as under the first: $t")
+        for (t in there.tiles) assertTrue(!blocked(m, t.x, t.y), "it was open ground")
+        assertEquals(1, there.doors(made.file).size)
+        assertEquals(setOf(made.index + 1), tiles.partsOf(0, made.file.buildings, made.index))
+        assertEquals(m.buildings, tiles.remove(0, made.file, made.index).file.buildings, "the copy can go again")
+
+        val second = tiles.duplicate(0, m, 9) { x, y -> x to y in own }
+        assertTrue(second.file.buildings[second.index] != added[0], "not on a tile that is taken")
+    }
+
+    @Test
+    fun aCopyWithoutRoomStandsBesideTheFirstAndKeepsItsDoor() = withTiles { _, scenes, tiles ->
+        val m = scenes.maps[0]
+        val made = tiles.duplicate(0, m, 9) { _, _ -> true }
+        made.file.sameTilesAs(m)
+        val added = made.file.buildings.drop(m.buildings.size)
+        assertEquals(2, added.size)
+        val to = added[0].by(0.0, 2.0)
+        val moved = tiles.move(0, made.file, made.index, to).file.buildings
+        assertEquals(m.buildings + to + added[1].by(0.0, 2.0), moved, "its door goes with it, the other doors stay")
+        // A full list takes the house without its door.
+        val full = m.withBuildings(m.buildings + List(Building.MAX - 1 - m.buildings.size) { m.buildings[2] })
+        assertEquals(Building.MAX, tiles.duplicate(0, full, 9).file.buildings.size)
+    }
+
+    @Test
+    fun noCopyTouchesWhatIsThere() = withTiles { project, scenes, tiles ->
+        val areas = Areas(project)
+        var settled = 0
+        var beside = 0
+        scenes.maps.forEachIndexed { i, m ->
+            val loaded = areas.modelsOfMap(i) ?: return@forEachIndexed
+            if (i % 5 != 0 || m.buildings.size > Building.MAX - 4) return@forEachIndexed
+            m.buildings.forEachIndexed { k, b ->
+                if (b.modelId.toInt() !in loaded) return@forEachIndexed
+                val made = tiles.duplicate(i, m, k)
+                assertEquals(m.buildings, made.file.buildings.take(m.buildings.size))
+                if (made.file.permissions.contentEquals(m.permissions)) { beside++; return@forEachIndexed }
+                settled++
+                for (y in 0 until 32) for (x in 0 until 32) if (m.type(x, y) != made.file.type(x, y) || m.collision(x, y) != made.file.collision(x, y)) {
+                    assertTrue(!blocked(m, x, y) && !TileTypes.info(m.type(x, y)).passage, "map $i, building $k: tile $x, $y was not open")
+                }
+            }
+        }
+        println("$settled copies with tiles, $beside without")
+        assertTrue(settled > 100, "$settled")
+    }
 }

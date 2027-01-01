@@ -52,6 +52,12 @@ class MovedHouseInGameEmulatorTest {
     fun thePlayerEntersAndLeavesAHouseThatWasMoved() = HouseInTheTown.check("moved-house", newDoor = false, move = true, town = HouseInTheTown.NEW_BARK)
 }
 
+/** A house of New Bark Town copied with the button of the editor, and a warp at the door of the copy: that door is a real one too. */
+class CopiedHouseInGameEmulatorTest {
+    @Test
+    fun thePlayerEntersAndLeavesACopiedHouse() = HouseInTheTown.check("copied-house", newDoor = true, copy = true, town = HouseInTheTown.NEW_BARK)
+}
+
 private object HouseInTheTown {
     /** The map header of a town with room for a second house, and nothing in the first one that stops the player. */
     private const val TOWN = 59
@@ -59,7 +65,7 @@ private object HouseInTheTown {
     /** A town where the door of a house is a building of its own, as in most. */
     const val NEW_BARK = 60
 
-    fun check(shot: String, newDoor: Boolean, own: Boolean = false, move: Boolean = false, town: Int = TOWN) {
+    fun check(shot: String, newDoor: Boolean, own: Boolean = false, move: Boolean = false, copy: Boolean = false, town: Int = TOWN) {
         if (!available() || !EmulatorSaves.available("cherrygrove")) return
         val work = Files.createTempDirectory("foxhg-house")
         try {
@@ -83,7 +89,7 @@ private object HouseInTheTown {
                         val door = tiles.under(map, b).doors(m).singleOrNull() ?: return@firstNotNullOfOrNull null
                         val warp = townEvents.warps.indexOfFirst { it.x == cell.x * 32 + door.first && it.y == cell.y * 32 + door.second }
                         // The house with a sign post as well is the player's own, where the story starts.
-                        if (warp < 0 || move && tiles.partsOf(map, m.buildings, number).size != 1) return@firstNotNullOfOrNull null
+                        if (warp < 0 || (move || copy) && tiles.partsOf(map, m.buildings, number).size != 1) return@firstNotNullOfOrNull null
                         (-31..31).flatMap { dy -> (-31..31).map { dx -> dx to dy } }.sortedBy { (dx, dy) -> dx * dx + dy * dy }.firstNotNullOfOrNull { (dx, dy) ->
                             val moved = b.copy(x = FixedPos.of(b.x.value + dx), z = FixedPos.of(b.z.value + dy))
                             val under = tiles.under(map, moved)
@@ -107,10 +113,14 @@ private object HouseInTheTown {
                     println("$shot: model ${place.building.modelId} with parts ${tiles.partsOf(place.map, m.buildings, place.number)} from ${townEvents.warps[index].let { it.x to it.y }} to $at")
                     return@build
                 }
-                check(maps.with(place.map, tiles.block(m.withBuildings(m.buildings + place.building), place.under.tiles)).save(project) is FoxResult.Ok)
+                val copied = if (copy) tiles.duplicate(place.map, m, place.number) { x, y -> townEvents.at(place.left + x, place.top + y).isNotEmpty() } else null
+                val built = copied?.file ?: tiles.block(m.withBuildings(m.buildings + place.building), place.under.tiles)
+                check(!built.permissions.contentEquals(m.permissions)) { "the new house has tiles" }
+                check(maps.with(place.map, built).save(project) is FoxResult.Ok)
 
-                val x = place.left + place.door.first
-                val y = place.top + place.door.second
+                val door = copied?.let { tiles.under(place.map, built.buildings[it.index]).doors(built).single() } ?: place.door
+                val x = place.left + door.first
+                val y = place.top + door.second
                 val old = townEvents.warps[place.warp]
                 val added = townEvents.added(EventKind.WARP, x, y).let { f -> f.copy(warps = f.warps.dropLast(1) + old.copy(x = x, y = y)) }
                 val links = WarpLinks(eventFiles, events.records.toMutableList().also { it[eventFiles[town]] = added })

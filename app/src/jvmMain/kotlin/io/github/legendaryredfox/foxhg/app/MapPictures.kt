@@ -146,6 +146,12 @@ class MapPictures(project: RomProject) {
     /** Map file [index], [map] now, with building [building] put where [to] is and its tiles moved along. */
     fun withMoved(index: Int, map: MapFile, building: Int, to: Building): BuildingTiles.Moved = synchronized(lock) { tiles.move(index, map, building, to) }
 
+    /** Map file [index], [map] now, without building [building] and what belongs to it. */
+    fun withRemoved(index: Int, map: MapFile, building: Int): BuildingTiles.Removed = synchronized(lock) { tiles.remove(index, map, building) }
+
+    /** Map file [index], [map] now, with a copy of building [building] and what belongs to it where there is room, not on a tile that is [taken]. */
+    fun withCopy(index: Int, map: MapFile, building: Int, taken: (Int, Int) -> Boolean): BuildingTiles.Copied = synchronized(lock) { tiles.duplicate(index, map, building, taken) }
+
     /** Building model [modelId] of map [map] alone as a small picture, or null when the ROM has no such model. */
     fun buildingPreview(map: Int, modelId: Int): ImageBitmap? = synchronized(lock) {
         cache.getOrPut("building${scenes.buildingLook(map, modelId)}") {
