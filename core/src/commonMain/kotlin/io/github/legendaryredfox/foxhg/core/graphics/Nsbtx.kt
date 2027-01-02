@@ -146,29 +146,41 @@ class Nsbtx private constructor(
         return image(texture, paletteNames.indexOf(paletteName).coerceAtLeast(0))
     }
 
+    /**
+     * The texture called [name] with the palette called [paletteName] after the pixels of texture [picture] of [from] were copied over its own;
+     * null too when that one has another size or format.
+     */
+    fun imageWithPixels(name: String, paletteName: String?, from: Nsbtx, picture: Int): RgbaImage? {
+        val own = textures.getOrNull(textureIndex(name)) ?: return null
+        val other = from.textures.getOrNull(picture) ?: return null
+        if (own.format != other.format || own.width != other.width || own.height != other.height) return null
+        return image(own, paletteNames.indexOf(paletteName).coerceAtLeast(0), from.bytes, from.textureData + other.offset)
+    }
+
     /** Texture [index] drawn with palette [palette] (0 when the file has fewer palettes); null if the format is not supported. */
-    fun image(index: Int, palette: Int = 0): RgbaImage? {
-        val t = textures.getOrNull(index) ?: return null
+    fun image(index: Int, palette: Int = 0): RgbaImage? = textures.getOrNull(index)?.let { image(it, palette, bytes, textureData + it.offset) }
+
+    /** Texture [t] of this file, its pixels read from [source] at [start]. */
+    private fun image(t: Texture, palette: Int, source: ByteArray, start: Int): RgbaImage? {
         // Direct colour (format 7) needs no palette, so a file without any still draws those.
         val paletteAt = palettes.getOrNull(palette) ?: palettes.firstOrNull() ?: if (t.format == 7) 0 else return null
-        val start = textureData + t.offset
         val pixels = t.width * t.height
         val bitsPerPixel = bitsOf(t.format).takeIf { it > 0 } ?: return null
-        if (start < 0 || start.toLong() + pixels * bitsPerPixel / 8 > bytes.size) return null
+        if (start < 0 || start.toLong() + pixels * bitsPerPixel / 8 > source.size) return null
         fun color(i: Int): Int = if (paletteAt + i * 2 + 2 <= bytes.size) Nclr.rgb555(bytes.u16(paletteAt + i * 2)) else 0
         val out = IntArray(pixels) { k ->
             when (t.format) {
-                2 -> (bytes[start + k / 4].toInt() shr ((k % 4) * 2)) and 3
-                3 -> (bytes[start + k / 2].toInt() shr ((k % 2) * 4)) and 15
-                4 -> bytes[start + k].toInt() and 0xFF
-                1 -> bytes[start + k].toInt() and 31 // colour index; alpha below
-                6 -> bytes[start + k].toInt() and 7
-                else -> bytes.u16(start + k * 2)
+                2 -> (source[start + k / 4].toInt() shr ((k % 4) * 2)) and 3
+                3 -> (source[start + k / 2].toInt() shr ((k % 2) * 4)) and 15
+                4 -> source[start + k].toInt() and 0xFF
+                1 -> source[start + k].toInt() and 31 // colour index; alpha below
+                6 -> source[start + k].toInt() and 7
+                else -> source.u16(start + k * 2)
             }.let { v ->
                 when (t.format) {
                     7 -> if (v and 0x8000 == 0) 0 else Nclr.rgb555(v)
-                    1 -> color(v).withAlpha((bytes[start + k].toInt() and 0xFF) shr 5, 7)
-                    6 -> color(v).withAlpha((bytes[start + k].toInt() and 0xFF) shr 3, 31)
+                    1 -> color(v).withAlpha((source[start + k].toInt() and 0xFF) shr 5, 7)
+                    6 -> color(v).withAlpha((source[start + k].toInt() and 0xFF) shr 3, 31)
                     else -> if (v == 0 && t.transparentZero) 0 else color(v)
                 }
             }

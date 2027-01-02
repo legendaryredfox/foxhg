@@ -22,8 +22,8 @@ import kotlin.math.min
 /**
  * Top-down pictures of the maps: the terrain model with the tileset of the map's area, and the buildings (with the textures the area has for them) placed on
  * it, drawn from above with the highest surface on top, and scenes of them for [Rasterizer3d]. The colours are those of the game: the ones the
- * models have for their corners, and the light of the area at noon or another time of the day. Water does not move. A map not used by any
- * matrix, or whose area's textures are missing, has none.
+ * models have for their corners, and the light of the area at noon or another time of the day; windows are lit in the evening. Water and the
+ * textures of buildings move in a scene that is given a tick (see [MapAnimations]). A map not used by any matrix, or whose area's textures are missing, has none.
  */
 class MapScenes(private val project: RomProject) {
     private val usages = MapUsages(project)
@@ -35,6 +35,7 @@ class MapScenes(private val project: RomProject) {
     private val outdoorModels: Narc? by lazy { narc(project.layout.buildingModels) }
     private val indoorModels: Narc? by lazy { narc(project.layout.indoorBuildingModels) }
     private var buildingTextures: Narc? = narc(project.layout.buildingTextures)
+    private val animations by lazy { MapAnimations(project) }
 
     /** Whether the game turns buildings by their rotation: it only does with the building rotation patch. */
     val turnsBuildings: Boolean by lazy { DsprePatches.buildingRotation.status(project) == PatchStatus.Applied }
@@ -44,10 +45,11 @@ class MapScenes(private val project: RomProject) {
     private val buildingSets = HashMap<Int, Nsbtx?>()
     private val images = HashMap<Any, RgbaImage?>()
     private val rendered = HashMap<Pair<Int, Int>, RgbaImage?>()
-    private val terrain = HashMap<Int, List<Mesh3d>?>()
-    private val buildingMeshes = HashMap<ModelKey, List<Mesh3d>>()
-    private val litTerrain = HashMap<Pair<Int, LightKey>, List<Mesh3d>>()
-    private val litBuildings = HashMap<Pair<ModelKey, LightKey>, List<Mesh3d>>()
+    private val terrain = HashMap<Int, List<Surface>?>()
+    private val buildingSurfaces = HashMap<ModelKey, List<Surface>>()
+    private val litTerrain = HashMap<Pair<Int, LightKey>, List<Surface>>()
+    private val litBuildings = HashMap<Pair<ModelKey, LightKey>, List<Surface>>()
+    private val stillBuildings = HashMap<Triple<ModelKey, LightKey, Int>, List<Mesh3d>>()
     private val lights = HashMap<Int, AreaLights?>()
     private val heights = HashMap<Int, FloatArray>()
 
@@ -56,6 +58,15 @@ class MapScenes(private val project: RomProject) {
 
     /** What [Mesh3d.lit] needs. */
     private data class LightKey(val light: AreaLight?, val ownColors: Boolean)
+
+    /** One part of a model: [raw] has the texture where the corners say, [still] where material number [index], [material], puts it. */
+    private class Surface(val index: Int, val material: Nsbmd.Material, val raw: Mesh3d, val still: Mesh3d) {
+        fun lit(light: LightKey): Surface = raw.lit(light.light, light.ownColors).let { Surface(index, material, it, if (still === raw) it else it.textured(it.image, material.textureMatrix)) }
+
+        /** The surface with [image] on it and its texture placed by [matrix]; null for those of the material. */
+        fun textured(image: RgbaImage?, matrix: TextureMatrix?): Mesh3d =
+            if (image == null && matrix == null) still else raw.textured(image ?: raw.image, matrix ?: material.textureMatrix)
+    }
 
     private fun lightOf(area: AreaData?, time: Int): LightKey {
         val type = area?.light ?: 1
@@ -86,8 +97,9 @@ class MapScenes(private val project: RomProject) {
         buildingTextures = narc(project.layout.buildingTextures)
         buildings.clear()
         buildingSets.clear()
-        buildingMeshes.clear()
+        buildingSurfaces.clear()
         litBuildings.clear()
+        stillBuildings.clear()
         images.clear()
         rendered.clear()
     }
@@ -96,7 +108,7 @@ class MapScenes(private val project: RomProject) {
     fun render(map: Int, pixelsPerTile: Int = 4): RgbaImage? = rendered.getOrPut(map to pixelsPerTile) { draw(map, pixelsPerTile) }
 
     /** Whether map file [map] has a terrain model and textures to draw. */
-    fun hasScene(map: Int): Boolean = terrainMeshes(map) != null
+    fun hasScene(map: Int): Boolean = terrainSurfaces(map) != null
 
     /** The archive the building model ids of an outdoor or indoor map point into. */
     private fun modelsFor(outdoor: Boolean): List<ByteArray> = (if (outdoor) outdoorModels else indoorModels)?.files ?: emptyList()
@@ -113,12 +125,26 @@ class MapScenes(private val project: RomProject) {
     /**
      * Terrain and [buildings] of map file [map] as textured triangles in tiles around the map's centre (y up), for
      * [Rasterizer3d]. The buildings come from the caller so edits show at once; building `i` is tagged `i`. The light is that of [time], in
-     * seconds after midnight.
+     * seconds after midnight. Water and the like are where they are [tick] ticks ([MapAnimations.TICKS_PER_SECOND]) after the map was
+     * entered, or as the models have them when that is null.
      */
-    fun scene(map: Int, buildings: List<Building> = maps.getOrNull(map)?.buildings ?: emptyList(), time: Int = NOON): List<Mesh3d>? {
-        val base = terrainMeshes(map) ?: return null
-        val light = lightOf(areas.ofMap(map), time)
-        return litTerrain.getOrPut(map to light) { base.map { it.lit(light.light, light.ownColors) } } + buildingsOf(map, buildings, time)
+    fun scene(map: Int, buildings: List<Building> = maps.getOrNull(map)?.buildings ?: emptyList(), time: Int = NOON, tick: Int? = null): List<Mesh3d>? {
+        val base = terrainSurfaces(map) ?: return null
+        val area = areas.ofMap(map)
+        val light = lightOf(area, time)
+        val lit = litTerrain.getOrPut(map to light) { base.map { it.lit(light) } }
+        val ground = if (tick == null || area == null) lit.map { it.still } else lit.map { movedGround(it, area, tick) }
+        return ground + buildingsOf(map, buildings, time, tick)
+    }
+
+    private fun movedGround(surface: Surface, area: AreaData, tick: Int): Mesh3d {
+        val motion = animations.groundMotion(area.textureAnimation)
+        val name = surface.material.textureName
+        val frames = animations.groundFrames[name]
+        val picture = if (name == null || frames == null) null else frames.at(tick).let { frame ->
+            images.getOrPut("t${area.mapTextures}/$name/${surface.material.paletteName}/$frame") { tileset(area.mapTextures)?.imageWithPixels(name, surface.material.paletteName, frames.pictures, frame) }
+        }
+        return surface.textured(picture, motion?.entries?.getOrNull(surface.index)?.at(tick.mod(motion.frames)))
     }
 
     /** One thing of a [MatrixScene]: the terrain of map file [map] in cell ([x], [y]), or its building [building] when that is not null. */
@@ -152,7 +178,7 @@ class MapScenes(private val project: RomProject) {
     }
 
     /** Building model [modelId] of map [map] alone, unscaled around its own origin, with the textures it has there; null if there is nothing to see. */
-    fun modelMeshes(map: Int, modelId: Int): List<Mesh3d>? = areas.ofMap(map).let { litBuilding(key(it, modelId), lightOf(it, NOON)) }.takeIf { it.isNotEmpty() }
+    fun modelMeshes(map: Int, modelId: Int): List<Mesh3d>? = areas.ofMap(map).let { building(key(it, modelId), lightOf(it, NOON), NOON, null) }.takeIf { it.isNotEmpty() }
 
     /** Building [b] as it stands on map file [map], in tiles around the map's centre, without its shadow. */
     internal fun buildingMeshes(map: Int, b: Building): List<Mesh3d> = buildingsOf(map, listOf(b)).filter(::isSolid)
@@ -163,19 +189,37 @@ class MapScenes(private val project: RomProject) {
     /** Whether map file [map] takes its buildings from the outdoor models. */
     internal fun isOutdoor(map: Int): Boolean = areas.ofMap(map)?.outdoor ?: true
 
-    private fun buildingsOf(map: Int, buildings: List<Building>, time: Int = NOON): List<Mesh3d> {
+    private fun buildingsOf(map: Int, buildings: List<Building>, time: Int = NOON, tick: Int? = null): List<Mesh3d> {
         val area = areas.ofMap(map)
         val light = lightOf(area, time)
-        return buildings.flatMapIndexed { i, b -> litBuilding(key(area, b.modelId.toInt()), light).map { placed(it, b, i) } }
+        val models = HashMap<ModelKey, List<Mesh3d>>()
+        return buildings.flatMapIndexed { i, b -> key(area, b.modelId.toInt()).let { key -> models.getOrPut(key) { building(key, light, time, tick) } }.map { placed(it, b, i) } }
     }
 
-    private fun litBuilding(key: ModelKey, light: LightKey): List<Mesh3d> =
-        litBuildings.getOrPut(key to light) { buildingMeshesOf(key).map { it.lit(light.light, light.ownColors) } }
+    /** A building model in [light]: the part of the day at [time] picks some of its textures, and with a [tick] they move. */
+    private fun building(key: ModelKey, light: LightKey, time: Int, tick: Int?): List<Mesh3d> {
+        val own = animations.ofBuilding(key.outdoor, key.id)
+        val part = if (own.byTime.isEmpty()) 0 else MapAnimations.partOfDay(time)
+        if (tick != null && !own.isEmpty) return animated(key, light, own.always + listOfNotNull(own.byTime.getOrNull(part)), tick)
+        return stillBuildings.getOrPut(Triple(key, light, part)) { animated(key, light, listOfNotNull(own.byTime.getOrNull(part)), 0) }
+    }
+
+    private fun animated(key: ModelKey, light: LightKey, moves: List<MapAnimations.Animation>, tick: Int): List<Mesh3d> =
+        litBuildings.getOrPut(key to light) { surfacesOf(key).map { it.lit(light) } }.map { surface ->
+            var picture: RgbaImage? = null
+            var matrix: TextureMatrix? = null
+            for (move in moves) {
+                val frame = tick.mod(move.frames)
+                move.motion?.entries?.firstOrNull { it.name == surface.material.name }?.let { matrix = it.at(frame) }
+                move.pattern?.entries?.firstOrNull { it.name == surface.material.name }?.at(frame)?.let { shown -> model(key)?.let { m -> buildingImage(key, m, shown.texture, shown.palette)?.let { picture = it } } }
+            }
+            surface.textured(picture, matrix)
+        }
 
     /** The terrain of [map] at noon for one use: all maps are drawn or exported once each, and keeping them all takes too much memory. */
     private fun passingTerrain(map: Int): List<Mesh3d>? {
         val light = lightOf(areas.ofMap(map), NOON)
-        return (if (map in terrain) terrain[map] else buildTerrain(map))?.map { it.lit(light.light, light.ownColors) }
+        return (if (map in terrain) terrain[map] else buildTerrain(map))?.map { it.lit(light).still }
     }
 
     /** [mesh] where building [b] stands: scaled, turned if the game does that, and moved. */
@@ -186,13 +230,14 @@ class MapScenes(private val project: RomProject) {
         return mesh.shaped(scale, if (turned) longArrayOf(b.rotationX, b.rotationY, b.rotationZ) else null).placed(b.x.value, b.y.value, b.z.value, tag)
     }
 
-    /** A picture of map file [map] from [camera], [width] x [height] pixels; transparent where there is nothing. Building [highlight] is tinted, [time] is that of [scene]. */
+    /** A picture of map file [map] from [camera], [width] x [height] pixels; transparent where there is nothing. Building [highlight] is tinted, [time] and [tick] are those of [scene]. */
     fun render3d(
         map: Int, camera: Camera3d, width: Int, height: Int,
         buildings: List<Building> = maps.getOrNull(map)?.buildings ?: emptyList(),
         highlight: Int = Render3d.NOTHING,
         time: Int = NOON,
-    ): Render3d? = scene(map, buildings, time)?.let { Rasterizer3d.render(it, camera, width, height, highlight) }
+        tick: Int? = null,
+    ): Render3d? = scene(map, buildings, time, tick)?.let { Rasterizer3d.render(it, camera, width, height, highlight) }
 
     /**
      * The height of the ground at the middle of each of the 32 x 32 tiles of map [map] (row by row, tiles from the north
@@ -200,7 +245,7 @@ class MapScenes(private val project: RomProject) {
      */
     fun heightGrid(map: Int): FloatArray = heights.getOrPut(map) {
         val grid = FloatArray(MapFile.SIZE * MapFile.SIZE) { Float.POSITIVE_INFINITY }
-        for (mesh in terrainMeshes(map).orEmpty()) {
+        for (mesh in terrainSurfaces(map).orEmpty().map { it.still }) {
             if (!isSolid(mesh)) continue
             val v = mesh.vertices
             for (t in 0 until v.size / 15) {
@@ -242,19 +287,19 @@ class MapScenes(private val project: RomProject) {
         return Rasterizer3d.render(meshes, camera, width, height).image
     }
 
-    private fun terrainMeshes(map: Int): List<Mesh3d>? = terrain.getOrPut(map) { buildTerrain(map) }
+    private fun terrainSurfaces(map: Int): List<Surface>? = terrain.getOrPut(map) { buildTerrain(map) }
 
-    private fun buildTerrain(map: Int): List<Mesh3d>? {
+    private fun buildTerrain(map: Int): List<Surface>? {
         val file = maps.getOrNull(map) ?: return null
         val area = areas.ofMap(map) ?: return null
         val tileset = tileset(area.mapTextures) ?: return null
         val model = (Nsbmd.parse(file.model) as? FoxResult.Ok)?.value ?: return null
-        return ArrayList<Mesh3d>().also { meshesOf(model, it) { tex, pal -> image(tileset, "t${area.mapTextures}", tex, pal) } }
+        return surfacesOf(model) { tex, pal -> image(tileset, "t${area.mapTextures}", tex, pal) }
     }
 
-    private fun buildingMeshesOf(key: ModelKey): List<Mesh3d> = buildingMeshes.getOrPut(key) {
-        val building = building(key) ?: return@getOrPut emptyList()
-        ArrayList<Mesh3d>().also { meshesOf(building.model, it) { tex, pal -> buildingImage(key, building, tex, pal) } }
+    private fun surfacesOf(key: ModelKey): List<Surface> = buildingSurfaces.getOrPut(key) {
+        val building = model(key) ?: return@getOrPut emptyList()
+        surfacesOf(building.model) { tex, pal -> buildingImage(key, building, tex, pal) }
     }
 
     private fun tileset(index: Int): Nsbtx? = tilesets.getOrPut(index) { mapTextures?.files?.getOrNull(index)?.let { (Nsbtx.parse(it) as? FoxResult.Ok)?.value } }
@@ -267,7 +312,8 @@ class MapScenes(private val project: RomProject) {
         if (building.set != null && building.set.textureIndex(texture) >= 0) image(building.set, "s${key.set}", texture, palette)
         else image(building.own, "b${key.outdoor}${key.id}", texture, palette)
 
-    private fun meshesOf(model: Nsbmd, out: MutableList<Mesh3d>, image: (texture: String, palette: String?) -> RgbaImage?) {
+    private fun surfacesOf(model: Nsbmd, image: (texture: String, palette: String?) -> RgbaImage?): List<Surface> {
+        val out = ArrayList<Surface>()
         for (shape in model.shapes) {
             val material = model.materials.getOrNull(shape.material) ?: continue
             if (material.alpha == 0 || material.textureName == "wind") continue
@@ -281,8 +327,10 @@ class MapScenes(private val project: RomProject) {
                 vertices[i * 5 + 3] = v[i * 5 + 3] / picture.width
                 vertices[i * 5 + 4] = v[i * 5 + 4] / picture.height
             }
-            out += Mesh3d(picture, vertices, material.repeatS, material.repeatT, material.flipS, material.flipT, shading = Shading(shape.colors, shape.normals, material, null, false), opacity = material.alpha / 31f)
+            val raw = Mesh3d(picture, vertices, material.repeatS, material.repeatT, material.flipS, material.flipT, shading = Shading(shape.colors, shape.normals, material, null, false), opacity = material.alpha / 31f)
+            out += Surface(shape.material, material, raw, raw.textured(picture, material.textureMatrix))
         }
+        return out
     }
 
     private fun draw(map: Int, ppt: Int): RgbaImage? {
@@ -295,7 +343,7 @@ class MapScenes(private val project: RomProject) {
         return RgbaImage(canvas.size, canvas.size, canvas.picture())
     }
 
-    private fun building(key: ModelKey): BuildingModel? = buildings.getOrPut(key) {
+    private fun model(key: ModelKey): BuildingModel? = buildings.getOrPut(key) {
         val bytes = modelsFor(key.outdoor).getOrNull(key.id) ?: return@getOrPut null
         val model = (Nsbmd.parse(bytes) as? FoxResult.Ok)?.value ?: return@getOrPut null
         val set = key.set?.let { buildingSets.getOrPut(it) { buildingTextures?.files?.getOrNull(it)?.let { b -> (Nsbtx.parse(b) as? FoxResult.Ok)?.value } } }

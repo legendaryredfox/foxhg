@@ -195,6 +195,9 @@ class MapEditorModel(private val project: RomProject, private val switches: Buil
     /** The time of the day whose light the 3D view and the exported map have, in seconds after midnight. */
     var time3d by mutableStateOf(MapScenes.NOON)
 
+    /** Whether water, flowers and the textures of buildings move in the 3D view. */
+    var animate3d by mutableStateOf(System.getenv("FOXHG_MAP_3D")?.contains("animation") == true)
+
     /** Where the 3D view looks from; back to the default when another map is selected. */
     var camera by mutableStateOf(Camera3d())
 

@@ -648,7 +648,7 @@ egg moves `a/2/2/9`, moves `a/0/1/1`, items `a/0/1/7`, scripts `a/0/1/2`, events
 - Translucent faces: alpha below 31 (shadows `h_kage`, `f_kage`, glass, waterfalls) or a texture of format 1 or 6. They do not write depth (bit 11 is 0 in
   all 15090 materials), and the DS draws only one of several with the same polygon id (bits 24-29) on a pixel, so overlapping shadows do not add up.
   Alpha 0 occurs in 15 materials, which we leave out like the game's library does **[UNVERIFIED]**. Not drawn either: the building models using the texture `wind` (a
-  weather effect that is thin streaks in its static pose). Water does not move.
+  weather effect that is thin streaks in its static pose). Water moves only in the 3D view with the animation on (next section).
 - Area light: byte 7 of the area data picks a text file: 0 `data/area01light.txt`, 1 `data/area00light.txt`, 2 `data/dun20_01light.txt` (`dun20_02light.txt` once flag
   0x96A is set), others as 1 (`AreaDataManager_GetAreaLightArchiveID`, `AreaLightManager_New`). Each part of the day has nine lines: the time it ends in steps of
   two seconds, four lights (on, red, green, blue, and x, y, z of the direction in 1/4096), then the diffuse, ambient, specular and emission colour; `EOF` ends the file.
@@ -659,6 +659,9 @@ egg moves `a/2/2/9`, moves `a/0/1/1`, items `a/0/1/7`, scripts `a/0/1/2`, events
   camera looks 48.7 degrees down from 41.7 tiles away with a field of 16.2 degrees (`ov01_02206478`); our pictures have its shine from every side. Checked
   in the emulator: the same view of New Bark Town at 03:00, 06:00, 13:00 and 20:00 has 80 to 84% of the pixels within 20 of 255 in each colour (the rest are people, the turning
   windmills, the lit windows and edges), and under 2% with the light of twelve hours later.
+- Texture matrix of a material: bits 30-31 of the image parameters are 1 when it has one; flags at +0x1E (bit 1 no scale, 2 no turn, 3 no move), then from +0x2C the
+  scale (2 x fx32), the turn (sine and cosine, fx16) and the move (2 x fx32), each only when its flag is not set. All models of the maps use the Maya convention (mode 0 at +0x16 of
+  the model): see `TextureMatrix`. 237 materials of the ground and the buildings have one that does something.
 - Replacing a texture (`Nsbtx.replace`) writes over its pixels and, when the picture has new colours, over its palette; the file keeps its size and
   layout. The TEX0 block has the size of the palette data at +0x30 (in units of 8 bytes). A palette goes up to where the next one starts: 8 or 16
   colours, rarely 24 or 32. Things found in the textures of the tilesets (3659) and building models (1218): the formats are 1, 2, 3, 4 and 6; the palette is almost always
@@ -672,6 +675,26 @@ egg moves `a/2/2/9`, moves `a/0/1/1`, items `a/0/1/7`, scripts `a/0/1/2`, events
   A whole matrix is every cell at its place and altitude around the middle of the matrix, one node per terrain and building; a map in several
   cells is stored once, with the textures of the first area that uses it. The overworld (492 cells) is 18.6 MB and the
   validator finds nothing in it either.
+
+## Animated textures on the maps
+
+- Everything counts in ticks of the field, 30 a second. Checked in the emulator (`MapWaterInGameEmulatorTest`): the sea and the flowers of New Bark Town, 20 frames apart, are 89 to 91%
+  alike to our picture at ticks about 10 apart.
+- Ground textures that move: `a/1/4/0`, two `BTA0` files, picked by the u16 at +4 of the area data (0xFFFF none). Entry i is for **material i** of every ground model, whatever its name is
+  (`ov01_022046E8` binds by number), so the first materials of a ground model have to be `pond_on`, `swave_p`, `pond_edge`, `sea_line02`, `sea_un`, `sea_on`, `river`, `river_r`
+  (file 1: `river`, `river_r`, `sea_line02`, `sea_un`, `sea_on`), used or not. It also moves materials that have no texture matrix of their own.
+- Ground textures that change their picture: `a/1/3/9`. File 0 is a u32 count (9), then 52 bytes each: the texture name (16 bytes) and 18 pairs of picture and ticks, the first pair with
+  picture 0xFF ends the list. File i + 1 is a `BTX0` with the pictures of texture i. The game copies the pixels over those of the texture of that name in the tileset and leaves the
+  palette, so changing the pixels of `sea_on`, `flower01` and the others in the tileset only shows until the first change; their colours stay changed.
+- Building models: one file of 24 bytes per model in `a/1/0/7` (outdoor) and `a/1/0/8` (indoor): u8 animated, u8 flags, u8 bicycle slope, a byte of padding, u32 unknown, 4 x s32 file of `a/1/0/6`
+  (-1 none). Flags 0: all of them run all the time; 8: one of the four runs, for the morning (4 to 9 o'clock), day (10 to 16), evening (17 to 19) or night; 2 and 3: started by the
+  code of a map, such as doors. `a/1/0/6` has 85 `BCA0` (moving parts), 99 `BTA0`, 79 `BTP0` and 10 `BMA0` (material colours); entries belong to materials by name.
+- `BTA0`: a `SRT0` block, a dictionary of animations, each with the number of frames at +4 and a dictionary of materials at +8. An entry has five times 8 bytes (scale s, scale t, turn, move s,
+  move t): u16 last frame, u16 flags (0x1000 numbers of 16 bits, 0x2000 constant, 0xC000 a value only every 2 or 4 frames, which no file here has), u32 value or offset from the animation.
+- `BTP0`: a `PAT0` block, a dictionary of animations, each with u16 frames at +4, u8 textures and u8 palettes at +6, the u16 offsets of their 16 byte names at +8 and +0xA, and a
+  dictionary of materials at +0xC: u32 keys, u16 unknown, u16 offset of the keys (u16 frame, u8 texture, u8 palette).
+- The windows of New Bark Town (`h_mado`) are not among these: their model has no animation, and the material takes only the third light. Why they
+  look lit in the game at night and dark in ours was not found.
 
 ## Pokémon pictures
 

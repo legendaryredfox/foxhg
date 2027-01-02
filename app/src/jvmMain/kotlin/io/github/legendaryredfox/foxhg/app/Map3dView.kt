@@ -40,16 +40,23 @@ import io.github.legendaryredfox.foxhg.app.ui.ToggleChip
 import io.github.legendaryredfox.foxhg.core.data.map.Building
 import io.github.legendaryredfox.foxhg.core.data.map.MapFile
 import io.github.legendaryredfox.foxhg.core.graphics.Camera3d
+import io.github.legendaryredfox.foxhg.core.graphics.MapAnimations
 import io.github.legendaryredfox.foxhg.core.graphics.MapScenes
 import io.github.legendaryredfox.foxhg.core.graphics.Render3d
 import java.awt.FileDialog
 import kotlin.math.abs
 import kotlin.math.tan
+import kotlin.time.TimeSource
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 private const val VIEW_WIDTH = 640
 private const val VIEW_HEIGHT = 400
+
+/** A moving view shows a picture this often, and rests at least so long after each, so a slow computer still has time for the rest of the app. */
+private const val FRAME_MILLIS = 66L
+private const val MIN_PAUSE_MILLIS = 15L
 
 /** The times of the day the light can be seen at: noon, half past six in the evening and ten at night. */
 private val TIMES = listOf(Res.string.map3d_view_light_day to MapScenes.NOON, Res.string.map3d_view_light_evening to 37 * 1800, Res.string.map3d_view_light_night to 22 * 3600)
@@ -87,9 +94,18 @@ fun Map3dView(model: MapEditorModel, map: Int) {
     val stored = model.maps.records.getOrNull(map)?.buildings ?: emptyList()
     val buildings = held?.let { (index, b) -> stored.mapIndexed { i, old -> if (i == index) b else old } } ?: stored
     val selected = model.selectedBuilding ?: Render3d.NOTHING
-    val rendered by produceState<MapPictures.Render3dBitmap?>(null, map, camera, moving, buildings, selected, model.time3d) {
+    val started = remember(map, model.animate3d) { TimeSource.Monotonic.markNow() }
+    val rendered by produceState<MapPictures.Render3dBitmap?>(null, map, camera, moving, buildings, selected, model.time3d, model.animate3d) {
         val scale = if (moving) 2 else 1 // half size while moving
-        value = withContext(Dispatchers.Default) { model.pictures.render3d(map, camera, VIEW_WIDTH / scale, VIEW_HEIGHT / scale, buildings, selected, model.time3d) }
+        suspend fun show(tick: Int?) {
+            value = withContext(Dispatchers.Default) { model.pictures.render3d(map, camera, VIEW_WIDTH / scale, VIEW_HEIGHT / scale, buildings, selected, model.time3d, tick) }
+        }
+        if (!model.animate3d) show(null)
+        else while (true) {
+            val begin = TimeSource.Monotonic.markNow()
+            show((started.elapsedNow().inWholeMilliseconds * MapAnimations.TICKS_PER_SECOND / 1000).toInt())
+            delay((FRAME_MILLIS - begin.elapsedNow().inWholeMilliseconds).coerceAtLeast(MIN_PAUSE_MILLIS))
+        }
     }
     val current by rememberUpdatedState(rendered)
     val surface = remember(model.maps.records.getOrNull(map)) { (model.maps.records.getOrNull(map)?.walkingSurface() as? io.github.legendaryredfox.foxhg.core.FoxResult.Ok)?.value }
@@ -198,6 +214,7 @@ fun Map3dView(model: MapEditorModel, map: Int) {
             ToggleChip(stringResource(Res.string.map3d_view_collision), model.show3dCollision, { model.show3dCollision = it }, Modifier.testTag("chip:3D collision"))
             ToggleChip(stringResource(Res.string.map3d_view_walking_surface), model.show3dSurface, { model.show3dSurface = it }, Modifier.testTag("chip:3D surface"))
             ToggleChip(stringResource(Res.string.map3d_view_events), model.show3dEvents, { model.show3dEvents = it }, Modifier.testTag("chip:3D events"))
+            ToggleChip(stringResource(Res.string.map3d_view_animation), model.animate3d, { model.animate3d = it }, Modifier.testTag("chip:3D animation"))
             TIMES.forEach { (name, time) -> ToggleChip(stringResource(name), model.time3d == time, { model.time3d = time }, Modifier.testTag("light:${time / 3600}")) }
         }
         val hint = if (model.moveBuildings) tr(Res.string.map3d_view_move_here_is_on_click_the_ground_t) else tr(Res.string.map3d_view_click_a_building_to_select_it)

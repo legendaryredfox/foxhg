@@ -1263,6 +1263,7 @@
     <string name="map3d_view_collision">Colisão</string>
     <string name="map3d_view_walking_surface">Superfície de caminhada</string>
     <string name="map3d_view_events">Eventos</string>
+    <string name="map3d_view_animation">Animação</string>
     <string name="map3d_view_light_day">Luz do dia</string>
     <string name="map3d_view_light_evening">Luz do entardecer</string>
     <string name="map3d_view_light_night">Luz da noite</string>

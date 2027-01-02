@@ -120,9 +120,11 @@ class MapPictures(project: RomProject) {
         }
     }
 
-    /** The scene of map file [index] from [camera] as a bitmap with a sky behind it; null when the map has no scene. Rendering takes tens of milliseconds, so call it off the UI thread. */
-    fun render3d(index: Int, camera: Camera3d, width: Int, height: Int, buildings: List<Building>, highlight: Int, time: Int = MapScenes.NOON): Render3dBitmap? {
-        val picture = synchronized(lock) { scenes.render3d(index, camera, width, height, buildings, highlight, time) } ?: return null
+    /** The scene of map file [index] from [camera] as a bitmap with a sky behind it; null when the map has no scene. [tick] is that of [MapScenes.scene]. Rendering takes tens of milliseconds, so call it off the UI thread. */
+    fun render3d(index: Int, camera: Camera3d, width: Int, height: Int, buildings: List<Building>, highlight: Int, time: Int = MapScenes.NOON, tick: Int? = null): Render3dBitmap? {
+        // only the scene needs the lock: a moving view would keep the other pictures waiting
+        val scene = synchronized(lock) { scenes.scene(index, buildings, time, tick) } ?: return null
+        val picture = Rasterizer3d.render(scene, camera, width, height, highlight)
         val sky = 0xFF8EC9E8.toInt()
         val argb = picture.image.argb
         return Render3dBitmap(toBitmap(width, height, IntArray(argb.size) { Rasterizer3d.blend(argb[it], sky) }), picture)

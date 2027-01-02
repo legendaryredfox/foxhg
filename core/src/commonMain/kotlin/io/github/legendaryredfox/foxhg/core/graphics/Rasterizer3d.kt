@@ -111,6 +111,21 @@ class Mesh3d(
     private fun copy(vertices: FloatArray, x: Float, y: Float, z: Float, tag: Int, shading: Shading?) =
         Mesh3d(image, vertices, repeatS, repeatT, flipS, flipT, x, y, z, tag, shading, opacity)
 
+    /** The same triangles with [image] on them, placed by [matrix]; the coordinates are for a texture of the size this mesh has now. */
+    fun textured(image: RgbaImage, matrix: TextureMatrix?): Mesh3d {
+        if (image === this.image && matrix == null) return this
+        val out = vertices.copyOf()
+        val wide = this.image.width.toDouble() / image.width
+        val high = this.image.height.toDouble() / image.height
+        for (i in 3 until out.size step 5) {
+            val s = vertices[i] * wide
+            val t = vertices[i + 1] * high
+            out[i] = (if (matrix == null) s else matrix.ss * s + matrix.st * t + matrix.s1).toFloat()
+            out[i + 1] = (if (matrix == null) t else matrix.ts * s + matrix.tt * t + matrix.t1).toFloat()
+        }
+        return Mesh3d(image, out, repeatS, repeatT, flipS, flipT, offsetX, offsetY, offsetZ, tag, shading, opacity)
+    }
+
     /** The same triangles in another light. */
     fun lit(light: AreaLight?, ownColors: Boolean) = copy(vertices, offsetX, offsetY, offsetZ, tag, shading?.under(light, ownColors))
 

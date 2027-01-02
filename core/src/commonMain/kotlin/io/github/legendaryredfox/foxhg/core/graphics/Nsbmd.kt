@@ -8,7 +8,7 @@ import io.github.legendaryredfox.foxhg.core.u32
  * NSBMD / BMD0: a Nitro 3D model, read as triangles. Only the first model of the file is read. Each [Shape] is the
  * display list (the DS geometry command stream) of one polygon group, already placed by its node and scaled by
  * the model's position scale, so the coordinates are in model units (16 per map tile for map and building models).
- * Skinning, billboards and animation are not handled; the textures are in the file's own TEX0 block
+ * Skinning and billboards are not handled, and animations are files of their own (see [MapAnimations]); the textures are in the file's own TEX0 block
  * (see [Nsbtx]) or in a separate texture archive, found through the material names.
  */
 class Nsbmd private constructor(val materials: List<Material>, val shapes: List<Shape>) {
@@ -31,6 +31,8 @@ class Nsbmd private constructor(val materials: List<Material>, val shapes: List<
         val emission: Int,
         /** Whether its corners have the diffuse colour where the shape sets none. */
         val diffuseIsVertexColor: Boolean,
+        /** Where its texture lies on the faces; null when it lies as the corners say. An animation ([Nsbta]) takes its place. */
+        val textureMatrix: TextureMatrix? = null,
     )
 
     /**
@@ -150,8 +152,20 @@ class Nsbmd private constructor(val materials: List<Material>, val shapes: List<
                     specular = shines and 0x7FFF,
                     emission = shines ushr 16 and 0x7FFF,
                     diffuseIsVertexColor = reflects and 0x8000 != 0,
+                    textureMatrix = if (image shr 30 == 1L) readTextureMatrix(d, struct) else null,
                 )
             }
+        }
+
+        /** The fixed texture matrix at the end of a material: each part is left out when its flag says it does nothing. */
+        private fun readTextureMatrix(d: ByteArray, material: Int): TextureMatrix {
+            val flags = d.u16(material + 0x1E)
+            var p = material + 0x2C
+            fun next() = d.s32(p).also { p += 4 }
+            val scale = if (flags and 2 == 0) next() to next() else 4096 to 4096
+            val turn = if (flags and 4 == 0) next() else 0x10000000 // sine and cosine, 16 bits each
+            val move = if (flags and 8 == 0) next() to next() else 0 to 0
+            return TextureMatrix.of(scale.first / 4096.0, scale.second / 4096.0, turn.toShort() / 4096.0, (turn shr 16) / 4096.0, move.first / 4096.0, move.second / 4096.0)
         }
 
         private fun readNodes(d: ByteArray, set: Int): List<Node> = dictionary(d, set).map { entry ->

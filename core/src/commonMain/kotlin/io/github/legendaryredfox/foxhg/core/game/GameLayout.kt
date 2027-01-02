@@ -69,6 +69,21 @@ interface GameLayout {
     /** Per building set: the textures (NSBTX) its building models are drawn with, instead of those inside the model files. */
     val buildingTextures: String
 
+    /** Texture animations of the ground (NSBTA), picked by the area data. */
+    val groundMotions: String
+
+    /** File 0: the ground textures that change their picture and when; file i + 1: the pictures (NSBTX) of texture i. */
+    val groundTextureFrames: String
+
+    /** The animations of the building models (NSBCA, NSBTA, NSBTP, NSBMA). */
+    val buildingAnimations: String
+
+    /** Per building model of [buildingModels], 24 bytes: whether and when it is animated, and up to four files of [buildingAnimations]. */
+    val buildingAnimationLists: String
+
+    /** The same for [indoorBuildingModels]. */
+    val indoorBuildingAnimationLists: String
+
     /** Battle pictures, six files per species 0..493: back (female, male), front (female, male), palette, shiny palette. Scrambled, see `Icons`. */
     val pokemonSprites: String
 

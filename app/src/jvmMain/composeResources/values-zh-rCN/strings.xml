@@ -1251,6 +1251,7 @@
     <string name="map3d_view_collision">碰撞</string>
     <string name="map3d_view_walking_surface">行走面</string>
     <string name="map3d_view_events">事件</string>
+    <string name="map3d_view_animation">动画</string>
     <string name="map3d_view_light_day">白天光照</string>
     <string name="map3d_view_light_evening">傍晚光照</string>
     <string name="map3d_view_light_night">夜晚光照</string>

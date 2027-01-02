@@ -1,6 +1,7 @@
 package io.github.legendaryredfox.foxhg.app
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertTextEquals
@@ -80,6 +81,23 @@ class Map3dOverlayUiEndToEndTest {
         tap(onNodeWithTag("light:12"))
         waitUntil(timeoutMillis = 30_000) { kotlin.math.abs(brightness() - day) < 0.02 }
         assertTrue(exported.contentEquals(export("again.glb")))
+    }
+
+    @Test
+    fun theWaterMovesOnlyWithTheAnimationOn() = withHeartGoldApp(height = 1100) { _, _ ->
+        open("Maps")
+        fun picture(): IntArray = onNodeWithTag("map3d").performScrollTo().captureToImage().toPixelMap().let { p -> IntArray(p.width * p.height) { p[it % p.width, it / p.width].toArgb() } }
+        fun changes(from: IntArray): Int = picture().let { now -> from.indices.count { from[it] != now[it] } }
+        waitUntil(timeoutMillis = 30_000) { picture().distinct().size > 500 }
+        waitForIdle()
+        val still = picture()
+        Thread.sleep(500)
+        assertEquals(0, changes(still), "nothing moves at first")
+        tap(onNodeWithTag("chip:3D animation"))
+        waitUntil(timeoutMillis = 30_000) { changes(still) > 200 }
+        assertTrue(changes(still) < still.size / 4, "the land stays")
+        tap(onNodeWithTag("chip:3D animation"))
+        waitUntil(timeoutMillis = 30_000) { changes(still) == 0 }
     }
 
     @Test
