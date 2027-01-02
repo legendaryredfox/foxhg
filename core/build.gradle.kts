@@ -51,7 +51,8 @@ val emulatorSetup = tasks.register<Test>("emulatorSetup") {
 }
 
 val emulatorTest = tasks.register<Test>("emulatorTest") {
-    description = "Runs the tests that boot a ROM on the DeSmuME libretro core (each class in its own JVM)."
+    description = "Runs the tests that boot a ROM on the DeSmuME libretro core (each class in its own JVM, some at the same time)."
+    maxParallelForks = (Runtime.getRuntime().availableProcessors() / 4).coerceIn(1, 4)
     emulatorTask(emulatorPackage, exclude = "**/core/emulator/Make*SaveEmulatorTest*")
     dependsOn(emulatorSetup)
 }

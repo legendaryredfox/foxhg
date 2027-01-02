@@ -83,6 +83,7 @@ enum class FoxErrorCode(val template: String) {
     AREA_MODELS_FULL("An area can load at most %1\$s building models"),
     AREA_MODEL_USED("Building model %1\$s still stands on these map files: %2\$s"),
     AREA_MODEL_FIRST("The game loads building model 0 in every area"),
+    SURFACE_TOO_BIG("The walking surface needs %1\$s bytes and the game has room for %2\$s"),
     MAP_NONE_TO_COPY("There is no map header %1\$s to copy (0 to %2\$s)"),
     MAP_HEADERS_FULL("There can be at most %1\$s map headers"),
     MAP_PART_OF_LARGER("This map is a part of a larger one and cannot be copied alone"),

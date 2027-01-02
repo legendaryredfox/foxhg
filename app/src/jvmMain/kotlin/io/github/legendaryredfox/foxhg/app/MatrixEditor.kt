@@ -49,9 +49,12 @@ import java.awt.FileDialog
 
 /** Matrix editor state: the generic record model plus which maps (by header) use each matrix. */
 class MatrixEditorModel(val records: RecordEditorModel<GameMatrix>, val usedBy: Map<Int, List<String>>, val headerNames: List<String>, val pictures: MapPictures) {
-    /** Writes all maps of [matrix] in 3D to [target] as one `.glb` and says what happened. */
+    /** Whether what moves on the maps does so in the 3D view, and is in the exported file. */
+    var animate3d by mutableStateOf(false)
+
+    /** Writes all maps of [matrix] in 3D, with their animations when they are on, to [target] as one `.glb` and says what happened. */
     fun exportGlb(matrix: GameMatrix, target: java.nio.file.Path): String =
-        pictures.matrixGlb(matrix)?.let { writeExport(it, target) } ?: tr(Res.string.matrix_export_empty)
+        pictures.matrixGlb(matrix, animate3d)?.let { writeExport(it, target) } ?: tr(Res.string.matrix_export_empty)
 }
 
 @Composable
@@ -89,6 +92,10 @@ fun MatrixEditor(model: MatrixEditorModel, modifier: Modifier = Modifier) {
             val width = minOf(720f, schematic.width * 2f)
             MapPicture(bitmap, width.dp, (width * schematic.height / schematic.width).dp)
             ExportMatrix(model, matrix, index)
+        }
+
+        SectionCard(stringResource(Res.string.map_3d_view), subtitle = stringResource(Res.string.matrix_3d_about)) {
+            Matrix3dView(model.pictures, index, matrix, cx, cy, model.animate3d, { model.animate3d = it }) { x, y -> cell = x to y }
         }
 
         SectionCard(stringResource(Res.string.matrix_grid), subtitle = stringResource(Res.string.matrix_each_cell_is_a_map_file_click_a_ce)) {

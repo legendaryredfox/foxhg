@@ -157,6 +157,19 @@ class Nsbtx private constructor(
         return image(own, paletteNames.indexOf(paletteName).coerceAtLeast(0), from.bytes, from.textureData + other.offset)
     }
 
+    /** This file with the pixels of texture [texture] taken from texture [other] of [from], which has to have the same size and format. */
+    internal fun withPixels(texture: Int, from: Nsbtx, other: Int): Nsbtx {
+        val own = textures[texture]
+        val new = from.textures[other]
+        require(own.format == new.format && own.width == new.width && own.height == new.height)
+        val out = bytes.copyOf()
+        val start = from.textureData + new.offset
+        from.bytes.copyInto(out, textureData + own.offset, start, start + own.width * own.height * bitsOf(own.format) / 8)
+        return Nsbtx(out, textureData, textures, palettes, textureNames, paletteNames, paletteEnd)
+    }
+
+    fun toBytes(): ByteArray = bytes.copyOf()
+
     /** Texture [index] drawn with palette [palette] (0 when the file has fewer palettes); null if the format is not supported. */
     fun image(index: Int, palette: Int = 0): RgbaImage? = textures.getOrNull(index)?.let { image(it, palette, bytes, textureData + it.offset) }
 

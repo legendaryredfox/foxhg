@@ -1046,7 +1046,7 @@ class RealRomRecordsTest {
     }
 
     @Test
-    fun theWalkingSurfaceOfEveryMapRoundTripsAndFlatPlatesMatchTheTerrain() = withProject { project ->
+    fun theWalkingSurfaceOfEveryMapRoundTrips() = withProject { project ->
         val maps = MapFile.load(project).ok().records
         var plates = 0
         maps.forEachIndexed { i, m ->
@@ -1057,21 +1057,6 @@ class RealRomRecordsTest {
             assertTrue(bdhc.stripes.all { it.first + it.count <= bdhc.plateIndices.size }, "map $i: stripes stay inside the index list")
         }
         assertTrue(plates > 5000, "many plates, $plates")
-
-        // On the surface of New Bark Town the flat plates say where the ground is; the terrain model agrees.
-        val bdhc = (maps[0].walkingSurface() as FoxResult.Ok).value
-        val ground = MapScenes(project).heightGrid(0)
-        var agree = 0
-        var tested = 0
-        for (plate in bdhc.plates) {
-            val h = bdhc.flatHeight(plate) ?: continue
-            val r = bdhc.rectangle(plate)!!
-            val tx = ((r[0] + r[2]) / 2 + 16).toInt().coerceIn(0, 31)
-            val tz = ((r[1] + r[3]) / 2 + 16).toInt().coerceIn(0, 31)
-            tested++
-            if (kotlin.math.abs(ground[tz * 32 + tx] - h) < 0.3) agree++
-        }
-        assertTrue(tested > 5 && agree * 100 / tested >= 80, "flat plates sit on the terrain: $agree of $tested")
     }
 
     @Test

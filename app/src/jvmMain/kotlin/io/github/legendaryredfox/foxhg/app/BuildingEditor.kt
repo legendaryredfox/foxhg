@@ -119,6 +119,16 @@ fun BuildingCard(model: MapEditorModel, map: MapFile, under: BuildingTiles.Under
             model.loadNote?.takeIf { it.map == index && it.model == b.modelId.toInt() }?.let {
                 Text(it.text, Modifier.testTag("load-note"), style = MaterialTheme.typography.bodySmall, color = if (it.ok) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
             }
+            val own = remember(model, index, b.modelId) { model.startable(index, b.modelId.toInt()) }
+            if (own.started.isNotEmpty()) {
+                FieldFlow {
+                    own.started.indices.forEach { i ->
+                        val name = if (own.isDoor) stringResource(if (i == 0) Res.string.building_open_door else Res.string.building_close_door) else stringResource(Res.string.building_play_x, i + 1)
+                        ToggleChip(name, i in model.started3d[selected].orEmpty(), { model.toggleAnimation(selected, i, own.once) }, Modifier.testTag("play:$i"))
+                    }
+                }
+                Text(stringResource(Res.string.building_play_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             if (browsing) ModelBrowser(model, index, names, loaded, b.modelId.toInt()) { id -> model.updateBuilding(selected) { it.copy(modelId = id.toLong()) } }
             FieldFlow {
                 OutlinedButton(onClick = { model.setTilesUnder(selected, true) }, enabled = under?.tiles?.isNotEmpty() == true, modifier = Modifier.testTag("block-tiles")) { Text(stringResource(Res.string.building_block_tiles)) }

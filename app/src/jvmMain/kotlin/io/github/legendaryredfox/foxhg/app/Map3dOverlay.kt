@@ -13,6 +13,7 @@ import io.github.legendaryredfox.foxhg.core.data.map.Bdhc
 import io.github.legendaryredfox.foxhg.core.data.map.Collision
 import io.github.legendaryredfox.foxhg.core.data.map.MapFile
 import io.github.legendaryredfox.foxhg.core.data.map.MapUsage
+import io.github.legendaryredfox.foxhg.core.data.map.SurfacePlate
 import io.github.legendaryredfox.foxhg.core.graphics.Render3d
 
 /** An event of the map as a point in a 3D picture: pixel x and y of the picture (not of the canvas). */
@@ -75,27 +76,28 @@ internal fun DrawScope.drawCollision(picture: Render3d, map: MapFile, heights: F
     }
 }
 
-/** Draws the flat plates of the walking surface as green patches at their height; sloped plates are left out (their height formula is not known yet). */
-internal fun DrawScope.drawSurface(picture: Render3d, surface: Bdhc, scale: Float) {
-    for (plate in surface.plates) {
-        val h = surface.flatHeight(plate) ?: continue
-        val r = surface.rectangle(plate) ?: continue
-        val x0 = minOf(r[0], r[2]).coerceIn(-16.0, 16.0)
-        val x1 = maxOf(r[0], r[2]).coerceIn(-16.0, 16.0)
-        val z0 = minOf(r[1], r[3]).coerceIn(-16.0, 16.0)
-        val z1 = maxOf(r[1], r[3]).coerceIn(-16.0, 16.0)
-        if (x1 <= x0 || z1 <= z0) continue
-        if (!picture.isVisible((x0 + x1) / 2, h + 0.05, (z0 + z1) / 2, tolerance = 1.0)) continue
-        val corners = listOf(x0 to z0, x1 to z0, x1 to z1, x0 to z1).mapNotNull { (cx, cz) -> picture.project(cx, h + 0.05, cz) }
-        if (corners.size < 4) continue
+/** Draws the plates of the walking surface as green patches where the ground is for the game, plate [selected] in yellow. */
+internal fun DrawScope.drawSurface(picture: Render3d, surface: Bdhc, selected: Int?, scale: Float) {
+    fun draw(plate: SurfacePlate, chosen: Boolean) {
+        val x0 = (plate.west / 65536.0).coerceIn(-16.0, 16.0)
+        val x1 = (plate.east / 65536.0).coerceIn(-16.0, 16.0)
+        val z0 = (plate.north / 65536.0).coerceIn(-16.0, 16.0)
+        val z1 = (plate.south / 65536.0).coerceIn(-16.0, 16.0)
+        if (x1 <= x0 || z1 <= z0) return
+        fun height(x: Double, z: Double) = (plate.heightAt(x, z) ?: 0.0) + 0.05
+        if (!chosen && !picture.isVisible((x0 + x1) / 2, height((x0 + x1) / 2, (z0 + z1) / 2), (z0 + z1) / 2, tolerance = 1.0)) return
+        val corners = listOf(x0 to z0, x1 to z0, x1 to z1, x0 to z1).mapNotNull { (cx, cz) -> picture.project(cx, height(cx, cz), cz) }
+        if (corners.size < 4) return
         val path = Path().apply {
             moveTo((corners[0][0] * scale).toFloat(), (corners[0][1] * scale).toFloat())
             for (c in corners.drop(1)) lineTo((c[0] * scale).toFloat(), (c[1] * scale).toFloat())
             close()
         }
-        drawPath(path, Color(0x4438A169))
-        drawPath(path, Color(0xAA2F855A), style = Stroke(1.5f))
+        drawPath(path, if (chosen) Color(0x66FFC107) else Color(0x4438A169))
+        drawPath(path, if (chosen) Color(0xFFFFC107) else Color(0xAA2F855A), style = Stroke(if (chosen) 3f else 1.5f))
     }
+    surface.surface.forEachIndexed { i, plate -> if (i != selected) draw(plate, false) }
+    surface.surface.getOrNull(selected ?: -1)?.let { draw(it, true) }
 }
 
 /** Draws the markers: a pin with a round head for objects, flat patches for warps and triggers, a small dot for signs; the selected one has a yellow ring. */

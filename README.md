@@ -74,12 +74,16 @@ O idioma padrão da interface do aplicativo é o português do Brasil. Também h
   desenhados no mapa - selecione, arraste, adicione, duplique e remova direto no canvas.
 - **Visão 3D do mapa:** terreno e construções renderizados com as texturas reais por um renderizador por software embutido (sem biblioteca
   de GPU). Gire, incline, mova e dê zoom; clique em uma construção para selecioná-la; sobreposições para eventos, colisão e a superfície
-  de caminhada (BDHC). As cores são as do jogo, com sombras e a luz do dia, do entardecer ou da noite; água, flores e
-  texturas de construções se movem com a animação ligada.
+  de caminhada (BDHC). As cores são as do jogo, com sombras e a luz do dia, do entardecer ou da noite (com as janelas acesas);
+  água, flores, moinhos e outras partes e texturas de construções se movem com a animação ligada. O que o jogo só move em certos
+  momentos, como portas, é iniciado com um botão na construção selecionada.
+- **Superfície de caminhada (BDHC):** edite as alturas em que se caminha, planas ou inclinadas: escolha uma placa na lista ou na visão 3D, mude lados,
+  altura e subida, adicione, duplique, remova ou ajuste ao chão.
 - **Exportar o mapa em 3D:** salve terreno e construções, com as texturas, em um arquivo `.glb` (glTF 2.0) para abrir em ferramentas 3D,
-  ou só o modelo da construção selecionada. No editor de matrizes, todos os mapas da matriz em um só arquivo.
+  ou só o modelo da construção selecionada. No editor de matrizes, todos os mapas da matriz em um só arquivo. Com a animação ligada, o
+  que se move no mapa também se move no arquivo; o modelo de uma construção sempre leva as suas animações.
 - **Texturas dos mapas:** veja as texturas dos tilesets e das construções, exporte em PNG e substitua por outra imagem do mesmo tamanho, com
-  redução automática de cores.
+  redução automática de cores. As imagens do mar, das flores e de outros chãos animados também podem ser trocadas, uma a uma.
 - **Edição de construções:** adicione, mova (arrastando em 3D ou clicando no chão), duplique, redimensione e remova construções, escolha um
   modelo em um navegador com prévias dos que o mapa carrega (340 modelos externos e 222 internos); um modelo que o jogo não mostraria é avisado,
   e um botão faz o mapa carregá-lo com as texturas. Os tiles que barram o jogador embaixo de uma construção são bloqueados ou liberados com um
@@ -89,7 +93,7 @@ O idioma padrão da interface do aplicativo é o português do Brasil. Também h
   voltar para a porta usada, para que várias casas dividam o mesmo interior. Remover um warp renumera os que levam aos seguintes.
 - **Mapas novos:** dê a uma porta um interior próprio com um clique: uma cópia do interior atual com eventos, scripts, texto, matriz e
   arquivos de mapa próprios, com a saída de volta para essa porta. O editor de cabeçalhos copia qualquer mapa que não seja parte do mundo aberto.
-- **Visão geral da matriz:** o mundo inteiro como uma única imagem renderizada.
+- **Visão geral da matriz:** o mundo inteiro como uma única imagem renderizada, e em 3D: gire, mova, dê zoom e clique em um mapa para ir à célula dele.
 
 ### Imagens e som em todo lugar
 
@@ -213,8 +217,8 @@ O `.deb` é gerado e o seu lançador é conferido no Linux; os pacotes do Window
 O foxhg está em **alfa**. O HeartGold (inglês) é o foco e a maioria dos editores cobre todos os dados que edita, mas nem tudo foi verificado no
 próprio jogo. O que se sabe que não está pronto ou não foi conferido está marcado em [`docs/plan.md`](docs/plan.md), por exemplo:
 
-- A edição de mapas em 3D é feita por etapas: o visualizador, a edição de construções e a exibição da superfície de caminhada funcionam;
-  partes móveis de construções (moinhos), placas de superfície inclinadas, rotação e escala, e a escrita de modelos novos ainda faltam.
+- A edição de mapas em 3D é feita por etapas: o visualizador, a edição de construções e a da superfície de caminhada funcionam;
+  a escrita de modelos novos ainda falta.
 - A reprodução de sons foi conferida quanto a duração e volume, ainda não de ouvido; alguns recursos do SDAT (streams, portamento, sweeps) são ignorados.
 - Ainda não: extras de encontros exclusivos do SoulSilver, troca do ARM7, outros jogos Pokémon.
 
@@ -323,12 +327,16 @@ and White 2), then Game Boy and Game Boy Advance, but none of those is supported
   - select, drag, add, duplicate and remove them on the canvas.
 - **3D map view:** terrain and buildings rendered with their real textures by a built-in software renderer (no GPU library). Turn, tilt,
   pan and zoom; click a building to select it; overlays for events, collision and the walking surface (BDHC). The colours are
-  those of the game, with shadows and the light of the day, the evening or the night; water, flowers and the textures of
-  buildings move with the animation on.
+  those of the game, with shadows and the light of the day, the evening or the night (windows lit); water, flowers, windmills and
+  other parts and textures of buildings move with the animation on. What the game moves only at certain moments, like doors, is started
+  with a button at the selected building.
+- **Walking surface (BDHC):** edit the heights people walk at, flat or sloped: pick a plate from the list or in the 3D view, change its sides,
+  height and rise, add, duplicate or remove plates, or fit one to the ground.
 - **3D map export:** save terrain and buildings, textures included, as one `.glb` file (glTF 2.0) for 3D tools, or only the model of the
-  selected building. The matrix editor saves all maps of a matrix in one file.
+  selected building. The matrix editor saves all maps of a matrix in one file. With the animation on, what moves on the map moves in the
+  file too; the model of a building always has its animations.
 - **Map textures:** see the textures of the tilesets and the buildings, export them as PNG and replace them with another picture of the same
-  size; colours are reduced when there are too many.
+  size; colours are reduced when there are too many. The pictures of the sea, the flowers and other animated ground can be replaced too, one by one.
 - **Building editing:** add, move (drag in 3D or click the ground), duplicate, scale and remove buildings, pick a model from a browser with
   previews of those the map loads (340 outdoor and 222 indoor models); a model the game would not show is pointed out, and
   a button makes the map load it, textures included. The tiles that stop the player under a building are blocked or freed with a click, door
@@ -339,7 +347,7 @@ and White 2), then Game Boy and Game Boy Advance, but none of those is supported
   the exit lead back to the door used, so several houses share one interior. Removing a warp renumbers those that lead to the later ones.
 - **New maps:** give a door an interior of its own with one click: a copy of the one it leads to, with its own events, scripts, text, matrix and
   map files, and the exit leading back to that door. The Map headers editor copies any map that is not a part of the overworld.
-- **Matrix overview:** the whole overworld as one rendered picture.
+- **Matrix overview:** the whole overworld as one rendered picture, and in 3D: turn, pan, zoom, and click a map to get to its cell.
 
 ### Pictures and sound everywhere
 
@@ -463,8 +471,7 @@ The `.deb` is built and its launcher is checked on Linux; the Windows and macOS 
 foxhg is **alpha**. HeartGold (English) is the focus and most editors cover the whole data they edit, but not everything is verified in the
 game itself. Things that are known not to be done or not checked are marked in [`docs/plan.md`](docs/plan.md), for example:
 
-- 3D map editing is staged: the viewer, building editing, moving water and the walking-surface display work; moving parts of
-  buildings (windmills), sloped surface plates, and writing new models are still to do.
+- 3D map editing is staged: the viewer, building editing and walking-surface editing work; writing new models is still to do.
 - Sound playback is checked for length and level, not yet by ear; some SDAT features (streams, portamento, sweeps) are skipped.
 - Not yet: SoulSilver-only encounter extras, replacing the ARM7, other Pokémon games.
 

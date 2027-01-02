@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.graphics.GroundPictures
 import io.github.legendaryredfox.foxhg.core.graphics.TextureArchive
 import io.github.legendaryredfox.foxhg.core.graphics.TextureFiles
 import java.awt.image.BufferedImage
@@ -83,6 +84,49 @@ class TextureEditorUiEndToEndTest {
         onNodeWithTag("chip:Building models").assertIsOn()
         val building = files(TextureArchive.BUILDINGS).textures(0)!!.names.last()
         onNodeWithTag("texture:$building").performScrollTo().performClick()
+        waitForIdle()
+        onNodeWithTag("texture-picture").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun aPictureOfTheMovingSeaIsExportedReplacedAndReverted() = withHeartGoldApp { model, project ->
+        fun ground() = (GroundPictures.load(project, (TextureFiles.load(project, TextureArchive.TILESETS) as FoxResult.Ok).value) as FoxResult.Ok).value
+        open("Textures")
+        onNodeWithTag("chip:Animated ground").performClick()
+        waitForIdle()
+        onNodeWithTag("chip:Animated ground").assertIsOn()
+        onNodeWithTag("revert-ground").performScrollTo().assertIsNotEnabled()
+        onNodeWithTag("ground-picture:3").performScrollTo().performClick()
+        waitForIdle()
+        val tileset = ground().tilesetsWith(0).first()
+        val png = tempFile("foxhg-ground", ".png")
+        try {
+            withChoosers(file = { _, _, _ -> png }) {
+                val original = ground().image(0, 2, tileset)!!
+                onNodeWithTag("export-texture").performScrollTo().performClick()
+                waitForIdle()
+                assertNull(model.error)
+                val exported = ImageIO.read(png.toFile())
+                assertContentEquals(original.argb, exported.getRGB(0, 0, 32, 32, null, 0, 32))
+
+                val turned = BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB).also { it.setRGB(0, 0, 32, 32, original.argb.reversedArray(), 0, 32) }
+                ImageIO.write(turned, "png", png.toFile())
+                onNodeWithTag("replace-texture").performScrollTo().performClick()
+                waitForIdle()
+                assertNull(model.error)
+                assertEquals("Replaced sea_on 3", model.status)
+                assertContentEquals(original.argb.reversedArray(), ground().image(0, 2, tileset)!!.argb)
+                assertEquals(setOf(project.layout.groundTextureFrames), project.editedPaths)
+
+                onNodeWithTag("revert-ground").performScrollTo().performClick()
+                waitForIdle()
+                assertTrue(project.editedPaths.isEmpty())
+                onNodeWithTag("revert-ground").assertIsNotEnabled()
+            }
+        } finally {
+            Files.deleteIfExists(png)
+        }
+        onNodeWithTag("chip:Map tilesets").performClick()
         waitForIdle()
         onNodeWithTag("texture-picture").performScrollTo().assertIsDisplayed()
     }

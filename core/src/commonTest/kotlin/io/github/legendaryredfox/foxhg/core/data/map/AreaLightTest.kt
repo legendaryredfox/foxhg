@@ -26,7 +26,16 @@ class AreaLightTest {
         assertEquals(listOf(31, 16, 1), five(light.shade(0.0, 1.0, 0.0, 1)))
         assertEquals(listOf(1, 1, 1), five(light.shade(0.0, -1.0, 0.0, 1)), "the other side only gives off its own")
         assertEquals(listOf(1, 1, 1), five(light.shade(0.0, 1.0, 0.0, 2)), "a light that is off")
-        assertEquals(listOf(1, 1, 31), five(light.shade(0.0, -1.0, 0.0, 5)), "the third light comes from below")
+    }
+
+    @Test
+    fun aDirectionOf4096IsMinusOneLikeOnTheDs() {
+        val file = part(1, diffuse = "31,31,31,", emission = "1,1,1,")
+        fun blue(text: String, up: Double) = assertNotNull(lights(text)).at(0).shade(0.0, up, 0.0, 4) and 0xFF
+        // ten bits with a sign: 4096 in the file turns around, a little less does not
+        assertEquals(listOf(255, 8), listOf(blue(file, 1.0), blue(file, -1.0)), "4096 shines down like -4096")
+        val less = file.replace("0,4096,0", "0,4088,0")
+        assertEquals(listOf(8, 30 * 255 / 31), listOf(blue(less, 1.0), blue(less, -1.0)), "4088 shines up")
     }
 
     @Test

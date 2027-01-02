@@ -58,21 +58,25 @@ import io.github.legendaryredfox.foxhg.core.data.event.WarpLinks
 import io.github.legendaryredfox.foxhg.core.data.mapheader.NewMap
 import io.github.legendaryredfox.foxhg.core.data.map.AreaModels
 import io.github.legendaryredfox.foxhg.core.data.map.Areas
+import io.github.legendaryredfox.foxhg.core.data.map.Bdhc
 import io.github.legendaryredfox.foxhg.core.data.map.Building
 import io.github.legendaryredfox.foxhg.core.graphics.BuildingTiles
 import io.github.legendaryredfox.foxhg.core.graphics.Camera3d
 import io.github.legendaryredfox.foxhg.core.graphics.MapScenes
+import io.github.legendaryredfox.foxhg.core.graphics.MapAnimations
 import io.github.legendaryredfox.foxhg.core.data.map.Collision
 import io.github.legendaryredfox.foxhg.core.data.map.FixedPos
 import io.github.legendaryredfox.foxhg.core.data.map.MapFile
 import io.github.legendaryredfox.foxhg.core.data.map.MapUsage
 import io.github.legendaryredfox.foxhg.core.data.map.MapUsages
+import io.github.legendaryredfox.foxhg.core.data.map.SurfacePlate
 import io.github.legendaryredfox.foxhg.core.data.map.TileTypes
 import io.github.legendaryredfox.foxhg.core.project.RomProject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
+import kotlin.time.TimeSource
 
 enum class MapLayer(private val labelResource: StringResource) {
     TYPES(Res.string.map_tile_types), COLLISION(Res.string.map_collision), BOTH(Res.string.map_types_and_collision);
@@ -201,13 +205,73 @@ class MapEditorModel(private val project: RomProject, private val switches: Buil
     /** Where the 3D view looks from; back to the default when another map is selected. */
     var camera by mutableStateOf(Camera3d())
 
-    /** Writes the 3D scene of map file [map] to [target] as a `.glb` and says what happened. */
-    fun exportGlb(map: Int, target: java.nio.file.Path): String =
-        pictures.glb(map, maps.records.getOrNull(map)?.buildings ?: emptyList(), time3d)?.let { writeExport(it, target) } ?: tr(Res.string.map3d_view_no_scene)
+    /** The animations of buildings of the selected map that were started in the 3D view: when, by building and number of the animation. */
+    var started3d: Map<Int, Map<Int, TimeSource.Monotonic.ValueTimeMark>> by mutableStateOf(emptyMap())
+        private set
 
-    /** Writes building model [modelId] of map file [map] alone to [target] as a `.glb` and says what happened. */
+    /** What building model [modelId] of map file [map] can do. */
+    fun startable(map: Int, modelId: Int): MapAnimations.OfBuilding = pictures.startable(map, modelId)
+
+    /**
+     * Starts animation [animation] of building [building] of the selected map as the game would, or stops it when it runs. Of those that run [once],
+     * like a door that opens and one that closes, there is one at a time.
+     */
+    fun toggleAnimation(building: Int, animation: Int, once: Boolean) {
+        val running = started3d[building].orEmpty()
+        val next = if (animation in running) running - animation else (if (once) emptyMap() else running) + (animation to TimeSource.Monotonic.markNow())
+        started3d = if (next.isEmpty()) started3d - building else started3d + (building to next)
+    }
+
+    /** [started3d] in ticks from now, for the 3D view. */
+    fun startedNow(): Map<Int, List<MapAnimations.Started>> =
+        started3d.mapValues { (_, all) -> all.map { (animation, since) -> MapAnimations.Started(animation, (since.elapsedNow().inWholeMilliseconds * MapAnimations.TICKS_PER_SECOND / 1000).toInt()) } }
+
+    /** Whether something started of [now] still moves on map file [map]. */
+    fun isMoving(map: Int, now: Map<Int, List<MapAnimations.Started>>): Boolean = now.any { (building, all) ->
+        val own = buildings().getOrNull(building)?.let { startable(map, it.modelId.toInt()) } ?: return@any false
+        all.any { s -> !own.once || s.ticks < (own.started.getOrNull(s.animation)?.frames ?: 0) }
+    }
+
+    /** Writes the 3D scene of map file [map], with its animations when they are on, to [target] as a `.glb` and says what happened. */
+    fun exportGlb(map: Int, target: java.nio.file.Path): String =
+        pictures.glb(map, maps.records.getOrNull(map)?.buildings ?: emptyList(), time3d, animate3d)?.let { writeExport(it, target) } ?: tr(Res.string.map3d_view_no_scene)
+
+    /** Writes building model [modelId] of map file [map] alone, with its animations, to [target] as a `.glb` and says what happened. */
     fun exportModelGlb(map: Int, modelId: Int, target: java.nio.file.Path): String =
         pictures.modelGlb(map, modelId)?.let { writeExport(it, target) } ?: tr(Res.string.building_export_empty)
+
+    /** The plate of the walking surface that is selected, and whether a click in the 3D view selects one. */
+    var selectedPlate: Int? by mutableStateOf(null)
+    var pickPlates by mutableStateOf(false)
+
+    /** Why the last change of the walking surface was not made, or null. */
+    var surfaceError: String? by mutableStateOf(null)
+        private set
+
+    /** The walking surface of map file [map], or null when it cannot be read. */
+    fun surfaceOf(map: Int): Bdhc? = (maps.records.getOrNull(map)?.walkingSurface() as? FoxResult.Ok)?.value
+
+    /** Gives the selected map the walking surface of the plates [change] makes of those it has. */
+    fun updateSurface(change: (List<SurfacePlate>) -> List<SurfacePlate>) {
+        val plates = surfaceOf(maps.selectedIndex)?.surface ?: return
+        when (val made = Bdhc.of(change(plates))) {
+            is FoxResult.Ok -> { surfaceError = null; maps.update { it.withSurface(made.value) } }
+            is FoxResult.Err -> surfaceError = made.text()
+        }
+    }
+
+    fun updatePlate(index: Int, change: (SurfacePlate) -> SurfacePlate) = updateSurface { it.mapIndexed { i, plate -> if (i == index) change(plate) else plate } }
+
+    /** Adds [plate] and selects it. */
+    fun addPlate(plate: SurfacePlate) {
+        updateSurface { it + plate }
+        if (surfaceError == null) selectedPlate = (surfaceOf(maps.selectedIndex)?.surface?.size ?: 0) - 1
+    }
+
+    fun removePlate(index: Int) {
+        updateSurface { it.filterIndexed { i, _ -> i != index } }
+        selectedPlate = null
+    }
 
     private fun buildings(): List<Building> = maps.selected?.buildings ?: emptyList()
 
@@ -264,6 +328,7 @@ class MapEditorModel(private val project: RomProject, private val switches: Buil
     /** Takes building [index] away: with [moveAlong] its door and tiles too, and the warps and signs on them, in one undo step. */
     fun removeBuilding(index: Int) {
         val map = maps.selected?.takeIf { index in it.buildings.indices } ?: return
+        started3d = emptyMap() // the numbers of the others change
         if (!moveAlong) setBuildings(map.buildings.filterIndexed { i, _ -> i != index })
         else {
             val removed = pictures.withRemoved(maps.selectedIndex, map, index)
@@ -435,7 +500,10 @@ class MapEditorModel(private val project: RomProject, private val switches: Buil
     fun select(map: Int) {
         usageIndex = 0
         selectedBuilding = null
+        selectedPlate = null
+        surfaceError = null
         camera = Camera3d()
+        started3d = emptyMap()
         selectedEvent = null
         maps.select(map)
     }
@@ -505,6 +573,7 @@ fun MapEditor(model: MapEditorModel, modifier: Modifier = Modifier) {
             SectionCard(stringResource(Res.string.map_3d_view), subtitle = stringResource(Res.string.map_the_map_as_the_game_draws_it_witho)) { Map3dView(model, index) }
         }
         BuildingCard(model, map, under)
+        SurfaceCard(model, map)
     }
 }
 

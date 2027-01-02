@@ -647,18 +647,21 @@ egg moves `a/2/2/9`, moves `a/0/1/1`, items `a/0/1/7`, scripts `a/0/1/2`, events
   Materials without a texture are plain colour: the black around rooms and the shade under furniture.
 - Translucent faces: alpha below 31 (shadows `h_kage`, `f_kage`, glass, waterfalls) or a texture of format 1 or 6. They do not write depth (bit 11 is 0 in
   all 15090 materials), and the DS draws only one of several with the same polygon id (bits 24-29) on a pixel, so overlapping shadows do not add up.
-  Alpha 0 occurs in 15 materials, which we leave out like the game's library does **[UNVERIFIED]**. Not drawn either: the building models using the texture `wind` (a
-  weather effect that is thin streaks in its static pose). Water moves only in the 3D view with the animation on (next section).
+  Alpha 0 occurs in 15 materials, which are not drawn at all; the DS itself would draw their outlines. Checked in the emulator: a house of New Bark Town with alpha 0
+  in all its materials is gone (`InvisibleMaterialInGameEmulatorTest`). The building model using the texture `wind` (28, the
+  white streaks over New Bark Town) is drawn only while the animation runs (next section).
 - Area light: byte 7 of the area data picks a text file: 0 `data/area01light.txt`, 1 `data/area00light.txt`, 2 `data/dun20_01light.txt` (`dun20_02light.txt` once flag
   0x96A is set), others as 1 (`AreaDataManager_GetAreaLightArchiveID`, `AreaLightManager_New`). Each part of the day has nine lines: the time it ends in steps of
-  two seconds, four lights (on, red, green, blue, and x, y, z of the direction in 1/4096), then the diffuse, ambient, specular and emission colour; `EOF` ends the file.
+  two seconds, four lights (on, red, green, blue, and x, y, z of the direction), then the diffuse, ambient, specular and emission colour; `EOF` ends the file.
+  The directions are in 1/4096, but the DS keeps ten bits with a sign of each number (`v >> 3`, in 1/512), so 4096 becomes **-1** and not 1. The third light of the
+  towns (0, 0, 4096) therefore shines on what faces south, which is what lights the windows of the houses (`h_mado`, a material with only that light) orange at night.
   The first part that ends after the time of the clock counts, without blending. With type 0 (indoors) ground and buildings keep the four colours
   of their own materials, otherwise they take those of the file (`ov01_021EA3B0`, flag 0xF33 in `ov01_021F3A3C`).
 - Light formula of the DS, in numbers of 0 to 31: emission + for each light its colour * (ambient + diffuse * facing + specular * shine) / 32, cut to a whole number. `facing` is the cosine
   between normal and light, `shine` is 2c^2 - 1 with c the cosine between the normal and the direction halfway between the light and the line of sight. The usual
   camera looks 48.7 degrees down from 41.7 tiles away with a field of 16.2 degrees (`ov01_02206478`); our pictures have its shine from every side. Checked
   in the emulator: the same view of New Bark Town at 03:00, 06:00, 13:00 and 20:00 has 80 to 84% of the pixels within 20 of 255 in each colour (the rest are people, the turning
-  windmills, the lit windows and edges), and under 2% with the light of twelve hours later.
+  windmills and edges; the lit windows came later and are alike too), and under 2% with the light of twelve hours later.
 - Texture matrix of a material: bits 30-31 of the image parameters are 1 when it has one; flags at +0x1E (bit 1 no scale, 2 no turn, 3 no move), then from +0x2C the
   scale (2 x fx32), the turn (sine and cosine, fx16) and the move (2 x fx32), each only when its flag is not set. All models of the maps use the Maya convention (mode 0 at +0x16 of
   the model): see `TextureMatrix`. 237 materials of the ground and the buildings have one that does something.
@@ -675,6 +678,12 @@ egg moves `a/2/2/9`, moves `a/0/1/1`, items `a/0/1/7`, scripts `a/0/1/2`, events
   A whole matrix is every cell at its place and altitude around the middle of the matrix, one node per terrain and building; a map in several
   cells is stored once, with the textures of the first area that uses it. The overworld (492 cells) is 18.6 MB and the
   validator finds nothing in it either.
+- Animations in the export (`GlbWriter.writeMoving`, `MovingMesh`): glTF has one clock per animation, so everything that starts again after the same number of ticks is one animation, `every N ticks`, and
+  what the game starts is one of its own, `<node> open`, `<node> close` or `<node> animation N`. Parts that move are nodes of their own with place, turn and scale; the DS can also skew, which
+  glTF cannot, but no part of the game's models needs it. Corners that hang on several nodes (indoor models 146, 147 and 174) become a skin; one corner of model 146 has shares that add up to 255 of
+  256, which the game leaves so and glTF does not allow. A picture that changes is one node per picture, of which one has a scale of 1 at a time. Sliding textures and fading materials need
+  the extensions `KHR_texture_transform` and `KHR_animation_pointer`, which not every program knows: there they stand still. Checked with a small player that compares the file with
+  our 3D scene at several ticks (`GlbAnimationRealRomTest`: 214 animated models on 145 maps) and with the Khronos validator (no errors or warnings).
 
 ## Animated textures on the maps
 
@@ -686,15 +695,30 @@ egg moves `a/2/2/9`, moves `a/0/1/1`, items `a/0/1/7`, scripts `a/0/1/2`, events
 - Ground textures that change their picture: `a/1/3/9`. File 0 is a u32 count (9), then 52 bytes each: the texture name (16 bytes) and 18 pairs of picture and ticks, the first pair with
   picture 0xFF ends the list. File i + 1 is a `BTX0` with the pictures of texture i. The game copies the pixels over those of the texture of that name in the tileset and leaves the
   palette, so changing the pixels of `sea_on`, `flower01` and the others in the tileset only shows until the first change; their colours stay changed.
-- Building models: one file of 24 bytes per model in `a/1/0/7` (outdoor) and `a/1/0/8` (indoor): u8 animated, u8 flags, u8 bicycle slope, a byte of padding, u32 unknown, 4 x s32 file of `a/1/0/6`
+  `GroundPictures` replaces these pictures with the nearest colours of the palette a tileset has. All nine are format 3 (16 colours) and have 3 to 6 pictures. In the emulator
+  the new pictures of the sea show in the same order and as long as in ours (`ReplacedWaterInGameEmulatorTest`).
+- Building models: one file of 24 bytes per model in `a/1/0/7` (outdoor) and `a/1/0/8` (indoor): u8 animated, u8 flags, u8 bicycle slope, a byte of padding, u8 sound of the door (1 to 4, 0 is no door), three bytes unknown, 4 x s32 file of `a/1/0/6`
   (-1 none). Flags 0: all of them run all the time; 8: one of the four runs, for the morning (4 to 9 o'clock), day (10 to 16), evening (17 to 19) or night; 2 and 3: started by the
-  code of a map, such as doors. `a/1/0/6` has 85 `BCA0` (moving parts), 99 `BTA0`, 79 `BTP0` and 10 `BMA0` (material colours); entries belong to materials by name.
+  code of a map. Those with 2 (the rope and switches of gyms, `obj_hosz`) go on once started, those with 3 (doors, lifts, PC screens) play once and stay at their last frame.
+  Of a door the first file opens it and the second closes it, 8 frames each. In the emulator a door of New Bark Town opens as in our view, a tick per 2 frames (`DoorInGameEmulatorTest`),
+  and the windmills turn from the same start as the water (`WindmillInGameEmulatorTest`). `a/1/0/6` has 85 `BCA0` (moving parts), 99 `BTA0`, 79 `BTP0` and 10 `BMA0` (material colours); entries belong to materials by name.
 - `BTA0`: a `SRT0` block, a dictionary of animations, each with the number of frames at +4 and a dictionary of materials at +8. An entry has five times 8 bytes (scale s, scale t, turn, move s,
-  move t): u16 last frame, u16 flags (0x1000 numbers of 16 bits, 0x2000 constant, 0xC000 a value only every 2 or 4 frames, which no file here has), u32 value or offset from the animation.
+  move t): u16 last frame, u16 flags (0x1000 numbers of 16 bits, 0x2000 constant, 0x4000 and 0x8000 a value only every 2nd or 4th frame), u32 value or offset from the animation.
 - `BTP0`: a `PAT0` block, a dictionary of animations, each with u16 frames at +4, u8 textures and u8 palettes at +6, the u16 offsets of their 16 byte names at +8 and +0xA, and a
   dictionary of materials at +0xC: u32 keys, u16 unknown, u16 offset of the keys (u16 frame, u8 texture, u8 palette).
-- The windows of New Bark Town (`h_mado`) are not among these: their model has no animation, and the material takes only the third light. Why they
-  look lit in the game at night and dark in ours was not found.
+- `BCA0`: a `JNT0` block, a dictionary of animations, each (`J\0AC`) with u16 frames at +4, u16 nodes at +6, u32 flags at +8, the u32 offsets of the turns of three numbers at +0xC and of five
+  numbers at +0x10, and from +0x14 on a u16 offset per node. Nodes belong to those of the model by number. A node starts with u32 flags, its number in the top byte: bit 0 nothing moves;
+  place: 1 none, 2 the model's, 3 to 5 x, y, z constant; turn: 6 none, 7 the model's, 8 constant; scale: 9 none, 10 the model's, 11 to 13 x, y, z constant. Then the numbers
+  in that order: constant ones as they are, the others as u32 info and u32 offset (info: bits 16 to 28 the last frame with steps, 0x20000000 numbers of 16 bits,
+  0x40000000 and 0x80000000 a number only every 2nd or 4th frame). A scale comes with its inverse behind it. A turn is a u16: with bit 15 an entry of 6 bytes (flags:
+  bits 0 to 3 the place of the 1, 0x10 it is -1, 0x20 and 0x40 change signs; then the numbers a and b), else one of 5 x fx16, whose low three bits together make the sixth number.
+- `BMA0`: a `MAT0` block, a dictionary of animations, each (`M\0AM`) with u16 frames at +4 and a dictionary of materials at +8. An entry is 5 x u32 (diffuse, ambient, specular, emission,
+  alpha of the polygons): with 0x20000000 the low 16 bits are the value, else they are the offset of a list, u16 colours or u8 alphas, one per frame. They take the place of the
+  colours of the area light.
+- The commands that draw a model (`Nsbmd`): 2 node and whether it is shown, 3 take a stored matrix, 4 material, 5 shape, 6 matrix of a node (0x20 and it is stored, 0x40 from a stored one), 7 and 8
+  turned to the viewer (completely, or upright), 9 a matrix mixed of several nodes (slot, count, then slot, node and weight in 1/256 each; the matrices back to the
+  model are at the u32 at +0x10 of the model, 84 bytes each). The display list command 0x14 takes a stored matrix too. Only the indoor models 146, 147, 173 and 174 have mixed matrices;
+  the outdoor models 49 and 90 and the indoor ones 124 to 126, 128 and 131 turn to the viewer.
 
 ## Pokémon pictures
 
@@ -717,8 +741,10 @@ egg moves `a/2/2/9`, moves `a/0/1/1`, items `a/0/1/7`, scripts `a/0/1/2`, events
 ## 3D view (app)
 
 - World units are tiles with the map's centre as origin, y up, z towards the south (a building's `x`, `y`, `z` in the map file are in
-  these units). `Rasterizer3d` projects with a vertical field of view of 0.7 rad, clips at 0.2 tiles, interpolates `1/w`, `s/w` and `t/w`
-  and shades flat with `0.6 + 0.4 * |n . L|`, `L` = (0.35, 0.85, 0.4); the models' own normals and light settings are not used yet.
+  these units). `Rasterizer3d` projects with a vertical field of view of 0.7 rad, clips at 0.2 tiles and interpolates `1/w`, `s/w` and `t/w`. The corners have
+  the colours of the area light (`Shading`).
+- A whole matrix (`MapScenes.matrixView`): maps near the viewer are drawn in full, those further away as one picture from above laid over their terrain, and those out of sight not at
+  all. The overworld is about 49,000 triangles when all of it is in view.
 
 ## Project folder: history.bin
 
@@ -741,10 +767,16 @@ egg moves `a/2/2/9`, moves `a/0/1/1`, items `a/0/1/7`, scripts `a/0/1/2`, events
   (0, 2896, 2896)), heights (s32, 16.16, **negated**), plates (4 x u16: two corner points, slope, height), stripes (8 bytes: s32 z, u16
   count, u16 first index) and plate indices (u16, the plates of every stripe one after the other). Section size = 16 + 8p + 12s + 4h + 8pl +
   8st + 2i exactly, for all 676 maps; round trip exact.
-- A flat plate's ground height is the negative of its stored height: New Bark Town's plates say -1.0 where the terrain model is at 1.0, and
-  80 % or more of the flat plates match the model within 0.3 tiles (a test). Sloped plates (stairs, ramps, slopes of the 45 degree kind) are
-  not drawn: their plane formula is not confirmed (a slope plate of the lab's roof area does not match the terrain at all).
-- Stripes are rows of the lookup grid, 7 for New Bark Town, with the z of the row start; their plates are listed in the index list.
+- A plate lies in a plane: its slope is the normal `n` of that plane and its height the distance `d` of it, so the ground at (x, z) is at `-(n.x * x + n.z * z + d) / n.up`
+  (`ov01_021FAE50`); for a flat plate that is the negative of the stored height. Of the places with terrain 86% of the flat and of the sloped plates are within half a tile of
+  the model (a test; most of the others are places nobody gets to). In the game a player on an edited slope is at the height of the formula, also after some steps down
+  (`EditedSurfaceInGameEmulatorTest`).
+- Where plates lie over each other (bridges) the game looks at up to 10 and takes the one nearest to the height of the walker.
+- A stripe holds the z of its **south** end. There is one for every different north or south side of a plate but the first, in order; its plates, lowest number first, are
+  those with north <= z and south > the side before. Points are stored once, in the order of their first use; slopes and heights too, except in about 35 to 50 maps
+  that store some again. `Bdhc.of` makes the section that way.
+- The game has room for 0x9000 bytes of this section (the biggest has 0x2A2A) and for 0xF000 of the model (0xEFEC).
+- Oddities of the original maps: one plate has no area, 6 maps have normals that point down (up = -4096), and 213 have plates that reach further than the 16 tiles of the map.
 
 ## In-game trades (`a/1/1/2`)
 

@@ -4,6 +4,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
@@ -98,6 +100,40 @@ class Map3dOverlayUiEndToEndTest {
         assertTrue(changes(still) < still.size / 4, "the land stays")
         tap(onNodeWithTag("chip:3D animation"))
         waitUntil(timeoutMillis = 30_000) { changes(still) == 0 }
+    }
+
+    @Test
+    fun aDoorOpensStaysOpenAndCloses() = withHeartGoldApp(height = 1100) { _, _ ->
+        val dir = tempDir("foxhg-glb")
+        open("Maps")
+        tap(onNodeWithTag("building:10")) // the door of a house
+        fun picture(): IntArray = onNodeWithTag("map3d").performScrollTo().captureToImage().toPixelMap().let { p -> IntArray(p.width * p.height) { p[it % p.width, it / p.width].toArgb() } }
+        fun settled(): IntArray {
+            var last = picture()
+            waitUntil(timeoutMillis = 30_000) { Thread.sleep(700); waitForIdle(); picture().let { now -> (now.contentEquals(last) && now.distinct().size > 500).also { last = now } } }
+            return last
+        }
+        val closed = settled()
+        tap(onNodeWithTag("play:0"))
+        onNodeWithTag("play:0").assertIsOn()
+        val open = settled()
+        assertTrue(!open.contentEquals(closed), "it stays open")
+        tap(onNodeWithTag("play:1"))
+        onNodeWithTag("play:0").assertIsOff()
+        val shut = settled()
+        assertTrue(!shut.contentEquals(open), "it closes")
+        tap(onNodeWithTag("play:1"))
+        assertTrue(settled().contentEquals(closed), "and is as at the start")
+
+        fun export(button: String, name: String): String {
+            withChoosers(file = { _, _, _ -> dir.resolve(name) }) { tap(onNodeWithTag(button)) }
+            return java.nio.file.Files.readAllBytes(dir.resolve(name)).decodeToString()
+        }
+        val door = export("export-building", "door.glb")
+        assertTrue(" open\"" in door && " close\"" in door, "the file of the door has both animations")
+        assertTrue("\"animations\"" !in export("export-glb", "still.glb"))
+        tap(onNodeWithTag("chip:3D animation"))
+        assertTrue("\"animations\"" in export("export-glb", "moving.glb"), "what moves in the view moves in the file")
     }
 
     @Test

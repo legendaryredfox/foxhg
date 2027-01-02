@@ -71,7 +71,7 @@ class AreaLights private constructor(private val parts: List<Pair<Int, AreaLight
                 lines.chunked(LINES).map { part ->
                     if (part[0].size != 1 || (1..4).any { part[it].size != 7 } || (5..8).any { part[it].size != 3 }) return null
                     val lights = part.subList(1, 5).map { l ->
-                        if (l[0] == 0) null else AreaLight.Light(rgb(l[1], l[2], l[3]), l[4] / 4096.0, l[5] / 4096.0, l[6] / 4096.0)
+                        if (l[0] == 0) null else AreaLight.Light(rgb(l[1], l[2], l[3]), direction(l[4]), direction(l[5]), direction(l[6]))
                     }
                     val (diffuse, ambient, specular, emission) = part.subList(5, 9).map { rgb(it[0], it[1], it[2]) }
                     part[0][0] to AreaLight(lights, diffuse, ambient, specular, emission)
@@ -81,6 +81,12 @@ class AreaLights private constructor(private val parts: List<Pair<Int, AreaLight
 
         /** The lights of areas with light type [type] (see [AreaData.light]); null when the project does not have the file. */
         fun load(project: RomProject, type: Int): AreaLights? = project.layout.areaLights.let { it.getOrNull(type) ?: it[1] }.let(project::read)?.let(::parse)
+
+        /**
+         * A part of a direction as the DS keeps it: 10 bits with a sign, so 4096 is not 1 but -1. The third light of the towns, (0, 0, 4096) in the
+         * file, shines north on the windows that face the camera and lights them up at night.
+         */
+        private fun direction(value: Int): Double = (value shr 3 shl 22 shr 22) / 512.0
 
         private fun rgb(r: Int, g: Int, b: Int) = (r and 31) or ((g and 31) shl 5) or ((b and 31) shl 10)
     }

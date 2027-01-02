@@ -51,15 +51,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-private const val VIEW_WIDTH = 640
-private const val VIEW_HEIGHT = 400
+internal const val VIEW_WIDTH = 640
+internal const val VIEW_HEIGHT = 400
 
 /** A moving view shows a picture this often, and rests at least so long after each, so a slow computer still has time for the rest of the app. */
-private const val FRAME_MILLIS = 66L
-private const val MIN_PAUSE_MILLIS = 15L
+internal const val FRAME_MILLIS = 66L
+internal const val MIN_PAUSE_MILLIS = 15L
 
 /** The times of the day the light can be seen at: noon, half past six in the evening and ten at night. */
-private val TIMES = listOf(Res.string.map3d_view_light_day to MapScenes.NOON, Res.string.map3d_view_light_evening to 37 * 1800, Res.string.map3d_view_light_night to 22 * 3600)
+internal val TIMES = listOf(Res.string.map3d_view_light_day to MapScenes.NOON, Res.string.map3d_view_light_evening to 37 * 1800, Res.string.map3d_view_light_night to 22 * 3600)
 
 /** Building [index] picked up at a point of [height] that is ([dx], [dz]) tiles from where the building stands. */
 private class Grab(val index: Int, val building: Building, val height: Double, val dx: Double, val dz: Double) {
@@ -95,20 +95,23 @@ fun Map3dView(model: MapEditorModel, map: Int) {
     val buildings = held?.let { (index, b) -> stored.mapIndexed { i, old -> if (i == index) b else old } } ?: stored
     val selected = model.selectedBuilding ?: Render3d.NOTHING
     val started = remember(map, model.animate3d) { TimeSource.Monotonic.markNow() }
-    val rendered by produceState<MapPictures.Render3dBitmap?>(null, map, camera, moving, buildings, selected, model.time3d, model.animate3d) {
+    val rendered by produceState<MapPictures.Render3dBitmap?>(null, map, camera, moving, buildings, selected, model.time3d, model.animate3d, model.started3d) {
         val scale = if (moving) 2 else 1 // half size while moving
-        suspend fun show(tick: Int?) {
-            value = withContext(Dispatchers.Default) { model.pictures.render3d(map, camera, VIEW_WIDTH / scale, VIEW_HEIGHT / scale, buildings, selected, model.time3d, tick) }
+        suspend fun show(tick: Int?): Boolean {
+            val now = model.startedNow()
+            value = withContext(Dispatchers.Default) { model.pictures.render3d(map, camera, VIEW_WIDTH / scale, VIEW_HEIGHT / scale, buildings, selected, model.time3d, tick, now) }
+            return model.isMoving(map, now)
         }
-        if (!model.animate3d) show(null)
-        else while (true) {
+        while (true) {
             val begin = TimeSource.Monotonic.markNow()
-            show((started.elapsedNow().inWholeMilliseconds * MapAnimations.TICKS_PER_SECOND / 1000).toInt())
+            val goesOn = show(if (model.animate3d) (started.elapsedNow().inWholeMilliseconds * MapAnimations.TICKS_PER_SECOND / 1000).toInt() else null)
+            if (!goesOn && !model.animate3d) break
             delay((FRAME_MILLIS - begin.elapsedNow().inWholeMilliseconds).coerceAtLeast(MIN_PAUSE_MILLIS))
         }
     }
     val current by rememberUpdatedState(rendered)
-    val surface = remember(model.maps.records.getOrNull(map)) { (model.maps.records.getOrNull(map)?.walkingSurface() as? io.github.legendaryredfox.foxhg.core.FoxResult.Ok)?.value }
+    val surface = remember(model.maps.records.getOrNull(map)) { model.surfaceOf(map) }
+    val currentSurface by rememberUpdatedState(surface)
     val usage = model.usage(map)
     val events = model.eventsOf(usage)
     val mapFile = model.maps.records.getOrNull(map)
@@ -136,7 +139,7 @@ fun Map3dView(model: MapEditorModel, map: Int) {
                             when (event.type) {
                                 PointerEventType.Press -> {
                                     start = change.position; last = change.position; dragged = false; pan = event.buttons.isSecondaryPressed
-                                    grabbed = if (pan || model.moveBuildings) null else current?.picture?.let { grab(it, change.position, size, model) }
+                                    grabbed = if (pan || model.moveBuildings || model.pickPlates) null else current?.picture?.let { grab(it, change.position, size, model) }
                                 }
                                 PointerEventType.Move -> if (event.buttons.isPrimaryPressed || event.buttons.isSecondaryPressed) {
                                     if (!dragged && (change.position - start).getDistance() > 4f) { dragged = true; moving = true }
@@ -162,7 +165,7 @@ fun Map3dView(model: MapEditorModel, map: Int) {
                                     if (!dragged && !pan) current?.let { r ->
                                         val px = (change.position.x * r.picture.image.width / size.width).toInt()
                                         val py = (change.position.y * r.picture.image.height / size.height).toInt()
-                                        val marker = markerAt(currentMarkers, change.position.x.toDouble() * r.picture.image.width / size.width, change.position.y.toDouble() * r.picture.image.height / size.height, 14.0 * r.picture.image.width / size.width)
+                                        val marker = if (model.pickPlates) null else markerAt(currentMarkers, change.position.x.toDouble() * r.picture.image.width / size.width, change.position.y.toDouble() * r.picture.image.height / size.height, 14.0 * r.picture.image.width / size.width)
                                         if (marker != null) {
                                             model.selectedEvent = marker.kind to marker.index
                                             model.tool = MapTool.EVENTS
@@ -171,6 +174,11 @@ fun Map3dView(model: MapEditorModel, map: Int) {
                                         }
                                         val tag = r.picture.tagAt(px, py)
                                         val ground = r.picture.pointAt(px, py)
+                                        if (model.pickPlates) {
+                                            ground?.let { model.selectedPlate = currentSurface?.plateAt(it[0], it[2], it[1]) }
+                                            moving = false
+                                            return@let
+                                        }
                                         val chosen = model.selectedBuilding
                                         if (model.moveBuildings && chosen != null && ground != null) {
                                             model.maps.selected?.buildings?.getOrNull(chosen)?.let { model.putBuilding(chosen, model.placedBuilding(it, ground[0], ground[2])) }
@@ -197,7 +205,7 @@ fun Map3dView(model: MapEditorModel, map: Int) {
             val b = r.bitmap
             drawImage(b, IntOffset.Zero, IntSize(b.width, b.height), IntOffset.Zero, IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.Medium)
             val scale = size.width / r.picture.image.width
-            if (model.show3dSurface && surface != null) drawSurface(r.picture, surface, scale)
+            if ((model.show3dSurface || model.pickPlates) && surface != null) drawSurface(r.picture, surface, model.selectedPlate, scale)
             if (model.show3dCollision && mapFile != null) drawCollision(r.picture, mapFile, heights, scale)
             if (events != null) drawMarkers(markers, events, model.selectedEvent, scale)
         }
@@ -217,8 +225,9 @@ fun Map3dView(model: MapEditorModel, map: Int) {
             ToggleChip(stringResource(Res.string.map3d_view_animation), model.animate3d, { model.animate3d = it }, Modifier.testTag("chip:3D animation"))
             TIMES.forEach { (name, time) -> ToggleChip(stringResource(name), model.time3d == time, { model.time3d = time }, Modifier.testTag("light:${time / 3600}")) }
         }
-        val hint = if (model.moveBuildings) tr(Res.string.map3d_view_move_here_is_on_click_the_ground_t) else tr(Res.string.map3d_view_click_a_building_to_select_it)
+        val hint = if (model.pickPlates) tr(Res.string.map3d_view_click_a_plate) else if (model.moveBuildings) tr(Res.string.map3d_view_move_here_is_on_click_the_ground_t) else tr(Res.string.map3d_view_click_a_building_to_select_it)
         Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (model.animate3d) Text(stringResource(Res.string.map3d_view_export_animated), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         exported?.let { Text(it, Modifier.testTag("export-glb-status"), style = MaterialTheme.typography.bodySmall) }
     }
 }

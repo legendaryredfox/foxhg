@@ -27,6 +27,8 @@ class Camera3d(
     val targetZ: Double = 0.0,
     /** Vertical field of view in radians. */
     val fov: Double = 0.7,
+    /** How far away [with] lets it go. */
+    val reach: Double = 150.0,
 ) {
     fun with(
         yaw: Double = this.yaw,
@@ -34,7 +36,22 @@ class Camera3d(
         distance: Double = this.distance,
         targetX: Double = this.targetX,
         targetZ: Double = this.targetZ,
-    ) = Camera3d(yaw, pitch.coerceIn(0.05, Math_PI_2), distance.coerceIn(2.0, 150.0), targetX, targetY, targetZ, fov)
+    ) = Camera3d(yaw, pitch.coerceIn(0.05, Math_PI_2), distance.coerceIn(2.0, reach), targetX, targetY, targetZ, fov, reach)
+
+    /** Where the viewer's eye is: x, y and z. */
+    val eye: DoubleArray get() = doubleArrayOf(targetX + distance * sin(yaw) * cos(pitch), targetY + distance * sin(pitch), targetZ + distance * cos(yaw) * cos(pitch))
+
+    /** Whether a ball around ([x], [y], [z]) can be in a picture that is [aspect] times as wide as high. */
+    fun sees(x: Double, y: Double, z: Double, radius: Double, aspect: Double): Boolean {
+        val (ex, ey, ez) = eye
+        val forward = (-(x - ex) * sin(yaw) * cos(pitch)) - (y - ey) * sin(pitch) - (z - ez) * cos(yaw) * cos(pitch)
+        if (forward < -radius) return false
+        val right = (x - ex) * cos(yaw) - (z - ez) * sin(yaw)
+        val up = -(x - ex) * sin(yaw) * sin(pitch) + (y - ey) * cos(pitch) - (z - ez) * cos(yaw) * sin(pitch)
+        val high = tan(fov / 2)
+        val wide = high * aspect
+        return abs(up) <= forward * high + radius * sqrt(1 + high * high) && abs(right) <= forward * wide + radius * sqrt(1 + wide * wide)
+    }
 
     /** The camera moved over the ground by ([right], [forward]) tiles, as seen from where it looks now. */
     fun panned(right: Double, forward: Double): Camera3d = with(
@@ -67,8 +84,18 @@ class Shading(private val source: IntArray, private val normals: FloatArray, pri
         }
     }
 
+    companion object {
+        private val PLAIN = Nsbmd.Material("", null, null, false, false, false, false, 31, 0, 0, 0, 0, 0, false)
+
+        /** Leaves the texture of [corners] corners as it is. */
+        fun plain(corners: Int) = Shading(IntArray(corners) { 0x7FFF }, FloatArray(corners * 3), PLAIN, null, false)
+    }
+
     /** The same corners in another light. */
     fun under(light: AreaLight?, ownColors: Boolean) = Shading(source, normals, material, light, ownColors)
+
+    /** The same corners in the same light with the colours of [material]. */
+    internal fun of(material: Nsbmd.Material) = Shading(source, normals, material, light, true)
 
     /** The same light on the corners after [turn] has changed each normal. */
     internal fun turned(turn: (DoubleArray) -> Unit): Shading {
@@ -114,9 +141,10 @@ class Mesh3d(
     /** The same triangles with [image] on them, placed by [matrix]; the coordinates are for a texture of the size this mesh has now. */
     fun textured(image: RgbaImage, matrix: TextureMatrix?): Mesh3d {
         if (image === this.image && matrix == null) return this
-        val out = vertices.copyOf()
         val wide = this.image.width.toDouble() / image.width
         val high = this.image.height.toDouble() / image.height
+        if (matrix == null && wide == 1.0 && high == 1.0) return Mesh3d(image, vertices, repeatS, repeatT, flipS, flipT, offsetX, offsetY, offsetZ, tag, shading, opacity)
+        val out = vertices.copyOf()
         for (i in 3 until out.size step 5) {
             val s = vertices[i] * wide
             val t = vertices[i + 1] * high
@@ -125,6 +153,12 @@ class Mesh3d(
         }
         return Mesh3d(image, out, repeatS, repeatT, flipS, flipT, offsetX, offsetY, offsetZ, tag, shading, opacity)
     }
+
+    /** The same triangles with the colours and the alpha of [material] instead of those the area gives to all. */
+    internal fun colored(material: Nsbmd.Material) = Mesh3d(image, vertices, repeatS, repeatT, flipS, flipT, offsetX, offsetY, offsetZ, tag, shading?.of(material), material.alpha / 31f)
+
+    /** The same triangles with the colours of the corners of [other]. */
+    internal fun shadedLike(other: Mesh3d) = copy(vertices, offsetX, offsetY, offsetZ, tag, other.shading)
 
     /** The same triangles in another light. */
     fun lit(light: AreaLight?, ownColors: Boolean) = copy(vertices, offsetX, offsetY, offsetZ, tag, shading?.under(light, ownColors))
@@ -238,9 +272,7 @@ object Rasterizer3d {
         val tags = IntArray(width * height) { Render3d.NOTHING }
         val depth = FloatArray(width * height) // 1 / distance along the view direction; bigger is nearer, 0 is nothing
 
-        val eyeX = camera.targetX + camera.distance * sin(camera.yaw) * cos(camera.pitch)
-        val eyeY = camera.targetY + camera.distance * sin(camera.pitch)
-        val eyeZ = camera.targetZ + camera.distance * cos(camera.yaw) * cos(camera.pitch)
+        val (eyeX, eyeY, eyeZ) = camera.eye
         var fx = camera.targetX - eyeX
         var fy = camera.targetY - eyeY
         var fz = camera.targetZ - eyeZ
@@ -357,29 +389,43 @@ object Rasterizer3d {
         val y0 = max(0, floor(min(sy[0], min(sy[1], sy[2]))).toInt())
         val y1 = min(height - 1, ceil(max(sy[0], max(sy[1], sy[2]))).toInt())
         val image = mesh.image
-        for (y in y0..y1) for (x in x0..x1) {
-            val px = x + 0.5f
+        val aStep = (sy[1] - sy[2]) / den
+        val bStep = (sy[2] - sy[0]) / den
+        for (y in y0..y1) {
             val py = y + 0.5f
-            val a = ((sy[1] - sy[2]) * (px - sx[2]) + (sx[2] - sx[1]) * (py - sy[2])) / den
-            val b = ((sy[2] - sy[0]) * (px - sx[2]) + (sx[0] - sx[2]) * (py - sy[2])) / den
-            val c = 1 - a - b
-            if (a < -1e-4f || b < -1e-4f || c < -1e-4f) continue
-            val iz = a * invZ[0] + b * invZ[1] + c * invZ[2]
-            val at = y * width + x
-            if (iz <= to.depth[at] || opaque != null && iz <= opaque[at]) continue
-            val u = wrap((a * us[0] + b * us[1] + c * us[2]) / iz, mesh.repeatS, mesh.flipS)
-            val w = wrap((a * vs[0] + b * vs[1] + c * vs[2]) / iz, mesh.repeatT, mesh.flipT)
-            val color = image.argb[min(image.height - 1, (w * image.height).toInt()) * image.width + min(image.width - 1, (u * image.width).toInt())]
-            val alpha = ((color ushr 24) * mesh.opacity).toInt()
-            if (if (opaque == null) alpha < 0xFF else alpha == 0 || alpha == 0xFF) continue
-            to.depth[at] = iz
-            to.tags[at] = mesh.tag
-            fun part(shift: Int, k: Int) = ((color shr shift and 0xFF) * ((a * cs[k] + b * cs[k + 1] + c * cs[k + 2]) / iz).toInt().coerceIn(0, 256)) shr 8
-            var r = part(16, 0)
-            var g = part(8, 3)
-            var bl = part(0, 6)
-            if (highlighted) { r = (r * 6 + 0xFF * 4) / 10; g = (g * 6 + 0xA0 * 4) / 10; bl = (bl * 6 + 0x30 * 4) / 10 }
-            to.pixels[at] = (alpha shl 24) or (r shl 16) or (g shl 8) or bl
+            // the part of the row inside the triangle, a pixel more on both sides: the exact test below decides
+            val aRow = (sx[2] - sx[1]).toDouble() * (py - sy[2]) / den - aStep.toDouble() * sx[2]
+            val bRow = (sx[0] - sx[2]).toDouble() * (py - sy[2]) / den - bStep.toDouble() * sx[2]
+            var from = x0.toDouble()
+            var upTo = x1.toDouble()
+            for (side in 0..2) {
+                val step = when (side) { 0 -> aStep; 1 -> bStep; else -> -aStep - bStep }
+                val row = when (side) { 0 -> aRow; 1 -> bRow; else -> 1 - aRow - bRow }
+                if (step > 1e-7f) from = max(from, (-1e-4 - row) / step - 1.5) else if (step < -1e-7f) upTo = min(upTo, (-1e-4 - row) / step + 0.5)
+            }
+            for (x in from.toInt()..ceil(upTo).toInt().coerceAtMost(x1)) {
+                val px = x + 0.5f
+                val a = ((sy[1] - sy[2]) * (px - sx[2]) + (sx[2] - sx[1]) * (py - sy[2])) / den
+                val b = ((sy[2] - sy[0]) * (px - sx[2]) + (sx[0] - sx[2]) * (py - sy[2])) / den
+                val c = 1 - a - b
+                if (a < -1e-4f || b < -1e-4f || c < -1e-4f) continue
+                val iz = a * invZ[0] + b * invZ[1] + c * invZ[2]
+                val at = y * width + x
+                if (iz <= to.depth[at] || opaque != null && iz <= opaque[at]) continue
+                val u = wrap((a * us[0] + b * us[1] + c * us[2]) / iz, mesh.repeatS, mesh.flipS)
+                val w = wrap((a * vs[0] + b * vs[1] + c * vs[2]) / iz, mesh.repeatT, mesh.flipT)
+                val color = image.argb[min(image.height - 1, (w * image.height).toInt()) * image.width + min(image.width - 1, (u * image.width).toInt())]
+                val alpha = ((color ushr 24) * mesh.opacity).toInt()
+                if (if (opaque == null) alpha < 0xFF else alpha == 0 || alpha == 0xFF) continue
+                to.depth[at] = iz
+                to.tags[at] = mesh.tag
+                fun part(shift: Int, k: Int) = ((color shr shift and 0xFF) * ((a * cs[k] + b * cs[k + 1] + c * cs[k + 2]) / iz).toInt().coerceIn(0, 256)) shr 8
+                var r = part(16, 0)
+                var g = part(8, 3)
+                var bl = part(0, 6)
+                if (highlighted) { r = (r * 6 + 0xFF * 4) / 10; g = (g * 6 + 0xA0 * 4) / 10; bl = (bl * 6 + 0x30 * 4) / 10 }
+                to.pixels[at] = (alpha shl 24) or (r shl 16) or (g shl 8) or bl
+            }
         }
     }
 

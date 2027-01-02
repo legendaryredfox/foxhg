@@ -2,8 +2,10 @@ package io.github.legendaryredfox.foxhg.core.graphics
 
 import io.github.legendaryredfox.foxhg.core.FoxResult
 import io.github.legendaryredfox.foxhg.core.TestRoms
+import io.github.legendaryredfox.foxhg.core.data.map.AreaLights
 import io.github.legendaryredfox.foxhg.core.data.map.Areas
 import io.github.legendaryredfox.foxhg.core.data.map.MapUsages
+import io.github.legendaryredfox.foxhg.core.data.matrix.GameMatrix
 import io.github.legendaryredfox.foxhg.core.narc.Narc
 import io.github.legendaryredfox.foxhg.core.nds.FileRomSource
 import io.github.legendaryredfox.foxhg.core.project.RomProject
@@ -12,7 +14,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** [MapAnimations], [Nsbta] and [Nsbtp] on the files of the ROM. */
+/** [MapAnimations] and the files it reads, and what [MapScenes] makes of them, on the ROM. */
 class MapAnimationsRealRomTest {
     private fun withProject(test: (RomProject) -> Unit) {
         val rom = TestRoms.heartGoldEnglish
@@ -38,6 +40,71 @@ class MapAnimationsRealRomTest {
                 assertTrue(entry.keys.all { it.texture.isNotEmpty() && it.palette != null }, entry.name)
             }
         }
+    }
+
+    @Test
+    fun everyAnimationOfPartsAndColoursIsRead() = withProject { project ->
+        val kinds = files(project, project.layout.buildingAnimations).groupBy { it.decodeToString(0, 4) }
+        for ((i, file) in kinds.getValue("BCA0").withIndex()) {
+            val parts = (Nsbca.parse(file) as FoxResult.Ok).value
+            for (node in 0 until 16) for (frame in 0 until parts.frames) parts.at(node, Joint.STILL, frame).let { joint ->
+                val r = joint.rotation
+                for (a in 0..2) for (b in a..2) {
+                    val product = (0..2).sumOf { r[a * 3 + it] * r[b * 3 + it] }
+                    assertEquals(if (a == b) 1.0 else 0.0, product, 0.02, "file $i node $node frame $frame: the axes are square to each other")
+                }
+                assertTrue(joint.scale.all { it in 0.0..8.0 } && joint.translation.all { it in -4096.0..4096.0 }, "file $i node $node frame $frame")
+            }
+        }
+        val material = Nsbmd.Material("m", null, null, false, false, false, false, 31, 0, 0, 0, 0, 0, false)
+        for (file in kinds.getValue("BMA0")) {
+            val colors = (Nsbma.parse(file) as FoxResult.Ok).value
+            for (entry in colors.entries) {
+                val all = (0 until colors.frames).map { entry.at(it, material) }
+                assertTrue(all.map { it.alpha }.distinct().size > 1 || all.map { it.emission }.distinct().size > 1 || colors.entries.size > 1, "${entry.name} changes")
+                assertTrue(all.all { it.alpha in 0..31 && it.diffuse in 0..0x7FFF })
+            }
+        }
+    }
+
+    @Test
+    fun theSailsOfAWindmillTurnAndItsPoleStands() = withProject { project ->
+        val model = (Nsbmd.parse(files(project, project.layout.buildingModels)[WINDMILL]) as FoxResult.Ok).value
+        val parts = MapAnimations(project).ofBuilding(true, WINDMILL).always.single().parts!!
+        fun poses(frame: Int) = model.posed(parts, frame).map { it.triangles }
+        val moved = poses(0).zip(poses(60)).count { (a, b) -> !a.contentEquals(b) }
+        assertTrue(moved in 1 until model.shapes.size, "$moved of ${model.shapes.size} parts move")
+        val scenes = MapScenes(project)
+        val map = MapUsages(project).cellsOf(NEW_BARK).first().first
+        val sails = scenes.maps[map].buildings.indexOfFirst { it.modelId.toInt() == WINDMILL }
+        fun standing(tick: Int) = scenes.scene(map, tick = tick)!!.filter { it.tag == sails }.map { it.vertices.toList() }
+        assertTrue(standing(0) != standing(60))
+        assertEquals(standing(0), standing(parts.frames), "it starts again")
+    }
+
+    @Test
+    fun theWindowsOfTheTownsAreLitAtNight() = withProject { project ->
+        val lights = AreaLights.load(project, 1)!!
+        val third = 4
+        fun red(hour: Int, z: Double) = lights.at(hour * 3600).shade(0.0, 0.0, z, third) shr 16
+        assertTrue(red(22, 1.0) > red(22, -1.0) + 30, "the third light shines on what faces the camera")
+        assertTrue(red(22, 1.0) > red(12, 1.0), "more at night than at noon")
+    }
+
+    @Test
+    fun aMatrixIsShownInFullNearbyAndFlattenedFarAway() = withProject { project ->
+        val scenes = MapScenes(project)
+        val matrix = (GameMatrix.load(project) as FoxResult.Ok).value.records[0]
+        val tag = matrix.maps.indexOfFirst { it == MapUsages(project).cellsOf(NEW_BARK).first().first }
+        val (x, y, z) = scenes.placeOf(matrix, tag % matrix.width, tag / matrix.width)
+        fun camera(distance: Double) = Camera3d(distance = distance, targetX = x.toDouble(), targetY = y.toDouble(), targetZ = z.toDouble(), reach = 2000.0)
+        val near = scenes.matrixView(matrix, camera(38.0), 1.6, near = 120.0)
+        assertTrue(near.complete && near.meshes.count { it.tag == tag } > 20, "the map in front has all its parts")
+        assertEquals(tag, Rasterizer3d.render(near.meshes, camera(38.0), 320, 200).tagAt(160, 100))
+        val far = scenes.matrixView(matrix, camera(900.0), 1.6, near = 120.0)
+        assertTrue(far.meshes.map { it.tag }.distinct().size > 150, "most of the region is in view")
+        assertEquals(1, far.meshes.count { it.tag == tag }, "a map far away is one picture")
+        assertTrue(!MapScenes(project).matrixView(matrix, camera(900.0), 1.6, near = 120.0) { false }.complete, "without time nothing is made")
     }
 
     @Test
@@ -101,6 +168,9 @@ class MapAnimationsRealRomTest {
 
     private companion object {
         const val NEW_BARK = 60
+
+        /** `wk_sp1`. */
+        const val WINDMILL = 27
         /** `si_h01`, whose windows are lit in the evening. */
         const val CITY_BUILDING = 280
     }

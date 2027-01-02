@@ -149,6 +149,8 @@ class MapFile(
 
     fun withBuildings(list: List<Building>) = MapFile(sound, permissions, list, model, bdhc)
 
+    fun withSurface(surface: Bdhc) = MapFile(sound, permissions, buildings, model, surface.toBytes())
+
     fun toBytes(): ByteArray {
         val out = ByteArray(16 + sound.size + PERMISSION_BYTES + buildings.size * Building.SIZE + model.size + bdhc.size)
         out.putU32(0, PERMISSION_BYTES.toLong()); out.putU32(4, (buildings.size * Building.SIZE).toLong())

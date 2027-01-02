@@ -22,8 +22,8 @@ import kotlin.math.min
 /**
  * Top-down pictures of the maps: the terrain model with the tileset of the map's area, and the buildings (with the textures the area has for them) placed on
  * it, drawn from above with the highest surface on top, and scenes of them for [Rasterizer3d]. The colours are those of the game: the ones the
- * models have for their corners, and the light of the area at noon or another time of the day; windows are lit in the evening. Water and the
- * textures of buildings move in a scene that is given a tick (see [MapAnimations]). A map not used by any matrix, or whose area's textures are missing, has none.
+ * models have for their corners, and the light of the area at noon or another time of the day; windows are lit in the evening. Water and
+ * buildings move in a scene that is given a tick (see [MapAnimations]). A map not used by any matrix, or whose area's textures are missing, has none.
  */
 class MapScenes(private val project: RomProject) {
     private val usages = MapUsages(project)
@@ -44,7 +44,9 @@ class MapScenes(private val project: RomProject) {
     private val buildings = HashMap<ModelKey, BuildingModel?>()
     private val buildingSets = HashMap<Int, Nsbtx?>()
     private val images = HashMap<Any, RgbaImage?>()
-    private val rendered = HashMap<Pair<Int, Int>, RgbaImage?>()
+    private val rendered = HashMap<Triple<Int, Int, LightKey>, RgbaImage?>()
+    private val nearCells = LinkedHashMap<Pair<Int, LightKey>, List<Surface>?>() // the last ones used are at the end
+    private val farCells = HashMap<Pair<Int, LightKey>, Mesh3d?>()
     private val terrain = HashMap<Int, List<Surface>?>()
     private val buildingSurfaces = HashMap<ModelKey, List<Surface>>()
     private val litTerrain = HashMap<Pair<Int, LightKey>, List<Surface>>()
@@ -59,13 +61,16 @@ class MapScenes(private val project: RomProject) {
     /** What [Mesh3d.lit] needs. */
     private data class LightKey(val light: AreaLight?, val ownColors: Boolean)
 
-    /** One part of a model: [raw] has the texture where the corners say, [still] where material number [index], [material], puts it. */
-    private class Surface(val index: Int, val material: Nsbmd.Material, val raw: Mesh3d, val still: Mesh3d) {
-        fun lit(light: LightKey): Surface = raw.lit(light.light, light.ownColors).let { Surface(index, material, it, if (still === raw) it else it.textured(it.image, material.textureMatrix)) }
+    /** One part of a model, number [shape]: [raw] has the texture where the corners say, [still] where material number [index], [material], puts it. */
+    private class Surface(val shape: Int, val index: Int, val material: Nsbmd.Material, val raw: Mesh3d, val still: Mesh3d) {
+        fun lit(light: LightKey): Surface = raw.lit(light.light, light.ownColors).let { Surface(shape, index, material, it, if (still === raw) it else it.textured(it.image, material.textureMatrix)) }
 
         /** The surface with [image] on it and its texture placed by [matrix]; null for those of the material. */
         fun textured(image: RgbaImage?, matrix: TextureMatrix?): Mesh3d =
             if (image == null && matrix == null) still else raw.textured(image ?: raw.image, matrix ?: material.textureMatrix)
+
+        /** Whether the game draws it, [moving] or not: materials with alpha 0 are left out, and wind is only to be seen while it blows. */
+        fun isShown(moving: Boolean) = raw.opacity > 0f && (moving || material.textureName != "wind")
     }
 
     private fun lightOf(area: AreaData?, time: Int): LightKey {
@@ -89,6 +94,7 @@ class MapScenes(private val project: RomProject) {
         if (map !in maps.indices) return
         maps = maps.toMutableList().also { it[map] = file }
         rendered.keys.removeAll { it.first == map }
+        farCells.keys.removeAll { it.first == map }
     }
 
     /** Reads the models and textures of the areas again after they changed. */
@@ -102,10 +108,11 @@ class MapScenes(private val project: RomProject) {
         stillBuildings.clear()
         images.clear()
         rendered.clear()
+        farCells.clear()
     }
 
-    /** The picture of map file [map], `32 * pixelsPerTile` pixels square. */
-    fun render(map: Int, pixelsPerTile: Int = 4): RgbaImage? = rendered.getOrPut(map to pixelsPerTile) { draw(map, pixelsPerTile) }
+    /** The picture of map file [map] from above in the light of [time], `32 * pixelsPerTile` pixels square. */
+    fun render(map: Int, pixelsPerTile: Int = 4, time: Int = NOON): RgbaImage? = rendered.getOrPut(Triple(map, pixelsPerTile, lightOf(areas.ofMap(map), time))) { draw(map, pixelsPerTile, time) }
 
     /** Whether map file [map] has a terrain model and textures to draw. */
     fun hasScene(map: Int): Boolean = terrainSurfaces(map) != null
@@ -126,24 +133,62 @@ class MapScenes(private val project: RomProject) {
      * Terrain and [buildings] of map file [map] as textured triangles in tiles around the map's centre (y up), for
      * [Rasterizer3d]. The buildings come from the caller so edits show at once; building `i` is tagged `i`. The light is that of [time], in
      * seconds after midnight. Water and the like are where they are [tick] ticks ([MapAnimations.TICKS_PER_SECOND]) after the map was
-     * entered, or as the models have them when that is null.
+     * entered, or as the models have them when that is null. [started] are the animations of buildings that were started (see [startable]).
      */
-    fun scene(map: Int, buildings: List<Building> = maps.getOrNull(map)?.buildings ?: emptyList(), time: Int = NOON, tick: Int? = null): List<Mesh3d>? {
+    fun scene(
+        map: Int, buildings: List<Building> = maps.getOrNull(map)?.buildings ?: emptyList(), time: Int = NOON, tick: Int? = null,
+        started: Map<Int, List<MapAnimations.Started>> = emptyMap(),
+    ): List<Mesh3d>? {
         val base = terrainSurfaces(map) ?: return null
         val area = areas.ofMap(map)
         val light = lightOf(area, time)
         val lit = litTerrain.getOrPut(map to light) { base.map { it.lit(light) } }
         val ground = if (tick == null || area == null) lit.map { it.still } else lit.map { movedGround(it, area, tick) }
-        return ground + buildingsOf(map, buildings, time, tick)
+        return ground + buildingsOf(map, buildings, time, tick, started)
+    }
+
+    /** What building model [modelId] of map [map] can do, with the animations the game starts for it. */
+    fun startable(map: Int, modelId: Int): MapAnimations.OfBuilding = animations.ofBuilding(isOutdoor(map), modelId)
+
+    /** The [scene] of map file [map] with all that moves on it, and what the game can start there, as animations. */
+    fun movingScene(map: Int, buildings: List<Building> = maps.getOrNull(map)?.buildings ?: emptyList(), time: Int = NOON): List<MovingMesh>? {
+        if (!hasScene(map)) return null
+        return movingGround(map, time).orEmpty() + movingBuildings(map, buildings, time)
+    }
+
+    private fun movingGround(map: Int, time: Int): List<MovingMesh>? {
+        val area = areas.ofMap(map) ?: return null
+        val motion = animations.groundMotion(area.textureAnimation)
+        return passingTerrain(map, time)?.map { surface ->
+            val name = surface.material.textureName
+            val frames = animations.groundFrames[name]
+            val entry = motion?.entries?.getOrNull(surface.index)
+            val pictures = if (frames == null) emptyList() else (0 until frames.ticks).map(frames::at)
+            val shown = pictures.distinct().associateWith { surface.pictureOf(area, it) }.filterValues { it != null }
+            val order = shown.keys.toList()
+            val textures = entry?.let { e -> List(motion.frames) { e.at(it) } }
+            val moves = listOfNotNull(
+                textures?.let { MeshMove(null, motion.frames, textures = it) },
+                if (order.size > 1 && order.size == pictures.distinct().size) MeshMove(null, pictures.size, looks = pictures.map(order::indexOf)) else null,
+            )
+            val images = if (order.isEmpty()) listOf(surface.raw.image) else order.map { shown.getValue(it)!! }
+            val matrix = if (textures == null) surface.material.textureMatrix else null
+            MovingMesh(images.map { surface.raw.textured(it, matrix) }, moves, texture = textures?.first())
+        }
+    }
+
+    /** Picture [frame] of the ground texture of this surface, in the colours of [area]. */
+    private fun Surface.pictureOf(area: AreaData, frame: Int): RgbaImage? {
+        val name = material.textureName ?: return null
+        val frames = animations.groundFrames[name] ?: return null
+        return images.getOrPut("t${area.mapTextures}/$name/${material.paletteName}/$frame") { tileset(area.mapTextures)?.imageWithPixels(name, material.paletteName, frames.pictures, frame) }
     }
 
     private fun movedGround(surface: Surface, area: AreaData, tick: Int): Mesh3d {
         val motion = animations.groundMotion(area.textureAnimation)
         val name = surface.material.textureName
         val frames = animations.groundFrames[name]
-        val picture = if (name == null || frames == null) null else frames.at(tick).let { frame ->
-            images.getOrPut("t${area.mapTextures}/$name/${surface.material.paletteName}/$frame") { tileset(area.mapTextures)?.imageWithPixels(name, surface.material.paletteName, frames.pictures, frame) }
-        }
+        val picture = frames?.let { surface.pictureOf(area, it.at(tick)) }
         return surface.textured(picture, motion?.entries?.getOrNull(surface.index)?.at(tick.mod(motion.frames)))
     }
 
@@ -158,27 +203,119 @@ class MapScenes(private val project: RomProject) {
      * tile a step. Cells without a map, and maps without a scene, are left out; null if that leaves nothing. A map in several cells looks the same
      * in all of them, with the textures of the first area that uses it.
      */
-    fun matrixScene(matrix: GameMatrix): MatrixScene? {
-        val scenes = HashMap<Int, List<Mesh3d>?>() // not kept: a big matrix has hundreds of maps
-        val meshes = ArrayList<Mesh3d>()
+    fun matrixScene(matrix: GameMatrix): MatrixScene? = joined(matrix, { map -> passingTerrain(map)?.let { ground -> ground.map { it.still } + buildingsOf(map, maps[map].buildings) } }, Mesh3d::tag, Mesh3d::moved)
+        ?.let { (meshes, parts) -> MatrixScene(meshes, parts) }
+
+    /** The maps of [matrix] as in [matrixScene] with all that moves, like [movingScene] has it; the meshes tagged `i` are part `i`. */
+    fun movingMatrixScene(matrix: GameMatrix, time: Int = NOON): Pair<List<MovingMesh>, List<MatrixPart>>? =
+        joined(matrix, { map -> movingGround(map, time)?.let { it + movingBuildings(map, maps[map].buildings, time) } }, MovingMesh::tag, MovingMesh::moved)
+
+    private fun <T> joined(matrix: GameMatrix, sceneOf: (Int) -> List<T>?, tagOf: (T) -> Int, moved: (T, Float, Float, Float, Int) -> T): Pair<List<T>, List<MatrixPart>>? {
+        val scenes = HashMap<Int, List<T>?>() // not kept: a big matrix has hundreds of maps
+        val meshes = ArrayList<T>()
         val parts = ArrayList<MatrixPart>()
         for (y in 0 until matrix.height) for (x in 0 until matrix.width) {
             val map = matrix.map(x, y)
             if (map !in maps.indices) continue
-            val scene = scenes.getOrPut(map) { passingTerrain(map)?.let { it + buildingsOf(map, maps[map].buildings) } } ?: continue
-            val dx = (x - (matrix.width - 1) / 2f) * MapFile.SIZE
-            val dy = (matrix.altitude(x, y) ?: 0) * ALTITUDE_STEP
-            val dz = (y - (matrix.height - 1) / 2f) * MapFile.SIZE
-            for ((tag, things) in scene.groupBy { it.tag }) {
-                things.mapTo(meshes) { it.moved(dx, dy, dz, parts.size) }
+            val scene = scenes.getOrPut(map) { sceneOf(map) } ?: continue
+            val (dx, dy, dz) = placeOf(matrix, x, y)
+            for ((tag, things) in scene.groupBy(tagOf)) {
+                things.mapTo(meshes) { moved(it, dx, dy, dz, parts.size) }
                 parts += MatrixPart(x, y, map, tag.takeIf { it >= 0 })
             }
         }
-        return if (parts.isEmpty()) null else MatrixScene(meshes, parts)
+        return if (parts.isEmpty()) null else meshes to parts
+    }
+
+    /** Where the middle of cell ([x], [y]) is in the scenes of [matrix]. */
+    fun placeOf(matrix: GameMatrix, x: Int, y: Int): Triple<Float, Float, Float> =
+        Triple((x - (matrix.width - 1) / 2f) * MapFile.SIZE, (matrix.altitude(x, y) ?: 0) * ALTITUDE_STEP, (y - (matrix.height - 1) / 2f) * MapFile.SIZE)
+
+    /** What [matrixView] found: everything of cell (x, y) is tagged `y * width + x`. Not [complete] when there was no time to make all of it. */
+    class MatrixView(val meshes: List<Mesh3d>, val complete: Boolean)
+
+    /**
+     * What [camera] sees of [matrix] in a picture [aspect] times as wide as high, placed as in [matrixScene]. Maps nearer than [near] tiles are as in
+     * [scene], those farther away are their picture from above laid over the heights of the ground. [hasTime] says whether there is time to make one
+     * more map that is not ready yet; the nearest ones are made first. Asked again, it goes on from there.
+     */
+    fun matrixView(matrix: GameMatrix, camera: Camera3d, aspect: Double, near: Double, time: Int = NOON, tick: Int? = null, hasTime: () -> Boolean = { true }): MatrixView {
+        val (ex, ey, ez) = camera.eye
+        class Cell(val tag: Int, val map: Int, val place: Triple<Float, Float, Float>, val away: Double)
+        val cells = ArrayList<Cell>()
+        for (y in 0 until matrix.height) for (x in 0 until matrix.width) {
+            val map = matrix.map(x, y)
+            if (map !in maps.indices) continue
+            val place = placeOf(matrix, x, y)
+            if (!camera.sees(place.first.toDouble(), place.second.toDouble(), place.third.toDouble(), CELL_RADIUS, aspect)) continue
+            val dx = max(0.0, kotlin.math.abs(place.first - ex) - MapFile.SIZE / 2)
+            val dz = max(0.0, kotlin.math.abs(place.third - ez) - MapFile.SIZE / 2)
+            cells += Cell(y * matrix.width + x, map, place, kotlin.math.sqrt(dx * dx + dz * dz + (place.second - ey) * (place.second - ey)))
+        }
+        cells.sortBy { it.away }
+        val meshes = ArrayList<Mesh3d>()
+        var complete = true
+        cells.forEachIndexed { i, cell ->
+            val area = areas.ofMap(cell.map)
+            val key = cell.map to lightOf(area, time)
+            val isNear = cell.away < near && i < NEAR_CELLS
+            var parts: List<Mesh3d>? = null
+            if (isNear) {
+                if (key !in nearCells && !hasTime()) complete = false
+                else {
+                    val ground = if (key in nearCells) nearCells.remove(key) else passingTerrain(cell.map, time)
+                    nearCells[key] = ground
+                    parts = ground?.let { surfaces -> surfaces.map { if (tick == null || area == null) it.still else movedGround(it, area, tick) } + buildingsOf(cell.map, maps[cell.map].buildings, time, tick) }.orEmpty()
+                }
+            }
+            if (parts == null) {
+                if (key !in farCells && !hasTime()) { complete = false; return@forEachIndexed }
+                parts = listOfNotNull(farCells.getOrPut(key) { draped(cell.map, time) })
+            }
+            parts.mapTo(meshes) { it.moved(cell.place.first, cell.place.second, cell.place.third, cell.tag) }
+        }
+        while (nearCells.size > NEAR_CELLS) nearCells.remove(nearCells.keys.first())
+        return MatrixView(meshes, complete)
+    }
+
+    /** Map file [map] as it looks from far away: its picture from above over the heights of its ground; null for a map without a scene. */
+    private fun draped(map: Int, time: Int): Mesh3d? {
+        // the terrain of a map that is not kept is read once here and then forgotten again
+        val known = map in terrain
+        val ground = heightGrid(map)
+        val picture = render(map, FAR_PIXELS, time)
+        if (!known) { terrain.remove(map); heights.remove(map) }
+        if (picture == null) return null
+        val squares = MapFile.SIZE / FAR_SQUARE
+        fun height(cx: Int, cz: Int): Float {
+            var sum = 0f
+            var count = 0
+            for (tz in cz * FAR_SQUARE - 1..cz * FAR_SQUARE) for (tx in cx * FAR_SQUARE - 1..cx * FAR_SQUARE) {
+                if (tx !in 0 until MapFile.SIZE || tz !in 0 until MapFile.SIZE) continue
+                sum += ground[tz * MapFile.SIZE + tx]
+                count++
+            }
+            return sum / count
+        }
+        val out = FloatArray(squares * squares * 30)
+        var p = 0
+        for (cz in 0 until squares) for (cx in 0 until squares) for ((dx, dz) in listOf(0 to 0, 0 to 1, 1 to 1, 0 to 0, 1 to 1, 1 to 0)) {
+            val x = cx + dx
+            val z = cz + dz
+            out[p++] = x * FAR_SQUARE - MapFile.SIZE / 2f
+            out[p++] = height(x, z)
+            out[p++] = z * FAR_SQUARE - MapFile.SIZE / 2f
+            out[p++] = x.toFloat() / squares
+            out[p++] = z.toFloat() / squares
+        }
+        return Mesh3d(picture, out, false, false, false, false, shading = Shading.plain(out.size / 5))
     }
 
     /** Building model [modelId] of map [map] alone, unscaled around its own origin, with the textures it has there; null if there is nothing to see. */
     fun modelMeshes(map: Int, modelId: Int): List<Mesh3d>? = areas.ofMap(map).let { building(key(it, modelId), lightOf(it, NOON), NOON, null) }.takeIf { it.isNotEmpty() }
+
+    /** [modelMeshes] with all the model does by itself and what the game can start. */
+    fun movingModel(map: Int, modelId: Int): List<MovingMesh>? = areas.ofMap(map).let { movingModel(key(it, modelId), lightOf(it, NOON), NOON) }.takeIf { it.isNotEmpty() }
 
     /** Building [b] as it stands on map file [map], in tiles around the map's centre, without its shadow. */
     internal fun buildingMeshes(map: Int, b: Building): List<Mesh3d> = buildingsOf(map, listOf(b)).filter(::isSolid)
@@ -189,46 +326,128 @@ class MapScenes(private val project: RomProject) {
     /** Whether map file [map] takes its buildings from the outdoor models. */
     internal fun isOutdoor(map: Int): Boolean = areas.ofMap(map)?.outdoor ?: true
 
-    private fun buildingsOf(map: Int, buildings: List<Building>, time: Int = NOON, tick: Int? = null): List<Mesh3d> {
+    private fun buildingsOf(map: Int, buildings: List<Building>, time: Int = NOON, tick: Int? = null, started: Map<Int, List<MapAnimations.Started>> = emptyMap()): List<Mesh3d> {
         val area = areas.ofMap(map)
         val light = lightOf(area, time)
         val models = HashMap<ModelKey, List<Mesh3d>>()
-        return buildings.flatMapIndexed { i, b -> key(area, b.modelId.toInt()).let { key -> models.getOrPut(key) { building(key, light, time, tick) } }.map { placed(it, b, i) } }
+        return buildings.flatMapIndexed { i, b ->
+            val key = key(area, b.modelId.toInt())
+            val own = started[i]
+            (if (own.isNullOrEmpty()) models.getOrPut(key) { building(key, light, time, tick) } else building(key, light, time, tick, own)).map { placed(it, b, i) }
+        }
     }
 
-    /** A building model in [light]: the part of the day at [time] picks some of its textures, and with a [tick] they move. */
-    private fun building(key: ModelKey, light: LightKey, time: Int, tick: Int?): List<Mesh3d> {
+    private fun movingBuildings(map: Int, buildings: List<Building>, time: Int): List<MovingMesh> {
+        val area = areas.ofMap(map)
+        val light = lightOf(area, time)
+        val models = HashMap<ModelKey, List<MovingMesh>>()
+        return buildings.flatMapIndexed { i, b ->
+            val key = key(area, b.modelId.toInt())
+            models.getOrPut(key) { movingModel(key, light, time) }.map { it.standing(b.x.value, b.y.value, b.z.value, scaleOf(b), rotationOf(b), i) }
+        }
+    }
+
+    /** A building model in [light] with everything it does; the part of the day at [time] picks some of it. */
+    private fun movingModel(key: ModelKey, light: LightKey, time: Int): List<MovingMesh> {
+        val building = model(key) ?: return emptyList()
+        val own = animations.ofBuilding(key.outdoor, key.id)
+        val always = own.always + listOfNotNull(own.byTime.getOrNull(if (own.byTime.isEmpty()) 0 else MapAnimations.partOfDay(time)))
+        val runs = always.map { null to it } + own.started.mapIndexed { i, a -> (if (own.isDoor) listOf("open", "close")[i] else "animation ${i + 1}") to a }
+        val posture = always.lastOrNull { it.parts != null }?.parts
+        // parts that move are kept as their nodes have them, and the file says where the nodes are
+        val loose = if (runs.any { it.second.parts != null }) building.model.loose() else null
+        val parts = loose?.let { all -> surfacesOf(key) { all.map(Nsbmd.Loose::shape) } }
+        val rest = if (loose == null) emptyList() else building.model.places(posture, 0)
+        val places = runs.map { (_, a) -> if (loose == null) null else a.parts?.let { p -> List(p.frames) { building.model.places(p, it) } } }
+        return posed(key, light, posture, 0).mapIndexedNotNull { i, surface ->
+            val name = surface.material.name
+            var moving = false
+            val bones = loose?.get(surface.shape)?.bones
+            val held = bones?.places ?: emptyList()
+            val patterns = runs.map { (_, a) -> a.pattern?.entries?.firstOrNull { it.name == name } }
+            val motions = runs.map { (_, a) -> a.motion?.entries?.firstOrNull { it.name == name } }
+            val colors = runs.map { (_, a) -> a.colors?.entries?.firstOrNull { it.name == name } }
+            val images = arrayListOf(patterns.take(always.size).lastOrNull { it != null }?.let { surface.pictureIn(key, building, it, 0) } ?: surface.raw.image)
+            val restMaterial = colors.take(always.size).lastOrNull { it != null }?.at(0, surface.material)
+            val opacity = (restMaterial ?: surface.material).alpha / 31f
+            val matrix = motions.take(always.size).lastOrNull { it != null }?.at(0) ?: surface.material.textureMatrix
+            val moves = runs.mapIndexedNotNull { r, (start, animation) ->
+                val frames = 0 until animation.frames
+                val stands = places[r]?.map { all -> held.map(all::get) }?.takeIf { all -> all.any { now -> held.indices.any { !now[it].isLike(rest[held[it]]) } } }
+                if (stands != null) moving = true
+                val looks = patterns[r]?.let { p -> frames.map { f -> (surface.pictureIn(key, building, p, f) ?: images[0]).let { image -> images.indexOfFirst { it === image }.takeIf { it >= 0 } ?: images.size.also { images += image } } } }
+                val textures = motions[r]?.let { m -> frames.map(m::at) }?.takeIf { all -> all.any { it != matrix } }
+                val opacities = colors[r]?.let { c -> frames.map { c.at(it, surface.material).alpha / 31f } }?.takeIf { all -> all.any { it != opacity } }
+                if (stands == null && textures == null && opacities == null && looks?.any { it != 0 } != true) null
+                else MeshMove(start, animation.frames, stands, textures, opacities, looks?.takeIf { all -> all.any { it != 0 } })
+            }
+            if (surface.material.alpha != 0 && !surface.isShown(true) || opacity == 0f && moves.none { it.opacities != null }) return@mapIndexedNotNull null
+            val moved = moves.any { it.textures != null }
+            val corners = if (moving) parts!![i].raw.shadedLike(surface.raw) else surface.raw
+            val material = restMaterial ?: if (opacity == 0f) colors.firstOrNull { it != null }?.at(0, surface.material)?.let { it.with(0, it.diffuse, it.ambient, it.specular, it.emission) } else null
+            MovingMesh(
+                images.map { image -> corners.textured(image, if (moved) null else matrix).let { mesh -> material?.let(mesh::colored) ?: mesh } }, moves,
+                places = if (moving) held.map(rest::get) else null,
+                texture = if (moved) matrix ?: TextureMatrix.NONE else null,
+                bones = bones?.takeIf { moving && it.single == null },
+            )
+        }
+    }
+
+    private fun Surface.pictureIn(key: ModelKey, building: BuildingModel, pattern: Nsbtp.Entry, frame: Int): RgbaImage? = pattern.at(frame)?.let { buildingImage(key, building, it.texture, it.palette) }
+
+    /** A building model in [light]: the part of the day at [time] picks some of its textures, and with a [tick] they move. So do the animations [started], without one. */
+    private fun building(key: ModelKey, light: LightKey, time: Int, tick: Int?, started: List<MapAnimations.Started> = emptyList()): List<Mesh3d> {
         val own = animations.ofBuilding(key.outdoor, key.id)
         val part = if (own.byTime.isEmpty()) 0 else MapAnimations.partOfDay(time)
-        if (tick != null && !own.isEmpty) return animated(key, light, own.always + listOfNotNull(own.byTime.getOrNull(part)), tick)
-        return stillBuildings.getOrPut(Triple(key, light, part)) { animated(key, light, listOfNotNull(own.byTime.getOrNull(part)), 0) }
+        val begun = started.mapNotNull { s -> own.started.getOrNull(s.animation)?.let { it to if (own.once) s.ticks.coerceIn(0, it.frames - 1) else s.ticks.mod(it.frames) } }
+        if (tick != null && !own.isEmpty || begun.isNotEmpty()) {
+            val running = (if (tick == null) emptyList() else own.always) + listOfNotNull(own.byTime.getOrNull(part))
+            return animated(key, light, running.map { it to (tick ?: 0).mod(it.frames) } + begun, tick != null)
+        }
+        return stillBuildings.getOrPut(Triple(key, light, part)) { animated(key, light, listOfNotNull(own.byTime.getOrNull(part)).map { it to 0 }, false) }
     }
 
-    private fun animated(key: ModelKey, light: LightKey, moves: List<MapAnimations.Animation>, tick: Int): List<Mesh3d> =
-        litBuildings.getOrPut(key to light) { surfacesOf(key).map { it.lit(light) } }.map { surface ->
+    /** The surfaces of a building model in frame [frame] of [parts], or as it is made. */
+    private fun posed(key: ModelKey, light: LightKey, parts: Nsbca?, frame: Int): List<Surface> =
+        if (parts == null) litBuildings.getOrPut(key to light) { surfacesOf(key).map { it.lit(light) } }
+        else surfacesOf(key) { it.posed(parts, frame) }.map { it.lit(light) }
+
+    /** A building model with the animations [moves], each in its frame. */
+    private fun animated(key: ModelKey, light: LightKey, moves: List<Pair<MapAnimations.Animation, Int>>, moving: Boolean): List<Mesh3d> {
+        val posture = moves.lastOrNull { it.first.parts != null }
+        val surfaces = posed(key, light, posture?.first?.parts, posture?.second ?: 0)
+        return surfaces.filter { it.material.alpha == 0 || it.isShown(moving) }.map { surface ->
             var picture: RgbaImage? = null
             var matrix: TextureMatrix? = null
-            for (move in moves) {
-                val frame = tick.mod(move.frames)
+            var material: Nsbmd.Material? = null
+            for ((move, frame) in moves) {
+                move.colors?.entries?.firstOrNull { it.name == surface.material.name }?.let { material = it.at(frame, surface.material) }
                 move.motion?.entries?.firstOrNull { it.name == surface.material.name }?.let { matrix = it.at(frame) }
                 move.pattern?.entries?.firstOrNull { it.name == surface.material.name }?.at(frame)?.let { shown -> model(key)?.let { m -> buildingImage(key, m, shown.texture, shown.palette)?.let { picture = it } } }
             }
-            surface.textured(picture, matrix)
-        }
+            surface.textured(picture, matrix).let { mesh -> material?.let(mesh::colored) ?: mesh }
+        }.filter { it.opacity > 0f }
+    }
 
-    /** The terrain of [map] at noon for one use: all maps are drawn or exported once each, and keeping them all takes too much memory. */
-    private fun passingTerrain(map: Int): List<Mesh3d>? {
-        val light = lightOf(areas.ofMap(map), NOON)
-        return (if (map in terrain) terrain[map] else buildTerrain(map))?.map { it.lit(light).still }
+    /** The terrain of [map] for one use: all maps are drawn or exported once each, and keeping them all takes too much memory. */
+    private fun passingTerrain(map: Int, time: Int = NOON): List<Surface>? {
+        val light = lightOf(areas.ofMap(map), time)
+        return (if (map in terrain) terrain[map] else buildTerrain(map))?.map { it.lit(light) }
     }
 
     /** [mesh] where building [b] stands: scaled, turned if the game does that, and moved. */
     private fun placed(mesh: Mesh3d, b: Building, tag: Int): Mesh3d {
-        val scale = doubleArrayOf(Building.factor(b.scaleX), Building.factor(b.scaleY), Building.factor(b.scaleZ))
-        val turned = turnsBuildings && (b.rotationX or b.rotationY or b.rotationZ) and 0xFFFF != 0L
-        if (!turned && scale.all { it == 1.0 }) return mesh.placed(b.x.value, b.y.value, b.z.value, tag)
-        return mesh.shaped(scale, if (turned) longArrayOf(b.rotationX, b.rotationY, b.rotationZ) else null).placed(b.x.value, b.y.value, b.z.value, tag)
+        val scale = scaleOf(b)
+        val rotation = rotationOf(b)
+        if (rotation == null && scale.all { it == 1.0 }) return mesh.placed(b.x.value, b.y.value, b.z.value, tag)
+        return mesh.shaped(scale, rotation).placed(b.x.value, b.y.value, b.z.value, tag)
     }
+
+    private fun scaleOf(b: Building) = doubleArrayOf(Building.factor(b.scaleX), Building.factor(b.scaleY), Building.factor(b.scaleZ))
+
+    /** How the game turns building [b]; null when it does not. */
+    private fun rotationOf(b: Building): LongArray? = longArrayOf(b.rotationX, b.rotationY, b.rotationZ).takeIf { r -> turnsBuildings && r.any { it and 0xFFFF != 0L } }
 
     /** A picture of map file [map] from [camera], [width] x [height] pixels; transparent where there is nothing. Building [highlight] is tinted, [time] and [tick] are those of [scene]. */
     fun render3d(
@@ -294,12 +513,15 @@ class MapScenes(private val project: RomProject) {
         val area = areas.ofMap(map) ?: return null
         val tileset = tileset(area.mapTextures) ?: return null
         val model = (Nsbmd.parse(file.model) as? FoxResult.Ok)?.value ?: return null
-        return surfacesOf(model) { tex, pal -> image(tileset, "t${area.mapTextures}", tex, pal) }
+        return surfacesOf(model, model.shapes) { tex, pal -> image(tileset, "t${area.mapTextures}", tex, pal) }.filter { it.isShown(false) }
     }
 
-    private fun surfacesOf(key: ModelKey): List<Surface> = buildingSurfaces.getOrPut(key) {
-        val building = model(key) ?: return@getOrPut emptyList()
-        surfacesOf(building.model) { tex, pal -> buildingImage(key, building, tex, pal) }
+    private fun surfacesOf(key: ModelKey): List<Surface> = buildingSurfaces.getOrPut(key) { surfacesOf(key) { it.shapes } }
+
+    /** The surfaces of a building model with the [shapes] it has at some moment. */
+    private fun surfacesOf(key: ModelKey, shapes: (Nsbmd) -> List<Nsbmd.Shape>): List<Surface> {
+        val building = model(key) ?: return emptyList()
+        return surfacesOf(building.model, shapes(building.model)) { tex, pal -> buildingImage(key, building, tex, pal) }
     }
 
     private fun tileset(index: Int): Nsbtx? = tilesets.getOrPut(index) { mapTextures?.files?.getOrNull(index)?.let { (Nsbtx.parse(it) as? FoxResult.Ok)?.value } }
@@ -312,11 +534,10 @@ class MapScenes(private val project: RomProject) {
         if (building.set != null && building.set.textureIndex(texture) >= 0) image(building.set, "s${key.set}", texture, palette)
         else image(building.own, "b${key.outdoor}${key.id}", texture, palette)
 
-    private fun surfacesOf(model: Nsbmd, image: (texture: String, palette: String?) -> RgbaImage?): List<Surface> {
+    private fun surfacesOf(model: Nsbmd, shapes: List<Nsbmd.Shape>, image: (texture: String, palette: String?) -> RgbaImage?): List<Surface> {
         val out = ArrayList<Surface>()
-        for (shape in model.shapes) {
+        for ((number, shape) in shapes.withIndex()) {
             val material = model.materials.getOrNull(shape.material) ?: continue
-            if (material.alpha == 0 || material.textureName == "wind") continue
             val picture = if (material.textureName == null) BLANK else image(material.textureName, material.paletteName) ?: continue
             val v = shape.triangles
             val vertices = FloatArray(v.size)
@@ -328,14 +549,14 @@ class MapScenes(private val project: RomProject) {
                 vertices[i * 5 + 4] = v[i * 5 + 4] / picture.height
             }
             val raw = Mesh3d(picture, vertices, material.repeatS, material.repeatT, material.flipS, material.flipT, shading = Shading(shape.colors, shape.normals, material, null, false), opacity = material.alpha / 31f)
-            out += Surface(shape.material, material, raw, raw.textured(picture, material.textureMatrix))
+            out += Surface(number, shape.material, material, raw, raw.textured(picture, material.textureMatrix))
         }
         return out
     }
 
-    private fun draw(map: Int, ppt: Int): RgbaImage? {
+    private fun draw(map: Int, ppt: Int, time: Int): RgbaImage? {
         // A list of all maps draws each of them once: their terrain is not kept for that.
-        val meshes = (passingTerrain(map) ?: return null) + buildingsOf(map, maps[map].buildings)
+        val meshes = (passingTerrain(map, time)?.map { it.still } ?: return null) + buildingsOf(map, maps[map].buildings, time)
         val canvas = Canvas(MapFile.SIZE * ppt)
         for (mesh in meshes) if (mesh.opacity == 1f) canvas.draw(mesh, ppt)
         canvas.translucent = true
@@ -356,6 +577,16 @@ class MapScenes(private val project: RomProject) {
 
         /** How many tiles one step of a matrix altitude is: the game shifts it left by 15, which is 8 units of 16 per tile. */
         private const val ALTITUDE_STEP = 0.5f
+
+        /** From the middle of a cell to everything on it. */
+        private const val CELL_RADIUS = 30.0
+
+        /** How many maps of a matrix are kept and shown in full. */
+        private const val NEAR_CELLS = 24
+
+        /** A map far away has this many pixels per tile, and a height every so many tiles. */
+        private const val FAR_PIXELS = 2
+        private const val FAR_SQUARE = 4
 
         /** The picture of a material without a texture, which shows the colours of the corners. */
         private val BLANK = RgbaImage(1, 1, intArrayOf(0xFFFFFFFF.toInt()))

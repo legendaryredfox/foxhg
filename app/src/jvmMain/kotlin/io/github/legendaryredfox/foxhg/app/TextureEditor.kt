@@ -81,6 +81,10 @@ class TextureEditorModel(project: RomProject, private val onChanged: () -> Unit 
     private var pickedKeep: Boolean? by mutableStateOf(null)
     private var version by mutableIntStateOf(0)
 
+    /** The ground textures that change by themselves, which are files of another kind; [onGround] when they are shown. */
+    val ground: GroundPicturesModel? = files(TextureArchive.TILESETS)?.let { GroundPicturesModel(project, it, { i -> "%03d  %s".format(i, nameOfSet(placesOf.getValue(TextureArchive.TILESETS), i)) }, onChanged) }
+    var onGround by mutableStateOf(false)
+
     private fun files(archive: TextureArchive): TextureFiles? = (loaded.getValue(archive) as? FoxResult.Ok)?.value
 
     private val current: TextureFiles? get() { version; return files(archive) }
@@ -89,7 +93,9 @@ class TextureEditorModel(project: RomProject, private val onChanged: () -> Unit 
     /** The textures of the file; null when it has none. A new object after each change. */
     val textures: Nsbtx? get() = current?.textures(file)
 
-    fun label(index: Int): String = "%03d  %s".format(index, places.getOrNull(index)?.takeIf { it.isNotEmpty() }?.let { summarize(it, 2) } ?: tr(Res.string.texture_set_x, index))
+    fun label(index: Int): String = "%03d  %s".format(index, nameOfSet(places, index))
+
+    private fun nameOfSet(places: List<List<String>>, index: Int): String = places.getOrNull(index)?.takeIf { it.isNotEmpty() }?.let { summarize(it, 2) } ?: tr(Res.string.texture_set_x, index)
 
     /** Where the file is used, for its header. */
     val usedBy: String
@@ -103,6 +109,7 @@ class TextureEditorModel(project: RomProject, private val onChanged: () -> Unit 
     fun isEdited(index: Int): Boolean = current?.isEdited(index) == true
 
     fun show(archive: TextureArchive) {
+        onGround = false
         if (archive == this.archive) return
         this.archive = archive
         search = ""
@@ -122,9 +129,14 @@ class TextureEditorModel(project: RomProject, private val onChanged: () -> Unit 
     }
 
     /** The archive and the file as one number, to come back to them. */
-    val place: Int get() = archive.ordinal * PLACE + file
+    val place: Int get() = if (onGround) GROUND * PLACE + (ground?.texture ?: 0) else archive.ordinal * PLACE + file
 
     fun restore(place: Int) {
+        if (place / PLACE == GROUND) {
+            onGround = true
+            ground?.select(place % PLACE)
+            return
+        }
         show(TextureArchive.entries.getOrNull(place / PLACE) ?: return)
         selectFile(place % PLACE)
     }
@@ -146,28 +158,16 @@ class TextureEditorModel(project: RomProject, private val onChanged: () -> Unit 
 
     /** Writes the texture as a PNG; returns the problem, or null. */
     fun export(target: Path): String? {
-        val picture = picture(texture) ?: return tr(Res.string.texture_none)
-        return try {
-            Files.newOutputStream(target).use { ImageIO.write(picture.toBufferedImage(), "png", it) }
-            null
-        } catch (e: IOException) {
-            tr(Res.string.app_cannot_write_x_x, target, e.message)
-        }
+        return writePng(picture(texture) ?: return tr(Res.string.texture_none), target)
     }
 
     /** Replaces the texture with the picture at [source]; what was done, or an error the app shows. */
     fun replace(source: Path): FoxResult<String> {
         val info = textures?.info(texture) ?: return FoxResult.Err(tr(Res.string.texture_none))
-        val picture = try {
-            Files.newInputStream(source).use { ImageIO.read(it) }
-        } catch (e: IOException) {
-            return FoxResult.Err(tr(Res.string.overlay_cannot_read_x_x, source, e.message))
-        } ?: return FoxResult.Err(tr(Res.string.banner_x_is_not_a_picture, source))
-        // The size is checked before the pixels are read, so a huge picture is refused at once.
-        if (picture.width != info.width || picture.height != info.height) {
-            return FoxResult.Err(foxErr(FoxErrorCode.TEXTURE_SIZE, info.width, info.height, picture.width, picture.height).text())
+        val image = when (val r = readPng(source, info.width, info.height)) {
+            is FoxResult.Ok -> r.value
+            is FoxResult.Err -> return r
         }
-        val image = RgbaImage(picture.width, picture.height, picture.getRGB(0, 0, picture.width, picture.height, null, 0, picture.width))
         return when (val r = current!!.replace(file, texture, palette, image, keepPalette)) {
             is FoxResult.Err -> FoxResult.Err(r.text())
             is FoxResult.Ok -> {
@@ -193,17 +193,67 @@ class TextureEditorModel(project: RomProject, private val onChanged: () -> Unit 
 
     private companion object {
         const val PLACE = 10_000
+        const val GROUND = 9
     }
 }
 
+/** Writes [picture] to [target]; returns the problem, or null. */
+internal fun writePng(picture: RgbaImage, target: Path): String? = try {
+    Files.newOutputStream(target).use { ImageIO.write(picture.toBufferedImage(), "png", it) }
+    null
+} catch (e: IOException) {
+    tr(Res.string.app_cannot_write_x_x, target, e.message)
+}
+
+/** The picture at [source], which has to be [width] x [height] pixels. */
+internal fun readPng(source: Path, width: Int, height: Int): FoxResult<RgbaImage> {
+    val picture = try {
+        Files.newInputStream(source).use { ImageIO.read(it) }
+    } catch (e: IOException) {
+        return FoxResult.Err(tr(Res.string.overlay_cannot_read_x_x, source, e.message))
+    } ?: return FoxResult.Err(tr(Res.string.banner_x_is_not_a_picture, source))
+    // The size is checked before the pixels are read, so a huge picture is refused at once.
+    if (picture.width != width || picture.height != height) return FoxResult.Err(foxErr(FoxErrorCode.TEXTURE_SIZE, width, height, picture.width, picture.height).text())
+    return FoxResult.Ok(RgbaImage(width, height, picture.getRGB(0, 0, width, height, null, 0, width)))
+}
+
+/** The buttons that save a texture as a PNG and put another picture in its place. */
+@Composable
+internal fun PngButtons(export: (Path) -> String?, replace: (Path) -> FoxResult<String>, appModel: AppModel) {
+    OutlinedButton(onClick = {
+        pickFile(tr(Res.string.texture_export), FileDialog.SAVE, ".png")?.let { target ->
+            export(target)?.let { appModel.error = it } ?: run { appModel.error = null; appModel.status = tr(Res.string.texture_exported_to_x, target) }
+        }
+    }, modifier = Modifier.testTag("export-texture")) { Text(stringResource(Res.string.texture_export)) }
+    OutlinedButton(onClick = {
+        pickFile(tr(Res.string.texture_replace), FileDialog.LOAD, ".png")?.let { source ->
+            when (val r = replace(source)) {
+                is FoxResult.Ok -> { appModel.error = null; appModel.status = r.value }
+                is FoxResult.Err -> appModel.error = r.message
+            }
+        }
+    }, modifier = Modifier.testTag("replace-texture")) { Text(stringResource(Res.string.texture_replace)) }
+}
+
 /** The textures of the map tilesets and of the buildings: see them, save one as a PNG and put another picture in its place. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TextureEditor(model: TextureEditorModel, appModel: AppModel, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxSize()) {
         Column(Modifier.width(272.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ToggleChip(stringResource(Res.string.texture_tilesets), model.archive == TextureArchive.TILESETS, { model.show(TextureArchive.TILESETS) }, tag = "Map tilesets")
-                ToggleChip(stringResource(Res.string.texture_buildings), model.archive == TextureArchive.BUILDINGS, { model.show(TextureArchive.BUILDINGS) }, tag = "Building models")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                ToggleChip(stringResource(Res.string.texture_tilesets), !model.onGround && model.archive == TextureArchive.TILESETS, { model.show(TextureArchive.TILESETS) }, tag = "Map tilesets")
+                ToggleChip(stringResource(Res.string.texture_buildings), !model.onGround && model.archive == TextureArchive.BUILDINGS, { model.show(TextureArchive.BUILDINGS) }, tag = "Building models")
+                ToggleChip(stringResource(Res.string.ground_pictures), model.onGround, { model.onGround = true }, tag = "Animated ground")
+            }
+            val ground = model.ground
+            if (model.onGround && ground != null) {
+                ground.loadError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                ListPane(
+                    rows = ground.names.indices.filter { ground.names[it].contains(model.search.trim(), ignoreCase = true) }, selected = ground.texture, search = model.search, onSearch = { model.search = it },
+                    placeholder = stringResource(Res.string.egg_move_search), label = { ground.names[it] }, onSelect = ground::select, isEdited = ground::isEdited,
+                )
+                return@Column
             }
             model.loadError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             ListPane(
@@ -212,6 +262,11 @@ fun TextureEditor(model: TextureEditorModel, appModel: AppModel, modifier: Modif
             )
         }
         DetailPane {
+            val ground = model.ground
+            if (model.onGround && ground != null) {
+                GroundPicturesDetail(ground, appModel)
+                return@DetailPane
+            }
             EditorHeader(model.file.toString(), nameOf(model.label(model.file)), trailing = { if (model.isEdited(model.file)) Chip(stringResource(Res.string.map_edited), emphasis = true) })
             Text(model.usedBy, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val textures = model.textures
@@ -248,19 +303,7 @@ private fun SelectedTexture(model: TextureEditorModel, textures: Nsbtx, appModel
                 val together = textures.sharedWith(model.texture)
                 if (together.isNotEmpty()) Text(stringResource(Res.string.texture_data_shared_x, summarize(together.map(textures.names::get), 6)), style = small)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = {
-                        pickFile(tr(Res.string.texture_export), FileDialog.SAVE, ".png")?.let { target ->
-                            model.export(target)?.let { appModel.error = it } ?: run { appModel.error = null; appModel.status = tr(Res.string.texture_exported_to_x, target) }
-                        }
-                    }, modifier = Modifier.testTag("export-texture")) { Text(stringResource(Res.string.texture_export)) }
-                    OutlinedButton(onClick = {
-                        pickFile(tr(Res.string.texture_replace), FileDialog.LOAD, ".png")?.let { source ->
-                            when (val r = model.replace(source)) {
-                                is FoxResult.Ok -> { appModel.error = null; appModel.status = r.value }
-                                is FoxResult.Err -> appModel.error = r.message
-                            }
-                        }
-                    }, modifier = Modifier.testTag("replace-texture")) { Text(stringResource(Res.string.texture_replace)) }
+                    PngButtons(model::export, model::replace, appModel)
                 }
             }
         }
@@ -290,7 +333,7 @@ private fun TextureGrid(model: TextureEditorModel, textures: Nsbtx) {
 
 /** [bitmap] in a square of [side], as large as it fits with its own proportions and hard pixels. */
 @Composable
-private fun TexturePicture(bitmap: ImageBitmap?, side: Dp, modifier: Modifier = Modifier) {
+internal fun TexturePicture(bitmap: ImageBitmap?, side: Dp, modifier: Modifier = Modifier) {
     Canvas(modifier.size(side).border(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
         if (bitmap == null) return@Canvas
         val scale = minOf(size.width / bitmap.width, size.height / bitmap.height)

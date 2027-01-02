@@ -33,6 +33,8 @@ import io.github.legendaryredfox.foxhg.core.data.map.Building
 import io.github.legendaryredfox.foxhg.core.graphics.BuildingTiles
 import io.github.legendaryredfox.foxhg.core.graphics.Camera3d
 import io.github.legendaryredfox.foxhg.core.graphics.GlbWriter
+import io.github.legendaryredfox.foxhg.core.graphics.MapAnimations
+import io.github.legendaryredfox.foxhg.core.graphics.MovingMesh
 import io.github.legendaryredfox.foxhg.core.graphics.RgbaImage
 import io.github.legendaryredfox.foxhg.core.graphics.Rasterizer3d
 import io.github.legendaryredfox.foxhg.core.graphics.Render3d
@@ -40,6 +42,7 @@ import io.github.legendaryredfox.foxhg.core.graphics.MapScenes
 import io.github.legendaryredfox.foxhg.core.project.RomProject
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
+import kotlin.time.TimeSource
 import javax.imageio.ImageIO
 
 /**
@@ -57,6 +60,11 @@ class MapPictures(project: RomProject) {
     var version: Int by mutableIntStateOf(0)
         private set
     private val lock = Any()
+
+    private companion object {
+        /** How long [matrix3d] makes new maps before it shows something. */
+        const val STEP_MILLIS = 80
+    }
     private val cache = HashMap<Any, ImageBitmap>()
 
     /** Map file [index] was edited: its pictures, and every matrix picture that may hold it, are made again the next time they are asked for. */
@@ -104,8 +112,10 @@ class MapPictures(project: RomProject) {
     }
 
     /** The matrix as rendered scenes, 2 pixels per tile; slow for a big matrix (all of the overworld takes seconds), so call it off the UI thread. */
-    fun sceneOfMatrix(matrix: GameMatrix, onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }): ImageBitmap = synchronized(lock) {
-        cache.getOrPut(Pair(matrix, "scenes")) {
+    fun sceneOfMatrix(matrix: GameMatrix, onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }): ImageBitmap {
+        val key = Pair(matrix, "scenes")
+        // one map at a time, so other pictures do not have to wait for all of them
+        return synchronized(lock) { cache[key] } ?: run {
             val tile = MapFile.SIZE * 2
             val argb = IntArray(matrix.width * tile * matrix.height * tile)
             val stride = matrix.width * tile
@@ -113,36 +123,59 @@ class MapPictures(project: RomProject) {
             for (cy in 0 until matrix.height) for (cx in 0 until matrix.width) {
                 onProgress(cy * matrix.width + cx, total)
                 val map = matrix.map(cx, cy).takeIf { it != GameMatrix.EMPTY } ?: continue
-                val picture = scenes.render(map, 2) ?: continue
+                val picture = synchronized(lock) { scenes.render(map, 2) } ?: continue
                 for (y in 0 until tile) picture.argb.copyInto(argb, (cy * tile + y) * stride + cx * tile, y * tile, (y + 1) * tile)
             }
-            toBitmap(stride, matrix.height * tile, argb)
+            toBitmap(stride, matrix.height * tile, argb).also { synchronized(lock) { cache[key] = it } }
         }
     }
 
-    /** The scene of map file [index] from [camera] as a bitmap with a sky behind it; null when the map has no scene. [tick] is that of [MapScenes.scene]. Rendering takes tens of milliseconds, so call it off the UI thread. */
-    fun render3d(index: Int, camera: Camera3d, width: Int, height: Int, buildings: List<Building>, highlight: Int, time: Int = MapScenes.NOON, tick: Int? = null): Render3dBitmap? {
+    /** The scene of map file [index] from [camera] as a bitmap with a sky behind it; null when the map has no scene. [tick] and [started] are those of [MapScenes.scene]. Rendering takes tens of milliseconds, so call it off the UI thread. */
+    fun render3d(index: Int, camera: Camera3d, width: Int, height: Int, buildings: List<Building>, highlight: Int, time: Int = MapScenes.NOON, tick: Int? = null, started: Map<Int, List<MapAnimations.Started>> = emptyMap()): Render3dBitmap? {
         // only the scene needs the lock: a moving view would keep the other pictures waiting
-        val scene = synchronized(lock) { scenes.scene(index, buildings, time, tick) } ?: return null
-        val picture = Rasterizer3d.render(scene, camera, width, height, highlight)
+        val scene = synchronized(lock) { scenes.scene(index, buildings, time, tick, started) } ?: return null
+        return underSky(Rasterizer3d.render(scene, camera, width, height, highlight))
+    }
+
+    private fun underSky(picture: Render3d): Render3dBitmap {
         val sky = 0xFF8EC9E8.toInt()
         val argb = picture.image.argb
-        return Render3dBitmap(toBitmap(width, height, IntArray(argb.size) { Rasterizer3d.blend(argb[it], sky) }), picture)
+        return Render3dBitmap(toBitmap(picture.image.width, picture.image.height, IntArray(argb.size) { Rasterizer3d.blend(argb[it], sky) }), picture)
     }
 
-    /** The scene of map file [index] as a `.glb` file: terrain and [buildings] as they are now, in the light of [time]; null when the map has no scene. */
-    fun glb(index: Int, buildings: List<Building>, time: Int = MapScenes.NOON): ByteArray? = synchronized(lock) { scenes.scene(index, buildings, time) }?.let { scene ->
-        GlbWriter.write(scene, { tag -> buildings.getOrNull(tag)?.let { "building ${tag + 1} (model ${it.modelId})" } ?: "terrain" }, ::png)
+    /**
+     * What [camera] sees of [matrix] (see [MapScenes.matrixView]), and whether that is all there is: it stops after some time so the view can show what
+     * there is so far, and goes on when it is asked again. The tags in the picture are `y * width + x` of the cell; [highlight] is one of them.
+     */
+    fun matrix3d(matrix: GameMatrix, camera: Camera3d, width: Int, height: Int, highlight: Int, near: Double, time: Int, tick: Int?): Pair<Render3dBitmap, Boolean> {
+        val started = TimeSource.Monotonic.markNow()
+        val view = synchronized(lock) { scenes.matrixView(matrix, camera, width.toDouble() / height, near, time, tick) { started.elapsedNow().inWholeMilliseconds < STEP_MILLIS } }
+        return underSky(Rasterizer3d.render(view.meshes, camera, width, height, highlight)) to view.complete
     }
 
-    /** Building model [modelId] of map file [index] alone as a `.glb` file, with the textures it has there; null when there is nothing to see. */
-    fun modelGlb(index: Int, modelId: Int): ByteArray? = synchronized(lock) { scenes.modelMeshes(index, modelId)?.let { it to scenes.buildingModelName(index, modelId) } }
-        ?.let { (meshes, name) -> GlbWriter.write(meshes, { name ?: "model $modelId" }, ::png) }
+    /** Where the middle of cell ([x], [y]) is in the 3D view of [matrix]. */
+    fun placeInMatrix(matrix: GameMatrix, x: Int, y: Int): Triple<Float, Float, Float> = scenes.placeOf(matrix, x, y)
 
-    /** All maps of [matrix] with their buildings as a `.glb` file; null when none has a scene. Takes seconds for a big matrix, so call it off the UI thread. */
-    fun matrixGlb(matrix: GameMatrix): ByteArray? = synchronized(lock) { scenes.matrixScene(matrix)?.let { it to maps } }?.let { (scene, files) ->
-        GlbWriter.write(scene.meshes, { tag ->
-            val part = scene.parts[tag]
+    /** The scene of map file [index] as a `.glb` file: terrain and [buildings] as they are now, in the light of [time], and with [animations] what moves on it; null when the map has no scene. */
+    fun glb(index: Int, buildings: List<Building>, time: Int = MapScenes.NOON, animations: Boolean = false): ByteArray? = synchronized(lock) {
+        if (animations) scenes.movingScene(index, buildings, time) else scenes.scene(index, buildings, time)?.map(::MovingMesh)
+    }?.let { scene ->
+        GlbWriter.writeMoving(scene, { tag -> buildings.getOrNull(tag)?.let { "building ${tag + 1} (model ${it.modelId})" } ?: "terrain" }, ::png)
+    }
+
+    /** What building model [modelId] of map file [index] can do, with the animations the game starts for it. */
+    fun startable(index: Int, modelId: Int): MapAnimations.OfBuilding = synchronized(lock) { scenes.startable(index, modelId) }
+
+    /** Building model [modelId] of map file [index] alone as a `.glb` file, with the textures it has there and its animations; null when there is nothing to see. */
+    fun modelGlb(index: Int, modelId: Int): ByteArray? = synchronized(lock) { scenes.movingModel(index, modelId)?.let { it to scenes.buildingModelName(index, modelId) } }
+        ?.let { (meshes, name) -> GlbWriter.writeMoving(meshes, { name ?: "model $modelId" }, ::png) }
+
+    /** All maps of [matrix] with their buildings, and with [animations] what moves on them, as a `.glb` file; null when none has a scene. Takes seconds for a big matrix, so call it off the UI thread. */
+    fun matrixGlb(matrix: GameMatrix, animations: Boolean = false): ByteArray? = synchronized(lock) {
+        (if (animations) scenes.movingMatrixScene(matrix) else scenes.matrixScene(matrix)?.let { it.meshes.map(::MovingMesh) to it.parts })?.let { it to maps }
+    }?.let { (scene, files) ->
+        GlbWriter.writeMoving(scene.first, { tag ->
+            val part = scene.second[tag]
             val cell = "cell ${part.x},${part.y} map ${part.map}"
             part.building?.let { "$cell building ${it + 1} (model ${files[part.map].buildings[it].modelId})" } ?: "$cell terrain"
         }, ::png)

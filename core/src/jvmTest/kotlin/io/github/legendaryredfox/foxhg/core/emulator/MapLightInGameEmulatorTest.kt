@@ -51,7 +51,7 @@ class MapLightInGameEmulatorTest {
                     ImageIO.write(picture, "png", MartInGame.shotDir.resolve(shot).toFile())
                     return alike(game, ours.argb)
                 }
-                // the light can change in the moment between the two times; people, the windmills and the lit windows are not in our picture
+                // the light can change in the moment between the two times; people are not in our picture and the windmills stand still
                 val now = times.maxOf { same(it, "light-ours.png") }
                 val other = same((times[0] + 12 * 3600) % (24 * 3600), "light-other.png")
                 println("light at ${LocalTime.ofSecondOfDay(times[0].toLong())}: $now of the pixels as in the game, twelve hours later $other")

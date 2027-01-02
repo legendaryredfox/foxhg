@@ -6,6 +6,9 @@ package io.github.legendaryredfox.foxhg.core.graphics
  */
 data class TextureMatrix(val ss: Double, val st: Double, val s1: Double, val ts: Double, val tt: Double, val t1: Double) {
     companion object {
+        /** Leaves the texture where the corners say. */
+        val NONE = TextureMatrix(1.0, 0.0, 0.0, 0.0, 1.0, 0.0)
+
         /**
          * The matrix the game makes of a scale, a turn around the middle of the texture (its [sin] and [cos]) and a move, which counts in
          * textures: the convention of Maya, whose t points up, and the only one the models of the maps use.
