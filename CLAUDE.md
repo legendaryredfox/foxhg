@@ -2,9 +2,10 @@
 
 ## Project Overview
 
-**foxhg** is a clone of [DSPRE](https://github.com/DS-Pokemon-Rom-Editor/DSPRE) (DS Pokémon ROM Editor Reloaded)
-rebuilt as a Kotlin Multiplatform app. DSPRE is a C# WinForms app on .NET Framework 4.8 that only runs on Windows
-(or under wine). foxhg keeps the same job, editing Nintendo DS Pokémon ROMs, but runs natively on Linux, Windows and
+**foxhg** is a native editor for Pokémon games, built with Kotlin Multiplatform. It started from the job of
+[DSPRE](https://github.com/DS-Pokemon-Rom-Editor/DSPRE) (DS Pokémon ROM Editor Reloaded), but it is not only a clone of it: it is meant
+to become a broader project, so what DSPRE does is the starting point and not the limit. DSPRE is a C# WinForms app on .NET Framework 4.8 that only runs on Windows
+(or under wine). foxhg edits Nintendo DS Pokémon ROMs and saves, runs natively on Linux, Windows and
 macOS, and keeps the format code separate from the UI so it can be tested without a window.
 
 Current focus: **Pokémon HeartGold (English)**. SoulSilver comes for free where the layout is identical. The long-term
