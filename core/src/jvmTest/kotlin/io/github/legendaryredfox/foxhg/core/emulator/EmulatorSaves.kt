@@ -1,5 +1,6 @@
 package io.github.legendaryredfox.foxhg.core.emulator
 
+import io.github.legendaryredfox.foxhg.core.TestRoms
 import io.github.legendaryredfox.foxhg.core.emulator.EmulatorSupport.romPath
 import java.nio.file.Files
 import java.nio.file.Path
@@ -10,7 +11,7 @@ import java.nio.file.Path
  * the name the core looks for (`<rom name>.dsv`, DeSmuME's save: 512 KB and a footer).
  */
 object EmulatorSaves {
-    val dir: Path = Path.of("build", "emulator-saves")
+    val dir: Path = Path.of("build", if (TestRoms.isSoulSilver) "emulator-saves-soulsilver" else "emulator-saves")
 
     /** Playing from the title screen to a saved game in the mart: the info screens, the Professor's speech (mashing A), the clerk's menu, the start menu and Save. */
     const val MAKE_SAVE_SCRIPT =

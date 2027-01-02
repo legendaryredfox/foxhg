@@ -3,6 +3,7 @@ package io.github.legendaryredfox.foxhg.core.data.encounter
 import io.github.legendaryredfox.foxhg.core.FoxResult
 import io.github.legendaryredfox.foxhg.core.data.NarcRecords
 import io.github.legendaryredfox.foxhg.core.data.RecordSpec
+import io.github.legendaryredfox.foxhg.core.nds.Game
 import io.github.legendaryredfox.foxhg.core.project.RomProject
 import io.github.legendaryredfox.foxhg.core.putU16
 import io.github.legendaryredfox.foxhg.core.u16
@@ -91,6 +92,12 @@ data class EncounterData(
 
         val HEARTGOLD = RecordSpec({ it.encountersHeartgold }, ::parse, EncounterData::toBytes)
         val SOULSILVER = RecordSpec({ it.encountersSoulsilver }, ::parse, EncounterData::toBytes)
+
+        /** The table [game] reads: SoulSilver its own, any other game HeartGold's. */
+        fun specOf(game: Game): RecordSpec<EncounterData> = if (game == Game.SOULSILVER_EN) SOULSILVER else HEARTGOLD
+
+        /** The table the game of [project] reads. */
+        fun load(project: RomProject): FoxResult<NarcRecords<EncounterData>> = NarcRecords.load(project, specOf(project.rom.header.game))
 
         fun loadHeartGold(project: RomProject): FoxResult<NarcRecords<EncounterData>> = NarcRecords.load(project, HEARTGOLD)
         fun loadSoulSilver(project: RomProject): FoxResult<NarcRecords<EncounterData>> = NarcRecords.load(project, SOULSILVER)

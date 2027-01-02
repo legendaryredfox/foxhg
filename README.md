@@ -31,7 +31,7 @@ aplicativo C# WinForms que só roda no Windows (ou no Wine). O **foxhg** faz o m
 com Compose Multiplatform, e por isso roda nativamente em qualquer sistema. O código dos formatos fica em uma biblioteca sem interface
 (`core`) e é testado contra uma ROM real, byte a byte.
 
-**Alvo atual: Pokémon HeartGold (inglês).** O SoulSilver (inglês) também abre onde o layout é idêntico. O objetivo é cobrir todos os jogos
+**Alvo atual: Pokémon HeartGold e SoulSilver (inglês).** Os dois têm o mesmo layout e são testados. O objetivo é cobrir todos os jogos
 Pokémon de Nintendo DS e todos os idiomas (Platinum, Diamond, Pearl, outros idiomas de HeartGold e SoulSilver, depois Black, White, Black 2
 e White 2), e então Game Boy e Game Boy Advance, mas nada disso é suportado ainda: o HeartGold vem primeiro.
 
@@ -60,10 +60,10 @@ O idioma padrão da interface do aplicativo é o português do Brasil. Também h
 
 | Área | Editores |
 |------|----------|
-| **Pokémon** | Dados pessoais (stats base, EVs dados, tipos, habilidades, taxa de captura, crescimento, grupos de ovo, itens segurados selvagens, compatibilidade com TM/HM), Learnsets, Evoluções, Golpes de ovo, Iniciais (espécie, nível, item segurado; o rival e o professor acompanham), Trocas no jogo |
+| **Pokémon** | Dados pessoais (stats base, EVs dados, tipos, habilidades, taxa de captura, crescimento, grupos de ovo, itens segurados selvagens, compatibilidade com TM/HM), Learnsets, Evoluções, Golpes de ovo, Iniciais (espécie, nível, item segurado; o rival e o professor acompanham), Trocas no jogo, Pokémon fixos dos scripts e errantes (com o que só existe no HeartGold ou no SoulSilver marcado) |
 | **Golpes e itens** | Golpes (dados de batalha, flags, alcance, dados de concurso), Itens (importação e exportação CSV para ambos), Itens escondidos, TMs e HMs |
 | **Treinadores** | Treinadores (cabeçalho, time com itens segurados e golpes personalizados, itens de batalha, *trocar uma espécie em todos os times*), Classes de treinador (gênero, prêmio em dinheiro) |
-| **Mundo** | Encontros selvagens (taxas, grama por hora do dia, slots de água e pesca, enxames, slots de rádio, cópia do SoulSilver), Rock Smash (chance de drop e tabelas de itens), Headbutt (tabelas e tiles de árvores), Bug Contest (os quatro conjuntos diários), Cabeçalhos de mapa (todos os campos), Matrizes, Mapas, Eventos |
+| **Mundo** | Encontros selvagens (taxas, grama por hora do dia, slots de água e pesca, enxames, slots de rádio, cópia da outra versão), Rock Smash (chance de drop e tabelas de itens), Headbutt (tabelas e tiles de árvores), Bug Contest (os quatro conjuntos diários), Cabeçalhos de mapa (todos os campos), Matrizes, Mapas, Eventos |
 | **Scripts e texto** | Scripts (uma linguagem de texto com destaque de sintaxe, nomes de flags, variáveis e mensagens, level scripts), Arquivos de texto (todos os bancos de mensagens, busca em todas as mensagens, nomes dos bancos quando conhecidos) |
 | **Áudio** | Navegador de sons (sequências SDAT) com player de sequências embutido |
 | **Ferramentas** | Arquivos: árvore somente leitura da ROM com tamanhos, offsets, dump hexadecimal e exportação |
@@ -195,6 +195,7 @@ foxhg/
 
 - Os testes de formatos rodam contra `roms/heartgold.nds` (um link simbólico que você cria; fica fora do git). Sem a ROM eles **são pulados com um aviso**,
   então um clone novo e a CI ainda compilam. `FOXHG_REQUIRE_ROM=1` faz a falta da ROM falhar em vez de pular.
+- Com `roms/soulsilver-IPGE.nds` (ou `FOXHG_ROM_IPGE`) o `build` roda também `soulSilverTest` e `soulSilverEmulatorTest`, os mesmos testes no SoulSilver.
 - Os testes de interface usam o Compose UI test contra o conteúdo real da janela e a ROM real, acionando os widgets (cliques, digitação, arrastos). Rode-os com um
   display: `env -u XDG_CURRENT_DESKTOP -u DESKTOP_SESSION -u GNOME_DESKTOP_SESSION_ID xvfb-run -a ./gradlew build`.
 - `scripts/live-click-test.sh` roda o aplicativo real no xvfb e o aciona com eventos reais de mouse e teclado do X.
@@ -220,7 +221,7 @@ próprio jogo. O que se sabe que não está pronto ou não foi conferido está m
 - A edição de mapas em 3D é feita por etapas: o visualizador, a edição de construções e a da superfície de caminhada funcionam;
   a escrita de modelos novos ainda falta.
 - A reprodução de sons foi conferida quanto a duração e volume, ainda não de ouvido; alguns recursos do SDAT (streams, portamento, sweeps) são ignorados.
-- Ainda não: extras de encontros exclusivos do SoulSilver, troca do ARM7, outros jogos Pokémon.
+- Ainda não: troca do ARM7, outros jogos Pokémon.
 
 Especificação: [`docs/spec.md`](docs/spec.md) · Plano e situação: [`docs/plan.md`](docs/plan.md)
 
@@ -287,7 +288,7 @@ app that only runs on Windows (or under Wine). **foxhg** has the same job, rebui
 Compose Multiplatform, so it runs natively everywhere. The format code lives in a UI-free library (`core`) and is tested against a real
 ROM, byte for byte.
 
-**Current target: Pokémon HeartGold (English).** SoulSilver (English) opens too where the layout is identical. The goal is every
+**Current target: Pokémon HeartGold and SoulSilver (English).** Both have the same layout and are tested. The goal is every
 Nintendo DS Pokémon game and language (Platinum, Diamond, Pearl, other HeartGold and SoulSilver languages, later Black, White, Black 2
 and White 2), then Game Boy and Game Boy Advance, but none of those is supported yet: HeartGold comes first.
 
@@ -313,10 +314,10 @@ and White 2), then Game Boy and Game Boy Advance, but none of those is supported
 
 | Area | Editors |
 |------|---------|
-| **Pokémon** | Personal data (base stats, EV yield, types, abilities, catch rate, growth, egg groups, wild held items, TM/HM compatibility), Learnsets, Evolutions, Egg moves, Starters (species, level, held item; the rival and the professor follow), In-game trades |
+| **Pokémon** | Personal data (base stats, EV yield, types, abilities, catch rate, growth, egg groups, wild held items, TM/HM compatibility), Learnsets, Evolutions, Egg moves, Starters (species, level, held item; the rival and the professor follow), In-game trades, the scripts' fixed Pokémon and the roamers (what only HeartGold or only SoulSilver has is marked) |
 | **Moves and items** | Moves (battle data, flags, range, contest data), Items (CSV import and export for both), Hidden items, TMs and HMs |
 | **Trainers** | Trainers (header, party with held items and custom moves, battle items, *replace a species in every party*), Trainer classes (gender, prize money) |
-| **World** | Wild encounters (rates, grass by time of day, water and fishing slots, swarms, radio slots, copy from SoulSilver), Rock Smash (drop chance and item tables), Headbutt (tables and tree tiles), Bug Contest (the four daily sets), Map headers (every field), Matrices, Maps, Events |
+| **World** | Wild encounters (rates, grass by time of day, water and fishing slots, swarms, radio slots, copy from the other version), Rock Smash (drop chance and item tables), Headbutt (tables and tree tiles), Bug Contest (the four daily sets), Map headers (every field), Matrices, Maps, Events |
 | **Scripts and text** | Scripts (a text language with syntax highlighting, flag, variable and message names, level scripts), Text archives (every message bank, search across all messages, bank names where known) |
 | **Audio** | Sounds browser (SDAT sequences) with a built-in sequence player |
 | **Tools** | Files: a read-only tree of the ROM with sizes, offsets, a hex dump and export |
@@ -449,6 +450,7 @@ foxhg/
 
 - Format tests run against `roms/heartgold.nds` (a symlink you create; gitignored). Without the ROM they **skip with a notice**, so a fresh
   clone and CI still build. `FOXHG_REQUIRE_ROM=1` makes a missing ROM fail instead.
+- With `roms/soulsilver-IPGE.nds` (or `FOXHG_ROM_IPGE`) the `build` also runs `soulSilverTest` and `soulSilverEmulatorTest`, the same tests on SoulSilver.
 - UI tests use Compose UI test against the real window content and the real ROM, driving the widgets (clicks, typing, drags). Run them under a
   display: `env -u XDG_CURRENT_DESKTOP -u DESKTOP_SESSION -u GNOME_DESKTOP_SESSION_ID xvfb-run -a ./gradlew build`.
 - `scripts/live-click-test.sh` runs the real app under xvfb and drives it with real X mouse and keyboard events.
@@ -473,7 +475,7 @@ game itself. Things that are known not to be done or not checked are marked in [
 
 - 3D map editing is staged: the viewer, building editing and walking-surface editing work; writing new models is still to do.
 - Sound playback is checked for length and level, not yet by ear; some SDAT features (streams, portamento, sweeps) are skipped.
-- Not yet: SoulSilver-only encounter extras, replacing the ARM7, other Pokémon games.
+- Not yet: replacing the ARM7, other Pokémon games.
 
 Spec: [`docs/spec.md`](docs/spec.md) · Plan and status: [`docs/plan.md`](docs/plan.md)
 

@@ -108,18 +108,18 @@ class ListEditorsUiEndToEndTest {
         clickFirstText("Route 30", substring = true)
         onNodeWithTag("number:Walking").typeNumber(77)
         waitForIdle()
-        assertEquals(77, (EncounterData.loadHeartGold(project) as FoxResult.Ok).value.records[route30].rateWalking)
+        assertEquals(77, (EncounterData.load(project) as FoxResult.Ok).value.records[route30].rateWalking)
         onNodeWithTag("number:Walking").typeNumber(999)
         waitForIdle()
-        assertEquals(77, (EncounterData.loadHeartGold(project) as FoxResult.Ok).value.records[route30].rateWalking, "999 does not fit a rate, so nothing is written")
+        assertEquals(77, (EncounterData.load(project) as FoxResult.Ok).value.records[route30].rateWalking, "999 does not fit a rate, so nothing is written")
 
         tap(onNodeWithTag("copy-all-open"), inScrollPane = false)
         tap(onNodeWithTag("confirm"), inScrollPane = false)
         onAllNodesWithText("Copied into", substring = true).onFirst().assertIsDisplayed()
-        onNodeWithText("Every area matches SoulSilver.").assertIsDisplayed()
+        onNodeWithText("Every area matches ${EncounterEditorModel(project).otherName}.").assertIsDisplayed()
 
         buildAndReopen(model) { rebuilt ->
-            assertContentEquals(rebuilt.read("a/1/3/6"), rebuilt.read("a/0/3/7"), "HeartGold now equals the SoulSilver table")
+            assertContentEquals(rebuilt.read("a/1/3/6"), rebuilt.read("a/0/3/7"), "the game's own table now equals the other game's")
         }
     }
 
@@ -127,7 +127,7 @@ class ListEditorsUiEndToEndTest {
     fun addingAndRemovingAWildPokemonOnTheWildEncountersScreen() = withHeartGoldApp { model, project ->
         val names = project.names!!
         val route30 = EncounterEditorModel(project).let { m -> m.editor.rows().first { m.editor.label(it).contains("Route 30") } }
-        val area = { (EncounterData.loadHeartGold(project) as FoxResult.Ok).value.records[route30] }
+        val area = { (EncounterData.load(project) as FoxResult.Ok).value.records[route30] }
         val mareep = names.species.indexOf("MAREEP")
         val before = EncounterGroup.GRASS_DAY.roster(area())
         assertTrue(before.none { it.species == mareep })
@@ -155,7 +155,7 @@ class ListEditorsUiEndToEndTest {
         assertEquals(100, removed.sumOf { it.percent })
 
         buildAndReopen(model) { rebuilt ->
-            val rec = (EncounterData.loadHeartGold(rebuilt) as FoxResult.Ok).value.records[route30]
+            val rec = (EncounterData.load(rebuilt) as FoxResult.Ok).value.records[route30]
             assertTrue(EncounterGroup.GRASS_DAY.roster(rec).any { it.species == mareep })
             assertTrue(EncounterGroup.GRASS_DAY.roster(rec).none { it.species == victim })
         }

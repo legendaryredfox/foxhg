@@ -26,7 +26,7 @@ class EncounterEditorModel(project: RomProject, onChanged: () -> Unit = {}) {
 
     init {
         val isHeartGold = project.rom.header.game != Game.SOULSILVER_EN
-        ownSpec = if (isHeartGold) EncounterData.HEARTGOLD else EncounterData.SOULSILVER
+        ownSpec = EncounterData.specOf(project.rom.header.game)
         otherSpec = if (isHeartGold) EncounterData.SOULSILVER else EncounterData.HEARTGOLD
         otherName = if (isHeartGold) "SoulSilver" else "HeartGold"
     }

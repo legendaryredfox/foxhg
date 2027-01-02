@@ -182,11 +182,11 @@ class AppModel(
     }
 
     /**
-     * Writes a new save file at [path] ([NewSave]: [name], [gender] 0 boy or 1 girl, standing at [place]) and opens it. A file that is already there is kept
+     * Writes a new save file at [path] ([NewSave]: [name], [gender] 0 boy or 1 girl, standing at [place], of the game [version]) and opens it. A file that is already there is kept
      * as `<name>.bak` first.
      */
-    fun createSave(path: Path, name: String, gender: Int, place: io.github.legendaryredfox.foxhg.core.save.Location): Boolean {
-        val made = when (val r = io.github.legendaryredfox.foxhg.core.save.NewSave.create(name, gender, place)) {
+    fun createSave(path: Path, name: String, gender: Int, place: io.github.legendaryredfox.foxhg.core.save.Location, version: Int = io.github.legendaryredfox.foxhg.core.save.NewSave.HEARTGOLD): Boolean {
+        val made = when (val r = io.github.legendaryredfox.foxhg.core.save.NewSave.create(name, gender, place, version)) {
             is FoxResult.Ok -> r.value
             is FoxResult.Err -> { fail(r.text()); return false }
         }

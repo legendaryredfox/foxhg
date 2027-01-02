@@ -41,7 +41,7 @@ class EditedSurfaceInGameEmulatorTest {
             FileRomSource(rom).use { source ->
                 val project = (RomProject.open(source) as FoxResult.Ok).value
                 val (map, cell) = MapUsages(project).cellsOf(NEW_BARK).first()
-                val save = (NewSave.create("FOX", 0, Location(NEW_BARK, -1, cell.x * 32 + X, cell.y * 32 + Z, 0)) as FoxResult.Ok).value
+                val save = (NewSave.create("FOX", 0, Location(NEW_BARK, -1, cell.x * 32 + X, cell.y * 32 + Z, 0), version = EmulatorSupport.saveVersion) as FoxResult.Ok).value
                 val saves = Files.createDirectories(work.resolve("saves"))
                 Files.write(saves.resolve("surface.dsv"), save.bytes + footer)
                 Files.createDirectories(MartInGame.shotDir)

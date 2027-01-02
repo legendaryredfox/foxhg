@@ -205,7 +205,7 @@ interface GameLayout {
     /** 1976 members of 0 or 1 byte: four per species (female back, male back, female front, male front), the battle sprite height. */
     val pokemonHeights: String
 
-    /** One file per map header: the Headbutt encounters and tree coordinates of that map (4 bytes when the map has no trees). Same in HG and SS. */
+    /** One file per map header: the Headbutt encounters and tree coordinates of that map (4 bytes when the map has no trees). The same path and format in HG and SS; 33 of the files hold other data. */
     val headbutt: String
 
     /** Twelve files, one per Safari Zone area type: the Pokémon each kind of ground and water draws, and the objects the player places to change them. */

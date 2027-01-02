@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import io.github.legendaryredfox.foxhg.app.ui.Chip
 import io.github.legendaryredfox.foxhg.app.ui.NumberField
@@ -25,6 +26,7 @@ import io.github.legendaryredfox.foxhg.core.data.staticmon.StaticEncounter
 import io.github.legendaryredfox.foxhg.core.data.staticmon.StaticEncounters
 import io.github.legendaryredfox.foxhg.core.data.staticmon.StaticKind
 import io.github.legendaryredfox.foxhg.core.game.GameNames
+import io.github.legendaryredfox.foxhg.core.nds.GameVersion
 import io.github.legendaryredfox.foxhg.core.project.RomProject
 
 /** The fixed Pokémon of the game's scripts: scripted battles, gifts and eggs, each with where its script belongs, editable in place. */
@@ -63,6 +65,13 @@ class StaticEditorModel(private val project: RomProject, private val onChanged: 
     }
 }
 
+/** "HeartGold only" or "SoulSilver only" for what the scripts of just one of the games reach; nothing for what both do. */
+@Composable
+fun VersionChip(versions: Set<GameVersion>, modifier: Modifier = Modifier) {
+    val only = versions.singleOrNull() ?: return
+    Chip(stringResource(Res.string.version_x_only, if (only == GameVersion.HEARTGOLD) "HeartGold" else "SoulSilver"), modifier, emphasis = true)
+}
+
 @Composable
 fun StaticEditor(model: StaticEditorModel, modifier: Modifier = Modifier) {
     DetailPane(modifier) {
@@ -88,6 +97,7 @@ fun StaticEditor(model: StaticEditorModel, modifier: Modifier = Modifier) {
                             if (e.levelIsVariable || e.level == null) Chip(stringResource(Res.string.static_level_from_a_variable))
                             else NumberField(stringResource(Res.string.learnset_level), e.level!!, 1..100, { v -> model.change(e, e.species, v) }, Modifier.width(90.dp), tag = "Level ${e.file}:${e.index}" + if (e.levelViaVariable) ":${e.levelIndex}" else "")
                         }
+                        VersionChip(e.versions, Modifier.testTag("version:${e.file}:${e.index}:${e.levelIndex}"))
                         if (e.viaVariable) Chip(stringResource(Res.string.static_set_at_item_x_used_at_x, e.index, e.commandIndex))
                         if (e.levelViaVariable) Chip(stringResource(Res.string.static_level_set_at_item_x, e.levelIndex))
                         Text(model.where(e), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

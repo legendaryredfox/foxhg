@@ -13,13 +13,13 @@ class RealRomHeaderTest {
     private val rom: Path = TestRoms.heartGoldEnglish
 
     @Test
-    fun readsHeartGoldHeader() {
+    fun readsTheHeader() {
         if (!Files.exists(rom)) {
             println("SKIPPED: no ROM at ${rom.toAbsolutePath()} (set FOXHG_ROM or link roms/heartgold.nds)")
             return
         }
         val header = (readNdsHeader(rom) as FoxResult.Ok).value
-        assertEquals(Game.HEARTGOLD_EN, header.game, "expected a clean English HeartGold ROM")
+        assertEquals(if (TestRoms.isSoulSilver) Game.SOULSILVER_EN else Game.HEARTGOLD_EN, header.game, "expected a clean English ROM")
         assertTrue(header.fileAllocationTable.size > 0)
         assertTrue(header.arm9.offset >= header.headerSize)
     }

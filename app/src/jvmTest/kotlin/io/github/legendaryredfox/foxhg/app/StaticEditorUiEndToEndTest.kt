@@ -2,6 +2,9 @@ package io.github.legendaryredfox.foxhg.app
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -34,6 +37,9 @@ class StaticEditorUiEndToEndTest {
         fun all() = (io.github.legendaryredfox.foxhg.core.data.staticmon.StaticEncounters.find(project) as FoxResult.Ok).value
         val hooh = all().first { it.viaVariable && it.species == 250 }
         assertTrue(hooh.index != hooh.commandIndex && !hooh.speciesIsVariable)
+        for (row in all().filter { it.file == hooh.file && it.viaVariable }) {
+            onNodeWithTag("version:${row.file}:${row.index}:${row.levelIndex}").assert(hasAnyDescendant(hasText(if (row.level == 45) "HeartGold only" else "SoulSilver only")))
+        }
         val latias = all().first { it.viaVariable && it.species == 380 }
         onNodeWithTag("number:Level ${latias.file}:${latias.index}").typeNumber(44)
         waitForIdle()

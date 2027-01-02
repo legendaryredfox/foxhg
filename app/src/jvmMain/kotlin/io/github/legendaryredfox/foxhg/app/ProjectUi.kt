@@ -41,7 +41,9 @@ import io.github.legendaryredfox.foxhg.app.ui.FieldFlow
 import io.github.legendaryredfox.foxhg.app.ui.Fox
 import io.github.legendaryredfox.foxhg.app.ui.NumberField
 import io.github.legendaryredfox.foxhg.app.ui.PickerField
+import io.github.legendaryredfox.foxhg.core.nds.Game
 import io.github.legendaryredfox.foxhg.core.save.Location
+import io.github.legendaryredfox.foxhg.core.save.NewSave
 import io.github.legendaryredfox.foxhg.core.save.PlayerData
 import java.nio.file.Files
 import java.nio.file.Path
@@ -326,6 +328,7 @@ private fun Modifier.height34(): Modifier = this.then(Modifier.height(Fox.fieldH
 private fun NewSaveDialog(model: AppModel) {
     var name by remember { mutableStateOf("FOX") }
     var gender by remember { mutableStateOf(0) }
+    var version by remember { mutableStateOf(if (model.project?.rom?.header?.game == Game.SOULSILVER_EN) NewSave.SOULSILVER else NewSave.HEARTGOLD) }
     var map by remember { mutableStateOf(PRESETS[0].place.map) }
     var x by remember { mutableStateOf(PRESETS[0].place.x) }
     var y by remember { mutableStateOf(PRESETS[0].place.y) }
@@ -346,7 +349,10 @@ private fun NewSaveDialog(model: AppModel) {
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 LabeledText(stringResource(Res.string.new_save_name, PlayerData.MAX_NAME), name, tag = "Name (up to ${PlayerData.MAX_NAME} characters)") { name = it }
-                PickerField(stringResource(Res.string.new_save_gender), gender, playerGenderNames(), { gender = it }, Modifier.width(140.dp), tag = "Gender")
+                FieldFlow {
+                    PickerField(stringResource(Res.string.new_save_game), version - NewSave.HEARTGOLD, listOf("HeartGold", "SoulSilver"), { version = NewSave.HEARTGOLD + it }, Modifier.width(160.dp), tag = "Game")
+                    PickerField(stringResource(Res.string.new_save_gender), gender, playerGenderNames(), { gender = it }, Modifier.width(140.dp), tag = "Gender")
+                }
                 FieldFlow {
                     NumberField(stringResource(Res.string.new_save_map), map, 0..65535, { map = it }, Modifier.width(100.dp), tag = "Map")
                     NumberField(stringResource(Res.string.new_save_tile_x), x, 0..1023, { x = it }, Modifier.width(100.dp), tag = "Tile X")
@@ -364,7 +370,7 @@ private fun NewSaveDialog(model: AppModel) {
                 enabled = problem == null,
                 onClick = {
                     val target = pickFile(writeTitle, java.awt.FileDialog.SAVE, ".sav")
-                    if (target != null) { model.dialog = null; model.createSave(target, name, gender, Location(map, -1, x, y, direction)) }
+                    if (target != null) { model.dialog = null; model.createSave(target, name, gender, Location(map, -1, x, y, direction), version) }
                 },
                 modifier = Modifier.testTag("new-save-create"),
             ) { Text(stringResource(Res.string.new_save_create)) }

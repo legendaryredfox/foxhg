@@ -2,12 +2,16 @@ package io.github.legendaryredfox.foxhg.core.emulator
 
 import io.github.legendaryredfox.foxhg.core.TestRoms
 import io.github.legendaryredfox.foxhg.core.data.mart.Marts
+import io.github.legendaryredfox.foxhg.core.save.NewSave
 import java.nio.file.Files
 import java.nio.file.Path
 
 /** What the emulator tests share: the ROM, whether they can run, and a list of items read from RAM. */
 object EmulatorSupport {
     val romPath: Path = TestRoms.heartGoldEnglish
+
+    /** The game a save made for [romPath] says it is of. */
+    val saveVersion: Int get() = if (TestRoms.isSoulSilver) NewSave.SOULSILVER else NewSave.HEARTGOLD
 
     /** True when the ROM and the DeSmuME core are there; otherwise says so and the test skips. */
     fun available(): Boolean {

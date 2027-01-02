@@ -77,3 +77,20 @@ tasks.withType<Test>().configureEach {
     // tests read English texts whatever the language of the machine is (an app set to "system" follows FOXHG_LANG before the OS)
     environment("FOXHG_LANG", "en")
 }
+
+// The screens that show something of the version, on the English SoulSilver ROM. Skipped when it is not there.
+val soulSilverRom = file(System.getenv("FOXHG_ROM_IPGE") ?: rootProject.file("roms/soulsilver-IPGE.nds"))
+
+val soulSilverTest = tasks.register<Test>("soulSilverTest") {
+    description = "Runs the tests of the encounter, static Pokémon and roamer screens on SoulSilver."
+    group = "verification"
+    val jvmTest = tasks.named<Test>("jvmTest").get()
+    testClassesDirs = jvmTest.testClassesDirs
+    classpath = jvmTest.classpath
+    include("**/EncounterEditorEndToEndTest*", "**/ListEditorsUiEndToEndTest*", "**/RoamerEditorUiEndToEndTest*", "**/StaticEditorUiEndToEndTest*")
+    environment("FOXHG_ROM", soulSilverRom.path)
+    val rom = soulSilverRom
+    onlyIf("there is a SoulSilver ROM at $rom") { rom.exists() }
+}
+
+tasks.named("check") { dependsOn(soulSilverTest) }

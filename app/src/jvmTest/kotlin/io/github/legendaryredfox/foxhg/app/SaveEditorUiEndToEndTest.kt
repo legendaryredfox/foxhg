@@ -15,6 +15,7 @@ import io.github.legendaryredfox.foxhg.core.save.BlockKind
 import io.github.legendaryredfox.foxhg.core.data.NarcRecords
 import io.github.legendaryredfox.foxhg.core.data.personal.PersonalData
 import io.github.legendaryredfox.foxhg.core.save.PartyData
+import io.github.legendaryredfox.foxhg.core.save.NewSave
 import io.github.legendaryredfox.foxhg.core.save.PcStorageData
 import io.github.legendaryredfox.foxhg.core.save.PlayerData
 import io.github.legendaryredfox.foxhg.core.save.PokedexData
@@ -329,6 +330,8 @@ class SaveEditorUiEndToEndTest {
             runApp(model) {
                 tap(onNodeWithTag("new-save"), inScrollPane = false)
                 waitForIdle()
+                tap(onNodeWithTag("picker:Game"), inScrollPane = false)
+                tap(onNodeWithText("SoulSilver"), inScrollPane = false)
                 withChoosers(file = { _, _, _ -> target }) { tap(onNodeWithTag("new-save-create"), inScrollPane = false) }
                 waitForIdle()
             }
@@ -336,6 +339,7 @@ class SaveEditorUiEndToEndTest {
             assertEquals(SaveFormat.FILE_SIZE, Files.size(target).toInt())
             assertEquals(target, model.save!!.path)
             assertEquals("FOX", model.save!!.player!!.name)
+            assertEquals(NewSave.SOULSILVER, model.save!!.player!!.version)
             assertEquals(68, model.save!!.position!!.current.map)
             assertFalse(model.save!!.dirty)
             assertNull(model.dialog)

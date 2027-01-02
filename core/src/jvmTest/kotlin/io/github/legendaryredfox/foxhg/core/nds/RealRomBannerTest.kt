@@ -25,7 +25,7 @@ class RealRomBannerTest {
     fun theTitlesTheIconAndTheChecksumAreRead() = withProject { project, _ ->
         val banner = ok(project.readBanner())
         assertEquals(1, banner.version)
-        for (language in banner.languages) assertEquals("Pokémon HeartGold\nNintendo", banner.title(language))
+        for (language in banner.languages) assertEquals("Pokémon ${if (TestRoms.isSoulSilver) "SoulSilver" else "HeartGold"}\nNintendo", banner.title(language))
         val bytes = banner.toBytes()
         assertEquals(Crc16.compute(bytes, 0x20, 0x820), bytes.u16(2))
         assertTrue(banner.icon().opaqueColors in 2..15)

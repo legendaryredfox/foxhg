@@ -1,5 +1,7 @@
 package io.github.legendaryredfox.foxhg.core
 
+import java.io.RandomAccessFile
+import java.nio.file.Files
 import java.nio.file.Path
 
 /**
@@ -12,8 +14,12 @@ object TestRoms {
     private const val ROMS = "../roms"
 
     const val HEARTGOLD_ENGLISH = "IPKE"
+    const val SOULSILVER_ENGLISH = "IPGE"
 
     val heartGoldEnglish: Path get() = pathFor(HEARTGOLD_ENGLISH)
+
+    /** The game of the ROM at [heartGoldEnglish]: `FOXHG_ROM` may be the English SoulSilver, which the same tests run on (the `soulSilverTest` task). */
+    val isSoulSilver: Boolean by lazy { Files.exists(heartGoldEnglish) && RandomAccessFile(heartGoldEnglish.toFile(), "r").use { f -> f.seek(12); ByteArray(4).also(f::readFully).decodeToString() } == SOULSILVER_ENGLISH }
 
     fun pathFor(gameCode: String, env: (String) -> String? = System::getenv): Path {
         env("FOXHG_ROM_$gameCode")?.let { return Path.of(it) }

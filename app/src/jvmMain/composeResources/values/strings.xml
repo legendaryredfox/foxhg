@@ -144,6 +144,7 @@
     <string name="new_save_title">New save file</string>
     <string name="new_save_body">Writes a save that continues at the place you pick, with an empty party, bag and PC, to start the game anywhere (for example in a Poké Mart you edited). The map and tile must exist and be walkable. To play from the beginning, start a new game in the game itself.</string>
     <string name="new_save_name">Name (up to %1$d characters)</string>
+    <string name="new_save_game">Game</string>
     <string name="new_save_gender">Gender</string>
     <string name="new_save_map">Map</string>
     <string name="new_save_tile_x">Tile X</string>
@@ -262,15 +263,16 @@
     <string name="starter_what_follows">What follows</string>
     <string name="starter_a_starter_is_not_data_in_a_table_i">A starter is not data in a table: it is spread over the game's code</string>
     <string name="starter_restore_the_original_three">Restore the original three</string>
-    <string name="static_found_by_reading_every_script_a_fi">Found by reading every script: a fixed battle, a gift or an egg. When a script puts the species in a variable first (Ho-Oh and Lugia, Latias and Latios, the Game Corner prizes, the starters), each number it can use is listed, and a change edits that number; a level that a script puts in a variable first (Ho-Oh and Lugia, one for each game version) is listed the same way (the game picks one by its version: HeartGold uses 45 for Ho-Oh and 70 for Lugia, SoulSilver the other way round). A species or a level that no script sets with a number are listed but not edited here: change the script in the Scripts editor. Roaming Pokémon are in the Roamers editor and the revived fossils in the Fossils editor; neither is a script command with a species, so they are not listed here.</string>
+    <string name="static_found_by_reading_every_script_a_fi">Found by reading every script: a fixed battle, a gift or an egg. When a script puts the species in a variable first (Ho-Oh and Lugia, Latias and Latios, the Game Corner prizes, the starters), each number it can use is listed, and a change edits that number; a level that a script puts in a variable first (Ho-Oh and Lugia, one for each game version) is listed the same way (the game picks one by its version: HeartGold uses 45 for Ho-Oh and 70 for Lugia, SoulSilver the other way round). A species or a level that no script sets with a number are listed but not edited here: change the script in the Scripts editor. What only one of the two games reaches says so; the scripts are the same in both, so it can be edited in either, but shows only in that game. Roaming Pokémon are in the Roamers editor and the revived fossils in the Fossils editor; neither is a script command with a species, so they are not listed here.</string>
     <string name="static_x_in_the_scripts">%1$s in the scripts</string>
     <string name="static_species_from_a_variable">species from a variable</string>
     <string name="static_level_from_a_variable">level from a variable</string>
     <string name="static_set_at_item_x_used_at_x">set at item %1$s, used at %2$s</string>
+    <string name="version_x_only">%1$s only</string>
     <string name="static_level_set_at_item_x">level set at item %1$s</string>
     <string name="roamer_roaming_pok_mon">Roaming Pokémon</string>
     <string name="roamer_the_four_roamers">The four roamers</string>
-    <string name="roamer_a_roamer_s_route_and_the_way_it_fl">A roamer's route and the way it flees depend on its species in the code, and the scripts that hide the overworld legendaries are not changed.</string>
+    <string name="roamer_a_roamer_s_route_and_the_way_it_fl">A roamer's route and the way it flees depend on its species in the code, and the scripts that hide the overworld legendaries are not changed. In the original scripts HeartGold starts Latias and SoulSilver starts Latios.</string>
     <string name="roamer_restore_the_original_four">Restore the original four</string>
     <string name="fossil_revived_pok_mon">Revived Pokémon</string>
     <string name="fossil_the_scientist_in_the_pewter_city_m">The scientist in the Pewter City museum asks this table which Pokémon a fossil gives. The level (20) is in his script, and the items are the ones his script and the bag know.</string>

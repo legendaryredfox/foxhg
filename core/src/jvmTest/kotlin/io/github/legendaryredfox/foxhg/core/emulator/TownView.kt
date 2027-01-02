@@ -83,7 +83,7 @@ class TownView(private val name: String, private val x: Int, private val z: Int,
                     val vanilla = (RomProject.open(original) as FoxResult.Ok).value
                     val project = (RomProject.open(source) as FoxResult.Ok).value
                     val cell = MapUsages(project).cellsOf(NEW_BARK).first().second
-                    val save = (NewSave.create("FOX", 0, Location(NEW_BARK, -1, cell.x * 32 + x, cell.y * 32 + z, 0)) as FoxResult.Ok).value
+                    val save = (NewSave.create("FOX", 0, Location(NEW_BARK, -1, cell.x * 32 + x, cell.y * 32 + z, 0), version = EmulatorSupport.saveVersion) as FoxResult.Ok).value
                     val saves = Files.createDirectories(work.resolve("saves"))
                     Files.write(saves.resolve("$name.dsv"), save.bytes + footer)
                     Files.createDirectories(MartInGame.shotDir)

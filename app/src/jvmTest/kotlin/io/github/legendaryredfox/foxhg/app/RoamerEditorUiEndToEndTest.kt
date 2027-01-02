@@ -2,6 +2,9 @@ package io.github.legendaryredfox.foxhg.app
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import io.github.legendaryredfox.foxhg.core.FoxResult
 import io.github.legendaryredfox.foxhg.core.data.roamer.Roamers
@@ -16,6 +19,9 @@ class RoamerEditorUiEndToEndTest {
     fun editingTheRoamersOnTheirScreenWritesTheCode() = withHeartGoldApp { model, project ->
         val roamers = { (Roamers.load(project) as FoxResult.Ok).value }
         open("Roamers")
+        onNodeWithTag("roamer-version:2").assert(hasAnyDescendant(hasText("HeartGold only")))
+        onNodeWithTag("roamer-version:3").assert(hasAnyDescendant(hasText("SoulSilver only")))
+        onNodeWithTag("roamer-version:0").assertDoesNotExist()
         onNodeWithTag("number:Raikou level").typeNumber(55)
         waitForIdle()
         assertEquals(55, roamers().roamers[0].level)

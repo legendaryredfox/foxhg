@@ -3,7 +3,11 @@ package io.github.legendaryredfox.foxhg.core.data.roamer
 import io.github.legendaryredfox.foxhg.core.FoxErrorCode
 import io.github.legendaryredfox.foxhg.core.FoxResult
 import io.github.legendaryredfox.foxhg.core.foxErr
+import io.github.legendaryredfox.foxhg.core.nds.GameVersion
 import io.github.legendaryredfox.foxhg.core.project.RomProject
+import io.github.legendaryredfox.foxhg.core.script.ScriptEntry
+import io.github.legendaryredfox.foxhg.core.script.ScriptItem
+import io.github.legendaryredfox.foxhg.core.script.ScriptPaths
 
 /** One roaming legendary: the species and level the game gives it when `CreateRoamer` starts it. */
 data class Roamer(val species: Int, val level: Int)
@@ -47,6 +51,11 @@ data class Roamers(val roamers: List<Roamer>) {
         val LIMITS = listOf("1 to 255", "1 to 255", "a byte times a power of two (for example 380 = 95 x 4)", "1 to 493")
         val VANILLA = Roamers(listOf(Roamer(243, 40), Roamer(244, 40), Roamer(380, 35), Roamer(381, 35)))
         const val MAX_SPECIES = 493
+        private const val CREATE_ROAMER = 464
+        private const val SET_VAR = 0x29
+
+        /** The script variables with the status of each roamer (`VAR_ROAMER_RAIKOU_STATUS` and the others); 2 is beaten. */
+        private val STATUS_VARIABLES = listOf(16453L, 16454L, 16455L, 16456L)
 
         // offsets from the start of the four cases, each `movs rS, #species` (low byte first) then `movs rL, #level`
         private const val RAIKOU_SPECIES = 0
@@ -84,6 +93,31 @@ data class Roamers(val roamers: List<Roamer>) {
                     ),
                 ),
             )
+        }
+
+        /**
+         * The games whose scripts start each of the four, from every `CreateRoamer` in them: Raikou and Entei both, in vanilla Latias only HeartGold and
+         * Latios only SoulSilver. A roamer no script starts has an empty set. A `CreateRoamer` right after its status variable is set to 0 does not count:
+         * it brings back, after the Hall of Fame, a roamer that was started and beaten before (script file 825, the same code in both games).
+         */
+        fun startedIn(project: RomProject): FoxResult<List<Set<GameVersion>>> {
+            val scripts = when (val r = ScriptEntry.load(project)) {
+                is FoxResult.Ok -> r.value
+                is FoxResult.Err -> return r
+            }
+            val out = List(COUNT) { LinkedHashSet<GameVersion>() }
+            for (entry in scripts.records) {
+                val script = (entry as? ScriptEntry.Script)?.file ?: continue
+                val paths by lazy { ScriptPaths(script) }
+                script.items.forEachIndexed { i, item ->
+                    val command = (item as? ScriptItem.Instruction)?.command?.takeIf { it.id == CREATE_ROAMER } ?: return@forEachIndexed
+                    val slot = command.args.getOrNull(0)?.toInt() ?: return@forEachIndexed
+                    val before = (script.items.getOrNull(i - 1) as? ScriptItem.Instruction)?.command
+                    if (before?.id == SET_VAR && before.args == listOf(STATUS_VARIABLES.getOrNull(slot), 0L)) return@forEachIndexed
+                    out.getOrNull(slot)?.addAll(paths.versionsOf(i))
+                }
+            }
+            return FoxResult.Ok(out)
         }
 
         fun load(project: RomProject): FoxResult<Roamers> = when (val a = project.readArm9()) {

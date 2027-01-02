@@ -3,7 +3,27 @@
 Facts verified against the clean English HeartGold ROM (`roms/heartgold.nds`, game code `IPKE`) by tests in `core`.
 Add an entry here whenever a layout, offset or quirk is confirmed.
 
-**Scope of every fact below:** HeartGold, English (`IPKE`), unless the line or its heading names another game or language. Where SoulSilver (`IPGE`) was compared it says so. Nothing here is confirmed for any other language (Spanish `IPKS`/`IPGS`, French, German, Italian, Japanese, Korean) or game; those layouts are `GameLayout` subclasses that override only what differs (docs/plan.md M8 and M11), and a value in a language layout is **[UNVERIFIED]** until a real ROM of it passes the tests (`TestRoms`).
+**Scope of every fact below:** HeartGold, English (`IPKE`), unless the line or its heading names another game or language. English SoulSilver (`IPGE`) has the same layout, see the next section; its own values are given where they differ. Nothing here is confirmed for any other language (Spanish `IPKS`/`IPGS`, French, German, Italian, Japanese, Korean) or game; those layouts are `GameLayout` subclasses that override only what differs (docs/plan.md M8 and M11), and a value in a language layout is **[UNVERIFIED]** until a real ROM of it passes the tests (`TestRoms`).
+
+## SoulSilver (`IPGE`) next to HeartGold (`IPKE`), both English
+
+- The real-ROM tests run on both (`soulSilverTest` and `soulSilverEmulatorTest`; with `FOXHG_ROM` set to the SoulSilver ROM the whole suite does). Every
+  offset, table size, file path and toolbox patch of `HgssEnglishLayout` holds in both: the ARM9 has the same size (0x111EF8 as stored), there are 129 overlays
+  and the same 513 files.
+- The files that differ: `a/0/7/5` (one member), `a/1/3/3` (130 of 3962 members; probably the areas the Pokédex shows, not edited by foxhg) and `a/2/5/2`
+  (Headbutt, 33 of 540 members). Scripts, events, maps, headers, texts, trainers and both encounter tables are the same files.
+- The code that differs: a few constants in the ARM9 (the version number 7 or 8 among them) and overlays 1 (Rock Smash tables), 2, 12, 18, 25, 39, 45, 60, 62, 70, 73
+  to 76 and 112.
+- Scripts ask which game runs them with three commands in a row: `GetGameVersion var`, `CompareVarToValue var, 7` (or 8) and `GoToIf condition, label`
+  (1 equal, 5 not equal); HeartGold is 7, SoulSilver 8 (`GameVersionBranchEmulatorTest` on both). The scripts use no other form. `ScriptPaths`
+  walks a script for one game with it. Some tests are followed by a second `GoTo` that nothing runs.
+- Pokémon only one of the games gives (`StaticEncounters`, `Roamers.startedIn`): Ho-Oh level 45 and Lugia level 70 in HeartGold, 70 and 45 in SoulSilver; Latios in HeartGold and
+  Latias in SoulSilver (file 750, Pewter City); Ekans in HeartGold and Sandshrew in SoulSilver (files 906 and 910); Kyogre in HeartGold (file 134) and
+  Groudon in SoulSilver (file 133); roaming Latias in HeartGold and Latios in SoulSilver (`CreateRoamer` 2 and 3 in file 776). For Groudon and Kyogre the version test is
+  not on the way to the battle: each map's script clears the flag that hides the Pokémon in one game and sets it in the other (flags 720 and 721).
+- File 825 (after the Hall of Fame) has all four `CreateRoamer`, each right after its status variable (16453 to 16456) is set to 0 and only when it was 2: it brings back
+  a roamer that was beaten, so it does not say which game starts it.
+- A save says which game wrote it (player data, offset 0x20: 7 or 8).
 
 ## NDS container
 
@@ -153,8 +173,9 @@ Add an entry here whenever a layout, offset or quirk is confirmed.
   The item is only rolled when the wild encounter roll fails (encounter rate byte of the encounter file).
 - Overlay 1 (decompressed) holds the three item tables of 8 u16 items back to back: Ruins of Alph 0x23D04, default 0x23D14, Cliff Cave 0x23D24;
   the roll picks slot 0 to 7 with 25, 20, 10, 10, 10, 10, 10, 5 percent (Serene Grace and Super Luck shift it one slot). HeartGold values read from
-  the ROM match the wiki guide (default: Max Ether, Revive, Heart Scale, four shards, Star Piece); SoulSilver's Ruins and Cliff Cave tables hold other
-  shards and fossils. Layout from the DS Pokémon Hacking wiki's Rock Smash guide and DSPRE's `RockSmashData`; `RealRomRecordsTest`.
+  the ROM match the wiki guide (default: Max Ether, Revive, Heart Scale, four shards, Star Piece); SoulSilver's Ruins table is Blue Shard, Green
+  Shard, Dome Fossil, Max Ether, Red Shard, Yellow Shard, Old Amber, Max Revive, and its Cliff Cave table has Blue and Green Shard and Root Fossil where HeartGold has
+  Red and Yellow Shard and Claw Fossil. Layout from the DS Pokémon Hacking wiki's Rock Smash guide and DSPRE's `RockSmashData`; `RealRomRecordsTest`.
 
 ## Headbutt (`a/2/5/2`)
 
@@ -345,7 +366,7 @@ HeartGold English, confirmed on the real ROM (`RealRomTrainerMessagesTest`); lay
   so the editor never leaves a group with an empty slot: "add Pokémon" takes slots from the Pokémon with most, "remove" hands the slots to
   the others (the last Pokémon of a group cannot be removed). An all-empty group (rate 0 areas) gives every slot to the first Pokémon added.
 - A HeartGold ROM whose table was replaced by SoulSilver's boots to the vanilla intro frame. Static encounters, roamers and
-  fossils are not in these tables (scripts / overlay data) and are not handled yet.
+  fossils are not in these tables: see their own sections.
 
 ## Map headers (ARM9)
 
@@ -353,7 +374,7 @@ HeartGold English, confirmed on the real ROM (`RealRomTrainerMessagesTest`); lay
   script, text archive, day music, night music, event file (u16 each), location-name index (byte, into message bank 279),
   area properties (byte), 32 packed flag bits (weather, camera, battle background, ...). Layout from DSPRE's `HeaderHGSS`.
 - The table is in the **decompressed** ARM9. In English HeartGold header 0 is at `0xF6BE0`, as in DSPRE; there are **540** headers, 135 with encounters, all encounter ids
-  below 142. **[UNVERIFIED]** for SoulSilver (assumed to be the same `0xF6BE0`, as in DSPRE).
+  below 142. English SoulSilver has the same table at the same offset.
 - Packed fields (from DSPRE's `HeaderHGSS`, all 32+16+8 bits covered so a header round-trips exactly): coordinate word =
   4 unknown bits, world-map X (6), Y (6); area-properties byte = area icon (low 4) and Mom's-call intro (high 4); flag word
   = Kanto flag (bit 0), weather (7 bits), location type (4), camera (6), follower mode (2), battle background (5),
@@ -925,7 +946,7 @@ Flail/Reversal are 13 Battle rules: `flail-multiplier` (overlay 12 0x97A4, `MOVS
 
 - Both tables are in the decompressed overlay 101 (offsets from the wiki guide "Editing the Town Map", checked on the real ROM). Visited towns, `GearMapTownOverlay`: 27 entries of 14 bytes at 0x10274 (map header u16, gate map header u16, entry u8, visited entry u8, red X, red Y, gray X, gray Y, town size byte, gray block size byte, offset byte, padding). In the three size bytes the high nibble is Y and the low X. The red X and Y are stored one tile off (picture position X - 1, Y + 1). Entry 0 is Pallet Town (map header 0x31, red 0x20 0x0B, gray 0x00 0x14), entries 0 to 10 are Kanto towns (Indigo Plateau is 9), 11 to 22 Johto towns, then 23 Safari Zone gate, 24 Frontier access, 25 Pokéathlon gate and 26 Victory Road. Entries 9 and 21 to 26 (Indigo Plateau, Lake of Rage, Mt. Silver and the four gate entries) have visited entry 0xFF, so no gray block replaces them.
 - Selection blocks, `GearMapTownSelectionOverlay`: 100 entries of 16 bytes at 0xFC32 (map header u16, PokeGear X, PokeGear Y, size byte with Y in the high nibble, flags, text entry in text bank 273, fly spot, u32 padding, picture X, picture Y, picture width, picture height). The table ends at 0x10272 (two zero bytes follow) and the town table starts at 0x10274. Entry 28 is the Pallet Town block (map header 0x31, PokeGear 0x20, 0x0D, size 1x1, text 0x0A, fly spot 1, picture Y 0x20, 3x3). What the flags do is not documented; all bytes read and write back unchanged (`TownMapRealRomTest`).
-- Both lengths are fixed in the game code, so entries are edited, not added. SoulSilver and other languages may differ: not checked.
+- Both lengths are fixed in the game code, so entries are edited, not added. English SoulSilver has the same tables; other languages may differ: not checked.
 
 ## HP bar speed, HeartGold English
 

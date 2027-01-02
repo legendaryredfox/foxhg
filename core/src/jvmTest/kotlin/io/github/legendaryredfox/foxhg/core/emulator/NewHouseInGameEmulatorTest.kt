@@ -134,7 +134,7 @@ private object HouseInTheTown {
                 println("$shot: model ${place.building.modelId} on map ${place.map}, warp $index at $at to header $house")
             }
             val footer = (SaveFile.parse(Files.readAllBytes(EmulatorSaves.cached("cherrygrove"))) as FoxResult.Ok).value.dsvFooter!!
-            val save = (NewSave.create("FOX", 0, Location(town, -1, at.first, at.second + 2, 0)) as FoxResult.Ok).value
+            val save = (NewSave.create("FOX", 0, Location(town, -1, at.first, at.second + 2, 0), version = EmulatorSupport.saveVersion) as FoxResult.Ok).value
             val saves = work.resolve("saves")
             Files.createDirectories(saves)
             Files.write(saves.resolve("house.dsv"), save.bytes + footer)

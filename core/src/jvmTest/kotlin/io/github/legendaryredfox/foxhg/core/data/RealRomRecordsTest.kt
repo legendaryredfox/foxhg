@@ -766,8 +766,13 @@ class RealRomRecordsTest {
         val names = project.names!!.items
         fun table(t: Int) = items.tables[t].map { names[it] }
         assertEquals(listOf("Max Ether", "Revive", "Heart Scale", "Red Shard", "Blue Shard", "Green Shard", "Yellow Shard", "Star Piece"), table(RockSmashSite.DEFAULT))
-        assertEquals(listOf("Red Shard", "Yellow Shard", "Helix Fossil", "Max Ether", "Blue Shard", "Green Shard", "Old Amber", "Max Revive"), table(RockSmashSite.RUINS_OF_ALPH), "HeartGold's table")
-        assertEquals(listOf("Max Ether", "Pearl", "Big Pearl", "Red Shard", "Yellow Shard", "Claw Fossil", "Claw Fossil", "Rare Bone"), table(RockSmashSite.CLIFF_CAVE))
+        if (TestRoms.isSoulSilver) {
+            assertEquals(listOf("Blue Shard", "Green Shard", "Dome Fossil", "Max Ether", "Red Shard", "Yellow Shard", "Old Amber", "Max Revive"), table(RockSmashSite.RUINS_OF_ALPH), "SoulSilver's table")
+            assertEquals(listOf("Max Ether", "Pearl", "Big Pearl", "Blue Shard", "Green Shard", "Root Fossil", "Root Fossil", "Rare Bone"), table(RockSmashSite.CLIFF_CAVE))
+        } else {
+            assertEquals(listOf("Red Shard", "Yellow Shard", "Helix Fossil", "Max Ether", "Blue Shard", "Green Shard", "Old Amber", "Max Revive"), table(RockSmashSite.RUINS_OF_ALPH), "HeartGold's table")
+            assertEquals(listOf("Max Ether", "Pearl", "Big Pearl", "Red Shard", "Yellow Shard", "Claw Fossil", "Claw Fossil", "Rare Bone"), table(RockSmashSite.CLIFF_CAVE))
+        }
         val plain = project.readOverlay(1).ok()
         assertContentEquals(plain, items.applyTo(plain, HgssEnglishLayout))
 

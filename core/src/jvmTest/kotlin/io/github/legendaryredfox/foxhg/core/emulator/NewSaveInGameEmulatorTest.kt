@@ -16,7 +16,7 @@ class NewSaveInGameEmulatorTest {
         val work = Files.createTempDirectory("foxhg-new-save")
         try {
             val footer = (SaveFile.parse(Files.readAllBytes(EmulatorSaves.cached("cherrygrove"))) as FoxResult.Ok).value.dsvFooter!!
-            val made = (NewSave.create("FOX", 0, Location(68, -1, 3, 6, 2)) as FoxResult.Ok).value
+            val made = (NewSave.create("FOX", 0, Location(68, -1, 3, 6, 2), version = EmulatorSupport.saveVersion) as FoxResult.Ok).value
             val saves = work.resolve("saves")
             Files.createDirectories(saves)
             Files.write(saves.resolve(romPath.fileName.toString().substringBeforeLast('.') + ".dsv"), made.bytes + footer)

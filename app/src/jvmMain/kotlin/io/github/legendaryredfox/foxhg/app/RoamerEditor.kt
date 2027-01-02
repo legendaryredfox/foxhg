@@ -25,6 +25,7 @@ import io.github.legendaryredfox.foxhg.core.FoxResult
 import io.github.legendaryredfox.foxhg.core.data.roamer.Roamer
 import io.github.legendaryredfox.foxhg.core.data.roamer.Roamers
 import io.github.legendaryredfox.foxhg.core.game.GameNames
+import io.github.legendaryredfox.foxhg.core.nds.GameVersion
 import io.github.legendaryredfox.foxhg.core.project.RomProject
 
 /** The four roaming Pokémon: their species and level are in the game's code (`Save_CreateRoamerByID`), written straight into the ARM9 on each change. */
@@ -38,6 +39,9 @@ class RoamerEditorModel(private val project: RomProject, private val onChanged: 
     /** Why the last change was refused, or null. */
     var message: String? by mutableStateOf(null)
         private set
+
+    /** The games whose scripts start each roamer. */
+    val startedIn: List<Set<GameVersion>> = (Roamers.startedIn(project) as? FoxResult.Ok)?.value ?: List(Roamers.COUNT) { emptySet() }
 
     init {
         when (val loaded = Roamers.load(project)) {
@@ -85,6 +89,7 @@ fun RoamerEditor(model: RoamerEditorModel, modifier: Modifier = Modifier) {
                         PokemonFront(roamers.roamers[slot].species, 72.dp)
                         SpeciesPicker(stringResource(Res.string.roamer_x_roamer_x, Roamers.NAMES[slot], slot), roamers.roamers[slot].species, species, { v -> if (v in 1..Roamers.MAX_SPECIES) model.setSpecies(slot, v) }, Modifier.width(210.dp))
                         NumberField(stringResource(Res.string.learnset_level), roamers.roamers[slot].level, 1..100, { v -> model.setLevel(slot, v) }, Modifier.width(100.dp), tag = "${Roamers.NAMES[slot]} level")
+                        VersionChip(model.startedIn[slot], Modifier.testTag("roamer-version:$slot"))
                     }
                 }
             }

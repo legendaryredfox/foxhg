@@ -28,6 +28,29 @@ val emulatorPackage = "**/core/emulator/**"
 tasks.named<Test>("jvmTest") {
     jvmArgs("--enable-native-access=ALL-UNNAMED")
     exclude(emulatorPackage)
+    maxParallelForks = (Runtime.getRuntime().availableProcessors() / 4).coerceIn(1, 4)
+}
+
+// The English SoulSilver ROM has the layout of the HeartGold one: the same tests run on it, with FOXHG_ROM set to it. Skipped when it is not there.
+val soulSilverRom = file(System.getenv("FOXHG_ROM_IPGE") ?: rootProject.file("roms/soulsilver-IPGE.nds"))
+
+fun Test.onSoulSilver() {
+    environment("FOXHG_ROM", soulSilverRom.path)
+    val rom = soulSilverRom
+    onlyIf("there is a SoulSilver ROM at $rom") { rom.exists() }
+}
+
+val soulSilverTest = tasks.register<Test>("soulSilverTest") {
+    description = "Runs the tests that read a real ROM on SoulSilver."
+    group = "verification"
+    val jvmTest = tasks.named<Test>("jvmTest").get()
+    testClassesDirs = jvmTest.testClassesDirs
+    classpath = jvmTest.classpath
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
+    include("**/*RealRom*")
+    exclude(emulatorPackage)
+    maxParallelForks = (Runtime.getRuntime().availableProcessors() / 4).coerceIn(1, 4)
+    onSoulSilver()
 }
 
 // A libretro core keeps global state and cannot be loaded twice in one process: every emulator test class gets its own JVM.
@@ -57,4 +80,20 @@ val emulatorTest = tasks.register<Test>("emulatorTest") {
     dependsOn(emulatorSetup)
 }
 
-tasks.named("check") { dependsOn(emulatorTest) }
+val soulSilverEmulatorSetup = tasks.register<Test>("soulSilverEmulatorSetup") {
+    description = "Makes the saved games of soulSilverEmulatorTest."
+    emulatorTask("**/core/emulator/Make*SaveEmulatorTest*")
+    onSoulSilver()
+    mustRunAfter(emulatorTest)
+}
+
+val soulSilverEmulatorTest = tasks.register<Test>("soulSilverEmulatorTest") {
+    description = "Plays SoulSilver: the version its scripts see, roamers, a toolbox patch and a new save. With FOXHG_ROM set to it, emulatorTest runs all the others."
+    maxParallelForks = (Runtime.getRuntime().availableProcessors() / 4).coerceIn(1, 4)
+    emulatorTask("**/core/emulator/GameVersionBranchEmulatorTest*")
+    include("**/core/emulator/RoamersInGameEmulatorTest*", "**/core/emulator/ReusableTms*", "**/core/emulator/MapWaterInGameEmulatorTest*", "**/core/emulator/NewSaveInGameEmulatorTest*")
+    onSoulSilver()
+    dependsOn(soulSilverEmulatorSetup)
+}
+
+tasks.named("check") { dependsOn(emulatorTest, soulSilverTest, soulSilverEmulatorTest) }

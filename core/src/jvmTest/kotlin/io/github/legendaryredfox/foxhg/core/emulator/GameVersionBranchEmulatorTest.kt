@@ -1,6 +1,7 @@
 package io.github.legendaryredfox.foxhg.core.emulator
 
 import io.github.legendaryredfox.foxhg.core.FoxResult
+import io.github.legendaryredfox.foxhg.core.TestRoms
 import io.github.legendaryredfox.foxhg.core.emulator.EmulatorSupport.available
 import io.github.legendaryredfox.foxhg.core.emulator.ShinyEmulator.monsInRam
 import io.github.legendaryredfox.foxhg.core.script.ScriptEntry
@@ -14,10 +15,11 @@ import kotlin.test.assertTrue
  * `GoToIf 5, function_5` (5 is "not equal"). The clerk of Cherrygrove's Poké Mart runs the same three commands; the branch that is not taken gives a
  * Ditto of level 61 (HeartGold falls through, version 7), the one taken an Eevee of level 62. In the legendary scripts the fall-through sets the level
  * variable to 45 for Ho-Oh and 70 for Lugia, so those are the levels of HeartGold.
+ * SoulSilver takes the branch (the `soulSilverEmulatorTest` task), so the other levels are its own.
  */
 class GameVersionBranchEmulatorTest {
     @Test
-    fun heartGoldFallsThroughTheNotEqualSevenBranch() {
+    fun onlyHeartGoldFallsThroughTheNotEqualSevenBranch() {
         if (!available() || !EmulatorSaves.available("party")) return
         val work = Files.createTempDirectory("foxhg-version")
         try {
@@ -41,7 +43,8 @@ class GameVersionBranchEmulatorTest {
                 val ditto = emu.monsInRam(132).filter { it.level == 61 }
                 val eevee = emu.monsInRam(133).filter { it.level == 62 }
                 println("VERSION fall-through (Ditto 61): ${ditto.size}, taken branch (Eevee 62): ${eevee.size}")
-                assertTrue(ditto.isNotEmpty() && eevee.isEmpty(), "HeartGold is version 7: it falls through")
+                if (TestRoms.isSoulSilver) assertTrue(ditto.isEmpty() && eevee.isNotEmpty(), "SoulSilver is version 8: it takes the branch")
+                else assertTrue(ditto.isNotEmpty() && eevee.isEmpty(), "HeartGold is version 7: it falls through")
             }
         } finally {
             work.toFile().deleteRecursively()

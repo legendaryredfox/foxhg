@@ -144,6 +144,7 @@
     <string name="new_save_title">Novo arquivo de save</string>
     <string name="new_save_body">Grava um save que continua no local que você escolher, com equipe, mochila e PC vazios, para iniciar o jogo em qualquer lugar (por exemplo em uma Poké Mart que você editou). O mapa e o tile precisam existir e ser transitáveis. Para jogar desde o início, comece um novo jogo no próprio jogo.</string>
     <string name="new_save_name">Nome (até %1$d caracteres)</string>
+    <string name="new_save_game">Jogo</string>
     <string name="new_save_gender">Gênero</string>
     <string name="new_save_map">Mapa</string>
     <string name="new_save_tile_x">Tile X</string>
@@ -262,15 +263,16 @@
     <string name="starter_what_follows">O que vem a seguir</string>
     <string name="starter_a_starter_is_not_data_in_a_table_i">Um inicial não é um dado em uma tabela: está espalhado pelo código do jogo</string>
     <string name="starter_restore_the_original_three">Restaurar os três originais</string>
-    <string name="static_found_by_reading_every_script_a_fi">Encontrados lendo todos os scripts: uma batalha fixa, um presente ou um ovo. Quando um script coloca a espécie antes em uma variável (Ho-Oh e Lugia, Latias e Latios, os prêmios do Game Corner, os iniciais), cada número que ela pode usar é listado, e uma alteração edita esse número; um nível que um script coloca antes em uma variável (Ho-Oh e Lugia, um para cada versão do jogo) é listado do mesmo jeito (o jogo escolhe um pela versão: HeartGold usa 45 para Ho-Oh e 70 para Lugia, SoulSilver o contrário). Uma espécie ou um nível que nenhum script define com um número é listado, mas não é editado aqui: altere o script no editor de Scripts. Os Pokémon errantes estão no editor de Errantes e os fósseis revividos no editor de Fósseis; nenhum dos dois é um comando de script com uma espécie, então não aparecem aqui.</string>
+    <string name="static_found_by_reading_every_script_a_fi">Encontrados lendo todos os scripts: uma batalha fixa, um presente ou um ovo. Quando um script coloca a espécie antes em uma variável (Ho-Oh e Lugia, Latias e Latios, os prêmios do Game Corner, os iniciais), cada número que ela pode usar é listado, e uma alteração edita esse número; um nível que um script coloca antes em uma variável (Ho-Oh e Lugia, um para cada versão do jogo) é listado do mesmo jeito (o jogo escolhe um pela versão: HeartGold usa 45 para Ho-Oh e 70 para Lugia, SoulSilver o contrário). Uma espécie ou um nível que nenhum script define com um número é listado, mas não é editado aqui: altere o script no editor de Scripts. O que só um dos dois jogos alcança diz qual; os scripts são iguais nos dois, então dá para editar em qualquer um, mas só aparece naquele jogo. Os Pokémon errantes estão no editor de Errantes e os fósseis revividos no editor de Fósseis; nenhum dos dois é um comando de script com uma espécie, então não aparecem aqui.</string>
     <string name="static_x_in_the_scripts">%1$s nos scripts</string>
     <string name="static_species_from_a_variable">espécie vinda de uma variável</string>
     <string name="static_level_from_a_variable">nível vindo de uma variável</string>
     <string name="static_set_at_item_x_used_at_x">definido no item %1$s, usado em %2$s</string>
+    <string name="version_x_only">Só %1$s</string>
     <string name="static_level_set_at_item_x">nível definido no item %1$s</string>
     <string name="roamer_roaming_pok_mon">Pokémon errantes</string>
     <string name="roamer_the_four_roamers">Os quatro errantes</string>
-    <string name="roamer_a_roamer_s_route_and_the_way_it_fl">A rota de um errante e o modo como ele foge dependem da espécie dele no código, e os scripts que escondem os lendários do mundo não são alterados.</string>
+    <string name="roamer_a_roamer_s_route_and_the_way_it_fl">A rota de um errante e o modo como ele foge dependem da espécie dele no código, e os scripts que escondem os lendários do mundo não são alterados. Nos scripts originais o HeartGold inicia a Latias e o SoulSilver o Latios.</string>
     <string name="roamer_restore_the_original_four">Restaurar os quatro originais</string>
     <string name="fossil_revived_pok_mon">Pokémon revividos</string>
     <string name="fossil_the_scientist_in_the_pewter_city_m">O cientista do museu de Pewter City consulta esta tabela para saber qual Pokémon um fóssil dá. O nível (20) está no script dele, e os itens são os que o script e a mochila dele conhecem.</string>

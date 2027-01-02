@@ -6,8 +6,8 @@ import io.github.legendaryredfox.foxhg.core.graphics.RgbaImage
 import io.github.legendaryredfox.foxhg.core.graphics.TextureArchive
 import io.github.legendaryredfox.foxhg.core.graphics.TextureFiles
 import io.github.legendaryredfox.foxhg.core.project.RomProject
-import kotlin.math.abs
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /** The water of our 3D view moves like that of the game: the same way and as fast. */
@@ -45,8 +45,12 @@ private object WaterOfTheTown {
         println("$name: ${water.size} pixels, tick and part that is the same: $found")
         assertTrue(found.all { it.second > 0.8 }, "the water looks like in the game at some tick: $found")
         if (!edited) {
-            val steps = found.zipWithNext { a, b -> (b.first - a.first).mod(MOTION) }
-            assertTrue(steps.all { abs(it - FRAMES / 2) <= 1 }, "$FRAMES frames are ${FRAMES / 2} ticks: $steps")
+            // the speed is measured on all shots together: a single one can look a little more like a tick next to its own
+            val speeds = (1..FRAMES).associateWith { step -> TownView.start(game, ours, step, water).second }
+            println("$name: ticks between shots and how well all shots fit: ${speeds.mapValues { it.value.average() }}")
+            val (step, fits) = speeds.maxBy { it.value.sum() }
+            assertEquals(FRAMES / 2, step, "$FRAMES frames are ${FRAMES / 2} ticks")
+            assertTrue(fits.all { it > 0.8 }, "every shot fits at its own tick: $fits")
             return@open
         }
         // where the new pictures look different, the game looks like them and not like the old ones
@@ -69,5 +73,4 @@ private object WaterOfTheTown {
 
     /** Ticks after which pictures (108) and motion (360) of the water start together again. */
     private const val PERIOD = 1080
-    private const val MOTION = 360
 }

@@ -8,7 +8,7 @@ to become a broader project, so what DSPRE does is the starting point and not th
 (or under wine). foxhg edits Nintendo DS Pokémon ROMs and saves, runs natively on Linux, Windows and
 macOS, and keeps the format code separate from the UI so it can be tested without a window.
 
-Current focus: **Pokémon HeartGold (English)**. SoulSilver comes for free where the layout is identical. The long-term
+Current focus: **Pokémon HeartGold and SoulSilver (English)**. They share one layout; the real-ROM tests run on both (`soulSilverTest`). The long-term
 goal is every DS Pokémon ROM (other HGSS languages, Platinum, Diamond, Pearl, later Gen V), then GB and GBA; all of that
 is out of scope until HGSS English is solid, but write code so a second game is a new profile and layout, not a rewrite
 (docs/spec.md 3.3 and 9, docs/plan.md M8).

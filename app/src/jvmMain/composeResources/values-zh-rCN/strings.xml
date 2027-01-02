@@ -143,6 +143,7 @@
     <string name="new_save_title">新建存档文件</string>
     <string name="new_save_body">写出一个从你所选位置继续的存档，队伍、背包和电脑均为空，可让游戏从任意位置开始（例如你编辑过的宝可梦商店）。地图和格子必须存在且可通行。若要从头开始游戏，请在游戏中开始新游戏。</string>
     <string name="new_save_name">名称（最多%1$d个字符）</string>
+    <string name="new_save_game">游戏</string>
     <string name="new_save_gender">性别</string>
     <string name="new_save_map">地图</string>
     <string name="new_save_tile_x">格子X</string>
@@ -260,15 +261,16 @@
     <string name="starter_what_follows">接下来</string>
     <string name="starter_a_starter_is_not_data_in_a_table_i">初始宝可梦不是表中的数据：它分散在游戏代码中</string>
     <string name="starter_restore_the_original_three">恢复原来的三只</string>
-    <string name="static_found_by_reading_every_script_a_fi">通过读取所有脚本找到：固定战斗、赠送或蛋。当脚本先把宝可梦放入变量时（Ho-Oh与Lugia、Latias与Latios、游戏角奖品、初始宝可梦），会列出它可能使用的每个编号，修改时编辑的就是该编号；脚本先放入变量的等级（Ho-Oh与Lugia，每个游戏版本各一个）同样会列出（游戏按版本选择其一：HeartGold中Ho-Oh为45、Lugia为70，SoulSilver则相反）。没有脚本用数字设定的宝可梦或等级会被列出但不在此编辑：请在“脚本”编辑器中修改脚本。游走宝可梦在“游走宝可梦”编辑器中，复活的化石在“化石”编辑器中；它们都不是带宝可梦的脚本命令，所以不在此列出。</string>
+    <string name="static_found_by_reading_every_script_a_fi">通过读取所有脚本找到：固定战斗、赠送或蛋。当脚本先把宝可梦放入变量时（Ho-Oh与Lugia、Latias与Latios、游戏角奖品、初始宝可梦），会列出它可能使用的每个编号，修改时编辑的就是该编号；脚本先放入变量的等级（Ho-Oh与Lugia，每个游戏版本各一个）同样会列出（游戏按版本选择其一：HeartGold中Ho-Oh为45、Lugia为70，SoulSilver则相反）。没有脚本用数字设定的宝可梦或等级会被列出但不在此编辑：请在“脚本”编辑器中修改脚本。只有其中一个游戏会到达的条目会标明；两个游戏的脚本相同，所以在任一游戏中都能编辑，但只在该游戏中出现。游走宝可梦在“游走宝可梦”编辑器中，复活的化石在“化石”编辑器中；它们都不是带宝可梦的脚本命令，所以不在此列出。</string>
     <string name="static_x_in_the_scripts">脚本中的 %1$s</string>
     <string name="static_species_from_a_variable">宝可梦来自变量</string>
     <string name="static_level_from_a_variable">等级来自变量</string>
     <string name="static_set_at_item_x_used_at_x">在项目 %1$s 设定，在 %2$s 使用</string>
+    <string name="version_x_only">仅%1$s</string>
     <string name="static_level_set_at_item_x">等级在项目 %1$s 设定</string>
     <string name="roamer_roaming_pok_mon">游走宝可梦</string>
     <string name="roamer_the_four_roamers">四只游走宝可梦</string>
-    <string name="roamer_a_roamer_s_route_and_the_way_it_fl">游走宝可梦的路线和逃跑方式取决于代码中它的种类，而隐藏地图上传说宝可梦的脚本不会被修改。</string>
+    <string name="roamer_a_roamer_s_route_and_the_way_it_fl">游走宝可梦的路线和逃跑方式取决于代码中它的种类，而隐藏地图上传说宝可梦的脚本不会被修改。在原版脚本中，HeartGold开始Latias，SoulSilver开始Latios。</string>
     <string name="roamer_restore_the_original_four">恢复原来的四只</string>
     <string name="fossil_revived_pok_mon">复活的宝可梦</string>
     <string name="fossil_the_scientist_in_the_pewter_city_m">尼比市博物馆的科学家通过这张表查询化石会得到哪只宝可梦。等级（20）在他的脚本中，道具则是他的脚本和背包所认识的那些。</string>
