@@ -1251,6 +1251,9 @@
     <string name="map3d_view_collision">碰撞</string>
     <string name="map3d_view_walking_surface">行走面</string>
     <string name="map3d_view_events">事件</string>
+    <string name="map3d_view_light_day">白天光照</string>
+    <string name="map3d_view_light_evening">傍晚光照</string>
+    <string name="map3d_view_light_night">夜晚光照</string>
     <string name="flags_x_of_x_set_x">已设置 %1$s / %2$s；%3$s</string>
     <string name="flags_x_of_x_not_0_x">%1$s / %2$s 不为 0；%3$s</string>
     <string name="components_x_the_first_x_shown">%1$s，仅显示前 %2$s 个</string>

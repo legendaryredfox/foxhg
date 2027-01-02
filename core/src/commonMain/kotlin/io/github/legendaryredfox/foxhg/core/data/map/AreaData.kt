@@ -8,7 +8,8 @@ import io.github.legendaryredfox.foxhg.core.u16
 
 /**
  * What the maps of an area are drawn with (8 bytes). [buildingSet] picks both the list of the building models the area loads and their
- * textures, [mapTextures] the textures of the ground, and [outdoor] says which of the two archives the model ids belong to.
+ * textures, [mapTextures] the textures of the ground, and [outdoor] says which of the two archives the model ids belong to. [light] picks the
+ * light file (see [AreaLights]); with 0 the models keep the colours of their own materials under it.
  */
 data class AreaData(val buildingSet: Int, val mapTextures: Int, val textureAnimation: Int, val outdoor: Boolean, val light: Int) {
     companion object {

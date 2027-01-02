@@ -61,6 +61,7 @@ import io.github.legendaryredfox.foxhg.core.data.map.Areas
 import io.github.legendaryredfox.foxhg.core.data.map.Building
 import io.github.legendaryredfox.foxhg.core.graphics.BuildingTiles
 import io.github.legendaryredfox.foxhg.core.graphics.Camera3d
+import io.github.legendaryredfox.foxhg.core.graphics.MapScenes
 import io.github.legendaryredfox.foxhg.core.data.map.Collision
 import io.github.legendaryredfox.foxhg.core.data.map.FixedPos
 import io.github.legendaryredfox.foxhg.core.data.map.MapFile
@@ -191,12 +192,15 @@ class MapEditorModel(private val project: RomProject, private val switches: Buil
     var show3dEvents by mutableStateOf(true)
     var show3dSurface by mutableStateOf(System.getenv("FOXHG_MAP_3D")?.contains("surface") == true)
 
+    /** The time of the day whose light the 3D view and the exported map have, in seconds after midnight. */
+    var time3d by mutableStateOf(MapScenes.NOON)
+
     /** Where the 3D view looks from; back to the default when another map is selected. */
     var camera by mutableStateOf(Camera3d())
 
     /** Writes the 3D scene of map file [map] to [target] as a `.glb` and says what happened. */
     fun exportGlb(map: Int, target: java.nio.file.Path): String =
-        pictures.glb(map, maps.records.getOrNull(map)?.buildings ?: emptyList())?.let { writeExport(it, target) } ?: tr(Res.string.map3d_view_no_scene)
+        pictures.glb(map, maps.records.getOrNull(map)?.buildings ?: emptyList(), time3d)?.let { writeExport(it, target) } ?: tr(Res.string.map3d_view_no_scene)
 
     /** Writes building model [modelId] of map file [map] alone to [target] as a `.glb` and says what happened. */
     fun exportModelGlb(map: Int, modelId: Int, target: java.nio.file.Path): String =

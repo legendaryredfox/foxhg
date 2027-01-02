@@ -3,6 +3,8 @@ package io.github.legendaryredfox.foxhg.core.graphics
 import io.github.legendaryredfox.foxhg.core.FoxResult
 import io.github.legendaryredfox.foxhg.core.data.NarcRecords
 import io.github.legendaryredfox.foxhg.core.data.map.AreaData
+import io.github.legendaryredfox.foxhg.core.data.map.AreaLight
+import io.github.legendaryredfox.foxhg.core.data.map.AreaLights
 import io.github.legendaryredfox.foxhg.core.data.map.Areas
 import io.github.legendaryredfox.foxhg.core.data.map.Building
 import io.github.legendaryredfox.foxhg.core.data.map.MapFile
@@ -19,9 +21,9 @@ import kotlin.math.min
 
 /**
  * Top-down pictures of the maps: the terrain model with the tileset of the map's area, and the buildings (with the textures the area has for them) placed on
- * it, drawn from above with the highest surface on top. Flat shading only (no lighting, shadows, water animation
- * or translucency), so it is a map preview, not the game's own picture. A map not used by any matrix, or whose
- * area's textures are missing, has none.
+ * it, drawn from above with the highest surface on top, and scenes of them for [Rasterizer3d]. The colours are those of the game: the ones the
+ * models have for their corners, and the light of the area at noon or another time of the day. Water does not move. A map not used by any
+ * matrix, or whose area's textures are missing, has none.
  */
 class MapScenes(private val project: RomProject) {
     private val usages = MapUsages(project)
@@ -44,10 +46,21 @@ class MapScenes(private val project: RomProject) {
     private val rendered = HashMap<Pair<Int, Int>, RgbaImage?>()
     private val terrain = HashMap<Int, List<Mesh3d>?>()
     private val buildingMeshes = HashMap<ModelKey, List<Mesh3d>>()
+    private val litTerrain = HashMap<Pair<Int, LightKey>, List<Mesh3d>>()
+    private val litBuildings = HashMap<Pair<ModelKey, LightKey>, List<Mesh3d>>()
+    private val lights = HashMap<Int, AreaLights?>()
     private val heights = HashMap<Int, FloatArray>()
 
     /** A building model as it looks in the areas with building set [set] (null: with the textures of the model file itself). */
     private data class ModelKey(val outdoor: Boolean, val id: Int, val set: Int?)
+
+    /** What [Mesh3d.lit] needs. */
+    private data class LightKey(val light: AreaLight?, val ownColors: Boolean)
+
+    private fun lightOf(area: AreaData?, time: Int): LightKey {
+        val type = area?.light ?: 1
+        return LightKey(lights.getOrPut(type) { AreaLights.load(project, type) }?.at(time), type == 0)
+    }
 
     private class BuildingModel(val model: Nsbmd, val own: Nsbtx?, val set: Nsbtx?)
 
@@ -74,6 +87,7 @@ class MapScenes(private val project: RomProject) {
         buildings.clear()
         buildingSets.clear()
         buildingMeshes.clear()
+        litBuildings.clear()
         images.clear()
         rendered.clear()
     }
@@ -98,11 +112,13 @@ class MapScenes(private val project: RomProject) {
 
     /**
      * Terrain and [buildings] of map file [map] as textured triangles in tiles around the map's centre (y up), for
-     * [Rasterizer3d]. The buildings come from the caller so edits show at once; building `i` is tagged `i`.
+     * [Rasterizer3d]. The buildings come from the caller so edits show at once; building `i` is tagged `i`. The light is that of [time], in
+     * seconds after midnight.
      */
-    fun scene(map: Int, buildings: List<Building> = maps.getOrNull(map)?.buildings ?: emptyList()): List<Mesh3d>? {
+    fun scene(map: Int, buildings: List<Building> = maps.getOrNull(map)?.buildings ?: emptyList(), time: Int = NOON): List<Mesh3d>? {
         val base = terrainMeshes(map) ?: return null
-        return base + buildingsOf(map, buildings)
+        val light = lightOf(areas.ofMap(map), time)
+        return litTerrain.getOrPut(map to light) { base.map { it.lit(light.light, light.ownColors) } } + buildingsOf(map, buildings, time)
     }
 
     /** One thing of a [MatrixScene]: the terrain of map file [map] in cell ([x], [y]), or its building [building] when that is not null. */
@@ -123,7 +139,7 @@ class MapScenes(private val project: RomProject) {
         for (y in 0 until matrix.height) for (x in 0 until matrix.width) {
             val map = matrix.map(x, y)
             if (map !in maps.indices) continue
-            val scene = scenes.getOrPut(map) { (if (map in terrain) terrain[map] else buildTerrain(map))?.let { it + buildingsOf(map, maps[map].buildings) } } ?: continue
+            val scene = scenes.getOrPut(map) { passingTerrain(map)?.let { it + buildingsOf(map, maps[map].buildings) } } ?: continue
             val dx = (x - (matrix.width - 1) / 2f) * MapFile.SIZE
             val dy = (matrix.altitude(x, y) ?: 0) * ALTITUDE_STEP
             val dz = (y - (matrix.height - 1) / 2f) * MapFile.SIZE
@@ -136,17 +152,30 @@ class MapScenes(private val project: RomProject) {
     }
 
     /** Building model [modelId] of map [map] alone, unscaled around its own origin, with the textures it has there; null if there is nothing to see. */
-    fun modelMeshes(map: Int, modelId: Int): List<Mesh3d>? = buildingMeshesOf(key(areas.ofMap(map), modelId)).takeIf { it.isNotEmpty() }
+    fun modelMeshes(map: Int, modelId: Int): List<Mesh3d>? = areas.ofMap(map).let { litBuilding(key(it, modelId), lightOf(it, NOON)) }.takeIf { it.isNotEmpty() }
 
-    /** Building [b] as it stands on map file [map], in tiles around the map's centre. */
-    internal fun buildingMeshes(map: Int, b: Building): List<Mesh3d> = buildingsOf(map, listOf(b))
+    /** Building [b] as it stands on map file [map], in tiles around the map's centre, without its shadow. */
+    internal fun buildingMeshes(map: Int, b: Building): List<Mesh3d> = buildingsOf(map, listOf(b)).filter(::isSolid)
+
+    /** Whether [mesh] is a surface and not a shadow, a light or the black around a room. */
+    private fun isSolid(mesh: Mesh3d) = mesh.opacity == 1f && mesh.image !== BLANK
 
     /** Whether map file [map] takes its buildings from the outdoor models. */
     internal fun isOutdoor(map: Int): Boolean = areas.ofMap(map)?.outdoor ?: true
 
-    private fun buildingsOf(map: Int, buildings: List<Building>): List<Mesh3d> {
+    private fun buildingsOf(map: Int, buildings: List<Building>, time: Int = NOON): List<Mesh3d> {
         val area = areas.ofMap(map)
-        return buildings.flatMapIndexed { i, b -> buildingMeshesOf(key(area, b.modelId.toInt())).map { placed(it, b, i) } }
+        val light = lightOf(area, time)
+        return buildings.flatMapIndexed { i, b -> litBuilding(key(area, b.modelId.toInt()), light).map { placed(it, b, i) } }
+    }
+
+    private fun litBuilding(key: ModelKey, light: LightKey): List<Mesh3d> =
+        litBuildings.getOrPut(key to light) { buildingMeshesOf(key).map { it.lit(light.light, light.ownColors) } }
+
+    /** The terrain of [map] at noon for one use: all maps are drawn or exported once each, and keeping them all takes too much memory. */
+    private fun passingTerrain(map: Int): List<Mesh3d>? {
+        val light = lightOf(areas.ofMap(map), NOON)
+        return (if (map in terrain) terrain[map] else buildTerrain(map))?.map { it.lit(light.light, light.ownColors) }
     }
 
     /** [mesh] where building [b] stands: scaled, turned if the game does that, and moved. */
@@ -157,12 +186,13 @@ class MapScenes(private val project: RomProject) {
         return mesh.shaped(scale, if (turned) longArrayOf(b.rotationX, b.rotationY, b.rotationZ) else null).placed(b.x.value, b.y.value, b.z.value, tag)
     }
 
-    /** A picture of map file [map] from [camera], [width] x [height] pixels; transparent where there is nothing. Building [highlight] is tinted. */
+    /** A picture of map file [map] from [camera], [width] x [height] pixels; transparent where there is nothing. Building [highlight] is tinted, [time] is that of [scene]. */
     fun render3d(
         map: Int, camera: Camera3d, width: Int, height: Int,
         buildings: List<Building> = maps.getOrNull(map)?.buildings ?: emptyList(),
         highlight: Int = Render3d.NOTHING,
-    ): Render3d? = scene(map, buildings)?.let { Rasterizer3d.render(it, camera, width, height, highlight) }
+        time: Int = NOON,
+    ): Render3d? = scene(map, buildings, time)?.let { Rasterizer3d.render(it, camera, width, height, highlight) }
 
     /**
      * The height of the ground at the middle of each of the 32 x 32 tiles of map [map] (row by row, tiles from the north
@@ -171,6 +201,7 @@ class MapScenes(private val project: RomProject) {
     fun heightGrid(map: Int): FloatArray = heights.getOrPut(map) {
         val grid = FloatArray(MapFile.SIZE * MapFile.SIZE) { Float.POSITIVE_INFINITY }
         for (mesh in terrainMeshes(map).orEmpty()) {
+            if (!isSolid(mesh)) continue
             val v = mesh.vertices
             for (t in 0 until v.size / 15) {
                 val o = t * 15
@@ -200,7 +231,7 @@ class MapScenes(private val project: RomProject) {
 
     /** Building model [modelId] of map [map] alone, seen from the south-east and above, for a picker; null if there is no such model. */
     fun renderBuilding(map: Int, modelId: Int, width: Int, height: Int): RgbaImage? {
-        val meshes = buildingMeshesOf(key(areas.ofMap(map), modelId)).takeIf { it.isNotEmpty() } ?: return null
+        val meshes = modelMeshes(map, modelId) ?: return null
         var top = 0f
         var reach = 1f
         for (m in meshes) for (i in 0 until m.vertices.size / 5) {
@@ -239,9 +270,8 @@ class MapScenes(private val project: RomProject) {
     private fun meshesOf(model: Nsbmd, out: MutableList<Mesh3d>, image: (texture: String, palette: String?) -> RgbaImage?) {
         for (shape in model.shapes) {
             val material = model.materials.getOrNull(shape.material) ?: continue
-            val texName = material.textureName ?: continue
-            if (material.alpha < 31 || texName == "wind") continue
-            val picture = image(texName, material.paletteName) ?: continue
+            if (material.alpha == 0 || material.textureName == "wind") continue
+            val picture = if (material.textureName == null) BLANK else image(material.textureName, material.paletteName) ?: continue
             val v = shape.triangles
             val vertices = FloatArray(v.size)
             for (i in 0 until v.size / 5) {
@@ -251,16 +281,18 @@ class MapScenes(private val project: RomProject) {
                 vertices[i * 5 + 3] = v[i * 5 + 3] / picture.width
                 vertices[i * 5 + 4] = v[i * 5 + 4] / picture.height
             }
-            out += Mesh3d(picture, vertices, material.repeatS, material.repeatT, material.flipS, material.flipT)
+            out += Mesh3d(picture, vertices, material.repeatS, material.repeatT, material.flipS, material.flipT, shading = Shading(shape.colors, shape.normals, material, null, false), opacity = material.alpha / 31f)
         }
     }
 
     private fun draw(map: Int, ppt: Int): RgbaImage? {
         // A list of all maps draws each of them once: their terrain is not kept for that.
-        val ground = (if (map in terrain) terrain[map] else buildTerrain(map)) ?: return null
+        val meshes = (passingTerrain(map) ?: return null) + buildingsOf(map, maps[map].buildings)
         val canvas = Canvas(MapFile.SIZE * ppt)
-        for (mesh in ground + buildingsOf(map, maps[map].buildings)) canvas.draw(mesh, ppt)
-        return RgbaImage(canvas.size, canvas.size, canvas.pixels)
+        for (mesh in meshes) if (mesh.opacity == 1f) canvas.draw(mesh, ppt)
+        canvas.translucent = true
+        for (mesh in meshes) if (mesh.translucent) canvas.draw(mesh, ppt)
+        return RgbaImage(canvas.size, canvas.size, canvas.picture())
     }
 
     private fun building(key: ModelKey): BuildingModel? = buildings.getOrPut(key) {
@@ -270,18 +302,32 @@ class MapScenes(private val project: RomProject) {
         BuildingModel(model, (Nsbtx.parse(bytes) as? FoxResult.Ok)?.value, set)
     }
 
-    private companion object {
+    companion object {
+        /** Twelve o'clock, in seconds after midnight. */
+        const val NOON = 12 * 3600
+
         /** How many tiles one step of a matrix altitude is: the game shifts it left by 15, which is 8 units of 16 per tile. */
-        const val ALTITUDE_STEP = 0.5f
+        private const val ALTITUDE_STEP = 0.5f
+
+        /** The picture of a material without a texture, which shows the colours of the corners. */
+        private val BLANK = RgbaImage(1, 1, intArrayOf(0xFFFFFFFF.toInt()))
     }
 
     private class Canvas(val size: Int) {
-        val pixels = IntArray(size * size)
+        private val pixels = IntArray(size * size)
         private val depth = FloatArray(size * size) { Float.NEGATIVE_INFINITY }
+        private val layer by lazy { IntArray(size * size) }
+        private val layerDepth by lazy { FloatArray(size * size) { Float.NEGATIVE_INFINITY } }
+
+        /** What [draw] draws: the opaque pixels, or those that go on top of them afterwards, like [Rasterizer3d] does it. */
+        var translucent = false
+
+        fun picture() = IntArray(pixels.size) { i -> if (layer[i] == 0) pixels[i] else if (pixels[i] == 0) layer[i] else Rasterizer3d.blend(layer[i], pixels[i]) }
 
         /** Draws [mesh], which is in tiles from the map's centre, [ppt] pixels per tile. */
         fun draw(mesh: Mesh3d, ppt: Int) {
             val v = mesh.vertices
+            val colors = mesh.shading?.colors
             for (t in 0 until v.size / 15) {
                 val o = t * 15
                 fillTriangle(
@@ -290,12 +336,13 @@ class MapScenes(private val project: RomProject) {
                     FloatArray(3) { v[o + it * 5 + 1] + mesh.offsetY },
                     FloatArray(3) { v[o + it * 5 + 3] },
                     FloatArray(3) { v[o + it * 5 + 4] },
+                    IntArray(3) { colors?.get(t * 3 + it) ?: 0xFFFFFF },
                     mesh,
                 )
             }
         }
 
-        private fun fillTriangle(x: FloatArray, y: FloatArray, h: FloatArray, s: FloatArray, t: FloatArray, m: Mesh3d) {
+        private fun fillTriangle(x: FloatArray, y: FloatArray, h: FloatArray, s: FloatArray, t: FloatArray, colors: IntArray, m: Mesh3d) {
             val image = m.image
             val denominator = (y[1] - y[2]) * (x[0] - x[2]) + (x[2] - x[1]) * (y[0] - y[2])
             if (kotlin.math.abs(denominator) < 1e-9f) return
@@ -312,13 +359,18 @@ class MapScenes(private val project: RomProject) {
                 if (a < -1e-4f || b < -1e-4f || c < -1e-4f) continue
                 val height = a * h[0] + b * h[1] + c * h[2]
                 val at = py * size + px
-                if (height < depth[at]) continue
+                if (height < depth[at] || translucent && height < layerDepth[at]) continue
                 val u = wrap(a * s[0] + b * s[1] + c * s[2], m.repeatS, m.flipS)
                 val w = wrap(a * t[0] + b * t[1] + c * t[2], m.repeatT, m.flipT)
                 val color = image.argb[min(image.height - 1, (w * image.height).toInt()) * image.width + min(image.width - 1, (u * image.width).toInt())]
-                if (color ushr 24 < 0x80) continue
-                depth[at] = height
-                pixels[at] = color or (0xFF shl 24)
+                val alpha = ((color ushr 24) * m.opacity).toInt()
+                if (if (translucent) alpha == 0 || alpha == 0xFF else alpha < 0xFF) continue
+                (if (translucent) layerDepth else depth)[at] = height
+                fun part(shift: Int): Int {
+                    val shade = a * (colors[0] shr shift and 0xFF) + b * (colors[1] shr shift and 0xFF) + c * (colors[2] shr shift and 0xFF)
+                    return ((color shr shift and 0xFF) * shade / 255).toInt().coerceIn(0, 255) shl shift
+                }
+                (if (translucent) layer else pixels)[at] = (alpha shl 24) or part(16) or part(8) or part(0)
             }
         }
 

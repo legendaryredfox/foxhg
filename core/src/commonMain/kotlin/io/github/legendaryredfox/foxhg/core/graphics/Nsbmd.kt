@@ -8,7 +8,7 @@ import io.github.legendaryredfox.foxhg.core.u32
  * NSBMD / BMD0: a Nitro 3D model, read as triangles. Only the first model of the file is read. Each [Shape] is the
  * display list (the DS geometry command stream) of one polygon group, already placed by its node and scaled by
  * the model's position scale, so the coordinates are in model units (16 per map tile for map and building models).
- * Skinning, billboards, animation and lighting are not handled; the textures are in the file's own TEX0 block
+ * Skinning, billboards and animation are not handled; the textures are in the file's own TEX0 block
  * (see [Nsbtx]) or in a separate texture archive, found through the material names.
  */
 class Nsbmd private constructor(val materials: List<Material>, val shapes: List<Shape>) {
@@ -20,18 +20,34 @@ class Nsbmd private constructor(val materials: List<Material>, val shapes: List<
         val repeatT: Boolean,
         val flipS: Boolean,
         val flipT: Boolean,
-        /** Polygon alpha 0..31; 31 is opaque. */
+        /** Polygon alpha 1..31; 31 is opaque. The game does not draw materials with 0. */
         val alpha: Int,
+        /** The lights that shine on it, bit 0 the first one. */
+        val lights: Int,
+        /** The colours it reflects and gives off (RGB555). */
+        val diffuse: Int,
+        val ambient: Int,
+        val specular: Int,
+        val emission: Int,
+        /** Whether its corners have the diffuse colour where the shape sets none. */
+        val diffuseIsVertexColor: Boolean,
     )
 
-    /** Triangles of one material: per vertex x, y, z (model units) and s, t (texels), 15 floats per triangle. */
-    class Shape(val material: Int, val triangles: FloatArray) {
+    /**
+     * Triangles of one material: per vertex x, y, z (model units) and s, t (texels), 15 floats per triangle. Per vertex too, [colors] has the
+     * colour the model gives it (RGB555) or [LIT] where its colour comes from the light on its normal, x, y, z in [normals].
+     */
+    class Shape(val material: Int, val triangles: FloatArray, val colors: IntArray, val normals: FloatArray) {
         val triangleCount: Int get() = triangles.size / 15
     }
 
     private class Node(val translation: DoubleArray, val scale: DoubleArray, val rotation: DoubleArray)
 
     companion object {
+        /** In [Shape.colors]: the light makes the colour. */
+        const val LIT = -1
+        private const val WHITE = 0x7FFF
+
         fun parse(bytes: ByteArray): FoxResult<Nsbmd> = try {
             read(bytes)
         } catch (e: IndexOutOfBoundsException) {
@@ -81,7 +97,8 @@ class Nsbmd private constructor(val materials: List<Material>, val shapes: List<
                 val list = struct + d.u32(struct + 8).toInt()
                 val size = d.u32(struct + 12).toInt()
                 val node = shapeNode[i]?.takeIf { it in nodes.indices }?.let { resolve(it) }
-                Shape(shapeMaterial[i] ?: 0, displayList(d, list, size, positionScale, node))
+                val material = shapeMaterial[i] ?: 0
+                displayList(d, list, size, positionScale, node, material, materials.getOrNull(material)?.takeIf { it.diffuseIsVertexColor }?.diffuse ?: WHITE)
             }
             return FoxResult.Ok(Nsbmd(materials, shapes))
         }
@@ -114,6 +131,8 @@ class Nsbmd private constructor(val materials: List<Material>, val shapes: List<
             }
             return entries.mapIndexed { i, entry ->
                 val struct = set + d.u32(entry.offset).toInt()
+                val reflects = d.u32(struct + 4).toInt()
+                val shines = d.u32(struct + 8).toInt()
                 val polygonAttr = d.u32(struct + 0xC)
                 val image = d.u32(struct + 0x14)
                 Material(
@@ -125,6 +144,12 @@ class Nsbmd private constructor(val materials: List<Material>, val shapes: List<
                     flipS = image and (1L shl 18) != 0L,
                     flipT = image and (1L shl 19) != 0L,
                     alpha = ((polygonAttr shr 16) and 31).toInt(),
+                    lights = (polygonAttr and 15).toInt(),
+                    diffuse = reflects and 0x7FFF,
+                    ambient = reflects ushr 16 and 0x7FFF,
+                    specular = shines and 0x7FFF,
+                    emission = shines ushr 16 and 0x7FFF,
+                    diffuseIsVertexColor = reflects and 0x8000 != 0,
                 )
             }
         }
@@ -228,15 +253,20 @@ class Nsbmd private constructor(val materials: List<Material>, val shapes: List<
 
         private fun signed10(v: Long): Int = ((v and 0x3FF).toInt()).let { if (it and 0x200 != 0) it - 0x400 else it }
 
-        private fun displayList(d: ByteArray, start: Int, size: Int, positionScale: Double, node: Node?): FloatArray {
-            val out = ArrayList<Float>()
+        /** A corner: x, y, z, s, t as the shape has them, its colour or [LIT], and its normal. */
+        private class Corner(val place: DoubleArray, val color: Int, val normal: DoubleArray)
+
+        private fun displayList(d: ByteArray, start: Int, size: Int, positionScale: Double, node: Node?, material: Int, firstColor: Int): Shape {
+            val corners = ArrayList<Corner>()
+            var color = firstColor
+            var normal = doubleArrayOf(0.0, 0.0, 0.0)
             val vertex = doubleArrayOf(0.0, 0.0, 0.0)
             var s = 0.0
             var t = 0.0
             var primitive = -1
-            val strip = ArrayList<DoubleArray>()
+            val strip = ArrayList<Corner>()
 
-            fun place(): DoubleArray {
+            fun place(): Corner {
                 var x = vertex[0]
                 var y = vertex[1]
                 var z = vertex[2]
@@ -252,12 +282,19 @@ class Nsbmd private constructor(val materials: List<Material>, val shapes: List<
                     x = rx; y = ry; z = rz
                     tx = node.translation[0]; ty = node.translation[1]; tz = node.translation[2]
                 }
-                return doubleArrayOf(x * positionScale + tx, y * positionScale + ty, z * positionScale + tz, s, t)
+                return Corner(doubleArrayOf(x * positionScale + tx, y * positionScale + ty, z * positionScale + tz, s, t), color, normal)
             }
 
-            fun triangle(a: DoubleArray, b: DoubleArray, c: DoubleArray) {
-                for (v in arrayOf(a, b, c)) for (k in 0 until 5) out += v[k].toFloat()
+            fun triangle(a: Corner, b: Corner, c: Corner) {
+                corners += a; corners += b; corners += c
             }
+
+            fun shape() = Shape(
+                material,
+                FloatArray(corners.size * 5) { corners[it / 5].place[it % 5].toFloat() },
+                IntArray(corners.size) { corners[it].color },
+                FloatArray(corners.size * 3) { corners[it / 3].normal[it % 3].toFloat() },
+            )
 
             fun flush() {
                 val v = strip
@@ -278,6 +315,13 @@ class Nsbmd private constructor(val materials: List<Material>, val shapes: List<
                 for (op in ops) {
                     when (op) {
                         0x00 -> {}
+                        0x20 -> { color = (d.u32(p) and 0x7FFF).toInt(); p += 4 }
+                        0x21 -> {
+                            val w = d.u32(p); p += 4
+                            val n = doubleArrayOf(signed10(w) / 512.0, signed10(w shr 10) / 512.0, signed10(w shr 20) / 512.0)
+                            normal = if (node == null) n else rowTimes(node.rotation, n)
+                            color = LIT
+                        }
                         0x22 -> { s = d.s16(p) / 16.0; t = d.s16(p + 2) / 16.0; p += 4 }
                         0x23 -> { vertex[0] = d.s16(p) / 4096.0; vertex[1] = d.s16(p + 2) / 4096.0; vertex[2] = d.s16(p + 4) / 4096.0; p += 8; strip += place() }
                         0x24 -> { val w = d.u32(p); p += 4; vertex[0] = signed10(w) / 64.0; vertex[1] = signed10(w shr 10) / 64.0; vertex[2] = signed10(w shr 20) / 64.0; strip += place() }
@@ -292,14 +336,14 @@ class Nsbmd private constructor(val materials: List<Material>, val shapes: List<
                         0x40 -> { flush(); primitive = (d.u32(p) and 3).toInt(); p += 4 }
                         else -> {
                             val n = PARAMETERS.getOrElse(op) { -1 }
-                            if (n < 0) return out.toFloatArray() // an unknown command: its parameters cannot be skipped
+                            if (n < 0) return shape() // an unknown command: its parameters cannot be skipped
                             p += n * 4
                         }
                     }
                 }
             }
             flush()
-            return out.toFloatArray()
+            return shape()
         }
 
         private fun ByteArray.s16(at: Int): Int = u16(at).toShort().toInt()

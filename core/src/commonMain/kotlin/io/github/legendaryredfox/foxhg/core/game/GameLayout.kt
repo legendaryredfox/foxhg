@@ -51,6 +51,9 @@ interface GameLayout {
     /** Per area: u16 building texture set, u16 map texture set, u16 dynamic texture type, u8 indoor/outdoor, u8 light. */
     val areaData: String
 
+    /** The light files by the light type of the area data; other types use the second one. */
+    val areaLights: List<String>
+
     /** Map terrain texture sets (NSBTX), picked by the area data. */
     val mapTextures: String
 

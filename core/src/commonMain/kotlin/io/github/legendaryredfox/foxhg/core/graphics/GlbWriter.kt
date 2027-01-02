@@ -1,20 +1,24 @@
 package io.github.legendaryredfox.foxhg.core.graphics
 
+import io.github.legendaryredfox.foxhg.core.putU16
 import io.github.legendaryredfox.foxhg.core.putU32
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlin.math.pow
+import kotlin.math.roundToInt
 
 /**
  * Writes [Mesh3d] triangles as a binary glTF 2.0 file (`.glb`), which Blender and most 3D tools open: one file with the textures inside. Written
  * from the Khronos specification. Things with the same [Mesh3d.tag] become one node, and a model that stands in several places is stored once. The
- * units are map tiles, y up, as in [MapScenes]. Materials are unlit and double sided with sharp pixels, and texels under half opacity are cut out,
- * which is how the game's flat scene is drawn here.
+ * units are map tiles, y up, as in [MapScenes]. Materials are unlit and double sided with sharp pixels: the light is in the colours of the
+ * corners. Meshes that can be seen through are blended, in the others the transparent texels are cut out.
  */
 object GlbWriter {
     private const val FLOAT = 5126
+    private const val UNSIGNED_SHORT = 5123
     private const val UNSIGNED_INT = 5125
     private const val ARRAY_BUFFER = 34962
     private const val ELEMENT_ARRAY_BUFFER = 34963
@@ -48,12 +52,12 @@ object GlbWriter {
         private val samplers = LinkedHashMap<Pair<Int, Int>, Int>()
         private val textures = ArrayList<JsonElement>()
         private val materials = ArrayList<JsonElement>()
-        private val materialIds = HashMap<Triple<Same, Int, Int>, Int>()
+        private val materialIds = HashMap<List<Any>, Int>()
         private val meshes = ArrayList<JsonElement>()
-        private val meshIds = HashMap<List<Same>, Int?>()
+        private val meshIds = HashMap<List<List<Any?>>, Int?>()
 
         fun node(name: String, parts: List<Mesh3d>): JsonObject? {
-            val mesh = meshIds.getOrPut(parts.map { Same(it.vertices) }) {
+            val mesh = meshIds.getOrPut(parts.map { p -> listOf(Same(p.vertices), p.shading?.let { Same(it.colors) }) }) {
                 val primitives = parts.mapNotNull(::primitive)
                 if (primitives.isEmpty()) null else add(meshes, json("name" to name, "primitives" to JsonArray(primitives)))
             } ?: return null
@@ -63,10 +67,11 @@ object GlbWriter {
 
         private fun primitive(mesh: Mesh3d): JsonObject? {
             val v = mesh.vertices
+            val colors = mesh.shading?.colors
             val ids = HashMap<List<Float>, Int>()
             val indices = ArrayList<Int>(v.size / 5)
             for (t in 0 until v.size / 15) {
-                val corners = List(3) { c -> List(5) { v[t * 15 + c * 5 + it] + 0f } } // + 0f turns -0 into 0, so the two are one vertex
+                val corners = List(3) { c -> List(5) { v[t * 15 + c * 5 + it] + 0f } + (colors?.get(t * 3 + c) ?: WHITE).toFloat() } // + 0f turns -0 into 0, so the two are one vertex
                 val places = corners.map { it.subList(0, 3) }
                 if (places.toSet().size < 3) continue // a strip closes on itself with triangles that have no area
                 corners.mapTo(indices) { ids.getOrPut(it) { ids.size } }
@@ -78,8 +83,11 @@ object GlbWriter {
             val positions = accessor(floats(vertices.flatMap { it.subList(0, 3) }), ARRAY_BUFFER, FLOAT, "VEC3", vertices.size, "min" to numbers(*low), "max" to numbers(*high))
             val coordinates = accessor(floats(vertices.flatMap { it.subList(3, 5) }), ARRAY_BUFFER, FLOAT, "VEC2", vertices.size)
             val order = ByteArray(indices.size * 4).also { b -> indices.forEachIndexed { i, n -> b.putU32(i * 4, n.toLong()) } }
+            val tints = vertices.map { it[5].toInt() }
+            val attributes = arrayListOf<Pair<String, Any>>("POSITION" to positions, "TEXCOORD_0" to coordinates)
+            if (tints.any { it != WHITE }) attributes += "COLOR_0" to accessor(linear(tints), ARRAY_BUFFER, UNSIGNED_SHORT, "VEC4", tints.size, "normalized" to true)
             return json(
-                "attributes" to json("POSITION" to positions, "TEXCOORD_0" to coordinates),
+                "attributes" to json(*attributes.toTypedArray()),
                 "indices" to accessor(order, ELEMENT_ARRAY_BUFFER, UNSIGNED_INT, "SCALAR", indices.size),
                 "material" to material(mesh),
             )
@@ -88,19 +96,16 @@ object GlbWriter {
         private fun material(mesh: Mesh3d): Int {
             val s = wrap(mesh.repeatS, mesh.flipS)
             val t = wrap(mesh.repeatT, mesh.flipT)
-            return materialIds.getOrPut(Triple(Same(mesh.image), s, t)) {
+            return materialIds.getOrPut(listOf(Same(mesh.image), s, t, mesh.opacity)) {
                 val image = imageIds.getOrPut(Same(mesh.image)) { add(images, json("mimeType" to "image/png", "bufferView" to view(encodePng(mesh.image), null))) }
                 val sampler = samplers.getOrPut(s to t) { samplers.size }
                 val texture = add(textures, json("sampler" to sampler, "source" to image))
-                add(
-                    materials,
-                    json(
-                        "name" to "material ${materials.size}",
-                        "pbrMetallicRoughness" to json("baseColorTexture" to json("index" to texture), "metallicFactor" to 0, "roughnessFactor" to 1),
-                        "alphaMode" to "MASK", "alphaCutoff" to 0.5, "doubleSided" to true,
-                        "extensions" to json("KHR_materials_unlit" to json()),
-                    ),
-                )
+                val look = arrayListOf<Pair<String, Any>>("baseColorTexture" to json("index" to texture), "metallicFactor" to 0, "roughnessFactor" to 1)
+                if (mesh.opacity < 1f) look += "baseColorFactor" to numbers(1f, 1f, 1f, mesh.opacity)
+                val fields = arrayListOf("name" to "material ${materials.size}", "pbrMetallicRoughness" to json(*look.toTypedArray()), "doubleSided" to true)
+                if (mesh.translucent) fields += "alphaMode" to "BLEND" else { fields += "alphaMode" to "MASK"; fields += "alphaCutoff" to 0.5 }
+                fields += "extensions" to json("KHR_materials_unlit" to json())
+                add(materials, json(*fields.toTypedArray()))
             }
         }
 
@@ -156,6 +161,18 @@ object GlbWriter {
     private fun <T> add(list: MutableList<T>, item: T): Int = list.size.also { list += item }
 
     private fun floats(values: List<Float>) = ByteArray(values.size * 4).also { b -> values.forEachIndexed { i, v -> b.putU32(i * 4, v.toRawBits().toLong() and 0xFFFFFFFFL) } }
+
+    private const val WHITE = 0xFFFFFF
+
+    /** Colours (0xRRGGBB) as four 16 bit numbers each. glTF multiplies linear light, the DS the stored values, so they are raised to match. */
+    private fun linear(colors: List<Int>) = ByteArray(colors.size * 8).also { b ->
+        colors.forEachIndexed { i, color ->
+            for (k in 0..2) b.putU16(i * 8 + k * 2, LINEAR[color shr (16 - 8 * k) and 0xFF])
+            b.putU16(i * 8 + 6, 0xFFFF)
+        }
+    }
+
+    private val LINEAR = IntArray(256) { i -> (i / 255.0).let { if (it <= 0.04045) it / 12.92 else ((it + 0.055) / 1.055).pow(2.4) }.let { (it * 0xFFFF).roundToInt() } }
 
     private fun numbers(vararg values: Float) = JsonArray(values.map { JsonPrimitive(it) })
 

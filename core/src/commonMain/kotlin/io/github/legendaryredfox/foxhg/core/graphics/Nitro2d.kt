@@ -16,6 +16,9 @@ class RgbaImage(val width: Int, val height: Int, val argb: IntArray) {
     fun crop(left: Int, top: Int, columns: Int, rows: Int): RgbaImage =
         RgbaImage(columns, rows, IntArray(columns * rows) { argb[(top + it / columns) * width + left + it % columns] })
 
+    /** Whether some pixels are neither opaque nor fully transparent. */
+    val hasPartialAlpha: Boolean by lazy { argb.any { it ushr 24 in 1..254 } }
+
     val opaqueColors: Int get() = argb.filter { it ushr 24 != 0 }.toSet().size
 
     override fun equals(other: Any?) = other is RgbaImage && width == other.width && height == other.height && argb.contentEquals(other.argb)

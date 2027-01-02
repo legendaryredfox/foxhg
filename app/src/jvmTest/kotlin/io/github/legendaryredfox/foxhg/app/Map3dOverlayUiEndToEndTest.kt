@@ -1,8 +1,10 @@
 package io.github.legendaryredfox.foxhg.app
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -53,6 +55,31 @@ class Map3dOverlayUiEndToEndTest {
         tap(onNodeWithTag("chip:3D collision"))
         onNodeWithTag("map3d").performScrollTo()
         waitForIdle()
+    }
+
+    @Test
+    fun theLightOfTheNightIsInTheViewAndInTheExportedFile() = withHeartGoldApp(height = 1100) { _, _ ->
+        val dir = tempDir("foxhg-glb")
+        open("Maps")
+        fun brightness(): Double = onNodeWithTag("map3d").performScrollTo().captureToImage().toPixelMap().let { p ->
+            var sum = 0.0
+            for (y in p.height / 3 until p.height) for (x in 0 until p.width) sum += p[x, y].let { it.red + it.green + it.blue }
+            sum / (p.width * (p.height - p.height / 3))
+        }
+        fun export(name: String): ByteArray {
+            withChoosers(file = { _, _, _ -> dir.resolve(name) }) { tap(onNodeWithTag("export-glb")) }
+            return java.nio.file.Files.readAllBytes(dir.resolve(name))
+        }
+        onNodeWithTag("map3d").performScrollTo()
+        waitUntil(timeoutMillis = 30_000) { brightness() > 1.2 }
+        val day = brightness()
+        val exported = export("day.glb")
+        tap(onNodeWithTag("light:22"))
+        waitUntil(timeoutMillis = 30_000) { brightness() < day * 0.8 }
+        assertTrue(!exported.contentEquals(export("night.glb")), "the file has the light of the view")
+        tap(onNodeWithTag("light:12"))
+        waitUntil(timeoutMillis = 30_000) { kotlin.math.abs(brightness() - day) < 0.02 }
+        assertTrue(exported.contentEquals(export("again.glb")))
     }
 
     @Test

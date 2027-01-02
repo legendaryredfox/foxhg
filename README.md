@@ -74,7 +74,7 @@ O idioma padrão da interface do aplicativo é o português do Brasil. Também h
   desenhados no mapa - selecione, arraste, adicione, duplique e remova direto no canvas.
 - **Visão 3D do mapa:** terreno e construções renderizados com as texturas reais por um renderizador por software embutido (sem biblioteca
   de GPU). Gire, incline, mova e dê zoom; clique em uma construção para selecioná-la; sobreposições para eventos, colisão e a superfície
-  de caminhada (BDHC).
+  de caminhada (BDHC). As cores são as do jogo, com sombras e a luz do dia, do entardecer ou da noite.
 - **Exportar o mapa em 3D:** salve terreno e construções, com as texturas, em um arquivo `.glb` (glTF 2.0) para abrir em ferramentas 3D,
   ou só o modelo da construção selecionada. No editor de matrizes, todos os mapas da matriz em um só arquivo.
 - **Texturas dos mapas:** veja as texturas dos tilesets e das construções, exporte em PNG e substitua por outra imagem do mesmo tamanho, com
@@ -212,7 +212,7 @@ O `.deb` é gerado e o seu lançador é conferido no Linux; os pacotes do Window
 O foxhg está em **alfa**. O HeartGold (inglês) é o foco e a maioria dos editores cobre todos os dados que edita, mas nem tudo foi verificado no
 próprio jogo. O que se sabe que não está pronto ou não foi conferido está marcado em [`docs/plan.md`](docs/plan.md), por exemplo:
 
-- A edição de mapas em 3D é feita por etapas: o visualizador, a edição de construções e a exibição da superfície de caminhada funcionam; iluminação, sombras,
+- A edição de mapas em 3D é feita por etapas: o visualizador, a edição de construções e a exibição da superfície de caminhada funcionam;
   animação de água, placas de superfície inclinadas, rotação e escala, e a escrita de modelos novos ainda faltam.
 - A reprodução de sons foi conferida quanto a duração e volume, ainda não de ouvido; alguns recursos do SDAT (streams, portamento, sweeps) são ignorados.
 - Ainda não: extras de encontros exclusivos do SoulSilver, troca do ARM7, outros jogos Pokémon.
@@ -321,7 +321,8 @@ and White 2), then Game Boy and Game Boy Advance, but none of those is supported
 - **2D map view:** tile types and collision, paint / fill / pick, and every event (NPCs, trainers, warps, triggers, signs) drawn on the map
   - select, drag, add, duplicate and remove them on the canvas.
 - **3D map view:** terrain and buildings rendered with their real textures by a built-in software renderer (no GPU library). Turn, tilt,
-  pan and zoom; click a building to select it; overlays for events, collision and the walking surface (BDHC).
+  pan and zoom; click a building to select it; overlays for events, collision and the walking surface (BDHC). The colours are
+  those of the game, with shadows and the light of the day, the evening or the night.
 - **3D map export:** save terrain and buildings, textures included, as one `.glb` file (glTF 2.0) for 3D tools, or only the model of the
   selected building. The matrix editor saves all maps of a matrix in one file.
 - **Map textures:** see the textures of the tilesets and the buildings, export them as PNG and replace them with another picture of the same
@@ -460,7 +461,7 @@ The `.deb` is built and its launcher is checked on Linux; the Windows and macOS 
 foxhg is **alpha**. HeartGold (English) is the focus and most editors cover the whole data they edit, but not everything is verified in the
 game itself. Things that are known not to be done or not checked are marked in [`docs/plan.md`](docs/plan.md), for example:
 
-- 3D map editing is staged: the viewer, building editing and walking-surface display work; lighting, shadows, water animation, sloped
+- 3D map editing is staged: the viewer, building editing and walking-surface display work; water animation, sloped
   surface plates, and writing new models are still to do.
 - Sound playback is checked for length and level, not yet by ear; some SDAT features (streams, portamento, sweeps) are skipped.
 - Not yet: SoulSilver-only encounter extras, replacing the ARM7, other Pokémon games.

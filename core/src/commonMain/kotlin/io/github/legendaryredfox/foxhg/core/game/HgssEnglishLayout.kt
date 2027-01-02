@@ -21,6 +21,7 @@ open class HgssLayoutBase : GameLayout {
     override val trainerFrontSprites: String = "a/0/5/8"
     override val overworldSprites: String = "a/0/8/1"
     override val areaData: String = "a/0/4/2"
+    override val areaLights: List<String> = listOf("data/area01light.txt", "data/area00light.txt", "data/dun20_01light.txt")
     override val mapTextures: String = "a/0/4/4"
     override val buildingModels: String = "a/0/4/0"
     override val indoorBuildingModels: String = "a/1/4/8"

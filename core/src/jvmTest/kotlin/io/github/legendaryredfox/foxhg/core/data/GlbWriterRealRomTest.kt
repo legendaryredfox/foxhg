@@ -23,6 +23,8 @@ import java.io.ByteArrayOutputStream
 import java.nio.file.Files
 import java.nio.file.Path
 import javax.imageio.ImageIO
+import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -63,6 +65,13 @@ class GlbWriterRealRomTest {
         if (c.map { it.take(3) }.toSet().size < 3) emptyList() else c
     }
 
+    /** Colour [index] of a COLOR_0 list as 0xRRGGBB on the screen: the file has linear light. */
+    private fun display(colors: ByteArray, index: Int): Int = (0..2).fold(0) { out, k ->
+        val v = ((colors[index * 8 + k * 2].toInt() and 0xFF) or ((colors[index * 8 + k * 2 + 1].toInt() and 0xFF) shl 8)) / 65535.0
+        val s = if (v <= 0.0031308) v * 12.92 else 1.055 * v.pow(1 / 2.4) - 0.055
+        (out shl 8) or (s * 255).roundToInt()
+    }
+
     private fun withScenes(block: (MapScenes) -> Unit) = withProject { block(MapScenes(it)) }
 
     private fun withProject(block: (RomProject) -> Unit) {
@@ -76,8 +85,10 @@ class GlbWriterRealRomTest {
 
     @Test
     fun theFileHoldsTheSceneOfTheMap() = withScenes { scenes ->
+        var blended = 0
         for (map in listOf(0, 1, 100, 300)) {
             val scene = scenes.scene(map) ?: continue
+            blended += scene.count { it.opacity < 1f }
             val bytes = GlbWriter.write(scene, { if (it < 0) "terrain" else "building $it" }, ::png)
             System.getenv("FOXHG_DUMP_DIR")?.let { Files.write(Path.of(it, "map$map.glb"), bytes) }
             val glb = Glb(bytes)
@@ -95,6 +106,14 @@ class GlbWriterRealRomTest {
                         val coordinates = floats(primitive["attributes"]!!.jsonObject.int("TEXCOORD_0")).chunked(2)
                         assertEquals(corners(mesh), ints(primitive.int("indices")).map { positions[it] + coordinates[it] })
                         val material = list("materials")[primitive.int("material")]
+                        assertEquals(if (mesh.translucent) "BLEND" else "MASK", material["alphaMode"]!!.jsonPrimitive.content)
+                        val factor = material["pbrMetallicRoughness"]!!.jsonObject["baseColorFactor"]?.jsonArray?.map { it.jsonPrimitive.float }
+                        assertEquals(mesh.opacity, factor?.last() ?: 1f)
+                        val tints = primitive["attributes"]!!.jsonObject["COLOR_0"]?.jsonPrimitive?.int?.let { view(list("accessors")[it].int("bufferView")) }
+                        val wanted = (0 until mesh.vertices.size / 15).filter { t -> (0..2).map { k -> List(3) { mesh.vertices[t * 15 + k * 5 + it] + 0f } }.toSet().size == 3 }
+                            .flatMap { t -> (0..2).map { mesh.shading!!.colors[t * 3 + it] } }
+                        val written = ints(primitive.int("indices")).map { if (tints == null) 0xFFFFFF else display(tints, it) }
+                        assertEquals(wanted, written, "the colours of the corners")
                         val texture = list("textures")[material["pbrMetallicRoughness"]!!.jsonObject["baseColorTexture"]!!.jsonObject.int("index")]
                         val picture = ImageIO.read(view(list("images")[texture.int("source")].int("bufferView")).inputStream())
                         assertEquals(listOf(mesh.image.width, mesh.image.height), listOf(picture.width, picture.height))
@@ -106,6 +125,7 @@ class GlbWriterRealRomTest {
                 }
             }
         }
+        assertTrue(blended > 5, "$blended shadows")
     }
 
     @Test

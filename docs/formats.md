@@ -640,8 +640,25 @@ egg moves `a/2/2/9`, moves `a/0/1/1`, items `a/0/1/7`, scripts `a/0/1/2`, events
   0x25-0x27 VTX_XY/XZ/YZ, 0x28 VTX_DIFF (fx 1.3.12 deltas), 0x40 BEGIN_VTXS (0 triangles, 1 quads, 2 triangle strip, 3 quad strip), 0x41
   END; the others are skipped by their parameter counts. Verified: terrain and buildings of New Bark Town, Route 29, Cherrygrove and a
   gym look right; 676 maps render in about 5 s.
-- Not drawn: translucent faces (shadows, alpha < 31) and the building models using the texture `wind` (a weather effect that is
-  thin streaks in its static pose), lighting and animated water.
+- Corner colours: 0x20 COLOR (RGB555) and 0x21 NORMAL (three signed 10 bit numbers, 1/512) both set the colour of the corners after them, the second
+  one through the light. About half of the shapes of the maps have colours of their own, which hold painted shade; their materials have no light switched on.
+  In the material struct: +4 diffuse (bits 0-14), bit 15 "the diffuse colour is the first corner colour", ambient (bits 16-30); +8 specular and
+  emission the same way; bits 0-3 of the polygon attributes at +0xC switch the four lights on. The texture is multiplied with the corner colour.
+  Materials without a texture are plain colour: the black around rooms and the shade under furniture.
+- Translucent faces: alpha below 31 (shadows `h_kage`, `f_kage`, glass, waterfalls) or a texture of format 1 or 6. They do not write depth (bit 11 is 0 in
+  all 15090 materials), and the DS draws only one of several with the same polygon id (bits 24-29) on a pixel, so overlapping shadows do not add up.
+  Alpha 0 occurs in 15 materials, which we leave out like the game's library does **[UNVERIFIED]**. Not drawn either: the building models using the texture `wind` (a
+  weather effect that is thin streaks in its static pose). Water does not move.
+- Area light: byte 7 of the area data picks a text file: 0 `data/area01light.txt`, 1 `data/area00light.txt`, 2 `data/dun20_01light.txt` (`dun20_02light.txt` once flag
+  0x96A is set), others as 1 (`AreaDataManager_GetAreaLightArchiveID`, `AreaLightManager_New`). Each part of the day has nine lines: the time it ends in steps of
+  two seconds, four lights (on, red, green, blue, and x, y, z of the direction in 1/4096), then the diffuse, ambient, specular and emission colour; `EOF` ends the file.
+  The first part that ends after the time of the clock counts, without blending. With type 0 (indoors) ground and buildings keep the four colours
+  of their own materials, otherwise they take those of the file (`ov01_021EA3B0`, flag 0xF33 in `ov01_021F3A3C`).
+- Light formula of the DS, in numbers of 0 to 31: emission + for each light its colour * (ambient + diffuse * facing + specular * shine) / 32, cut to a whole number. `facing` is the cosine
+  between normal and light, `shine` is 2c^2 - 1 with c the cosine between the normal and the direction halfway between the light and the line of sight. The usual
+  camera looks 48.7 degrees down from 41.7 tiles away with a field of 16.2 degrees (`ov01_02206478`); our pictures have its shine from every side. Checked
+  in the emulator: the same view of New Bark Town at 03:00, 06:00, 13:00 and 20:00 has 80 to 84% of the pixels within 20 of 255 in each colour (the rest are people, the turning
+  windmills, the lit windows and edges), and under 2% with the light of twelve hours later.
 - Replacing a texture (`Nsbtx.replace`) writes over its pixels and, when the picture has new colours, over its palette; the file keeps its size and
   layout. The TEX0 block has the size of the palette data at +0x30 (in units of 8 bytes). A palette goes up to where the next one starts: 8 or 16
   colours, rarely 24 or 32. Things found in the textures of the tilesets (3659) and building models (1218): the formats are 1, 2, 3, 4 and 6; the palette is almost always
@@ -649,10 +666,11 @@ egg moves `a/2/2/9`, moves `a/0/1/1`, items `a/0/1/7`, scripts `a/0/1/2`, events
   same bytes, and some textures share theirs (186 of them); a few textures use more colours than their palette has, which are the first ones of the next palette.
 - Export (`GlbWriter`): the same scene as a binary glTF 2.0 file, one unit per tile, y up. The DS texture coordinates start at the top left like
   glTF's, so only the division by the texture size is needed. Repeat and flip become the wrap modes 10497 (repeat), 33648 (mirrored) and 33071
-  (clamp). Triangles without area (strips have them) are dropped. The Khronos glTF validator finds no errors or warnings in maps 0, 1 and 300.
+  (clamp). Corner colours are `COLOR_0`, raised to linear light because glTF multiplies there and the DS does not; translucent meshes have `alphaMode` `BLEND` and their alpha in
+  `baseColorFactor`. Triangles without area (strips have them) are dropped. The Khronos glTF validator finds no errors or warnings in maps 0, 1 and 300.
   A building model alone is one node at the origin, unscaled, named like the model, with the textures of the area's building set.
   A whole matrix is every cell at its place and altitude around the middle of the matrix, one node per terrain and building; a map in several
-  cells is stored once, with the textures of the first area that uses it. The overworld (492 cells) is 15.7 MB and the
+  cells is stored once, with the textures of the first area that uses it. The overworld (492 cells) is 18.6 MB and the
   validator finds nothing in it either.
 
 ## Pokémon pictures

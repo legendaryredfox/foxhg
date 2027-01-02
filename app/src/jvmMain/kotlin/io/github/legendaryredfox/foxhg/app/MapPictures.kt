@@ -34,6 +34,7 @@ import io.github.legendaryredfox.foxhg.core.graphics.BuildingTiles
 import io.github.legendaryredfox.foxhg.core.graphics.Camera3d
 import io.github.legendaryredfox.foxhg.core.graphics.GlbWriter
 import io.github.legendaryredfox.foxhg.core.graphics.RgbaImage
+import io.github.legendaryredfox.foxhg.core.graphics.Rasterizer3d
 import io.github.legendaryredfox.foxhg.core.graphics.Render3d
 import io.github.legendaryredfox.foxhg.core.graphics.MapScenes
 import io.github.legendaryredfox.foxhg.core.project.RomProject
@@ -120,15 +121,15 @@ class MapPictures(project: RomProject) {
     }
 
     /** The scene of map file [index] from [camera] as a bitmap with a sky behind it; null when the map has no scene. Rendering takes tens of milliseconds, so call it off the UI thread. */
-    fun render3d(index: Int, camera: Camera3d, width: Int, height: Int, buildings: List<Building>, highlight: Int): Render3dBitmap? {
-        val picture = synchronized(lock) { scenes.render3d(index, camera, width, height, buildings, highlight) } ?: return null
+    fun render3d(index: Int, camera: Camera3d, width: Int, height: Int, buildings: List<Building>, highlight: Int, time: Int = MapScenes.NOON): Render3dBitmap? {
+        val picture = synchronized(lock) { scenes.render3d(index, camera, width, height, buildings, highlight, time) } ?: return null
         val sky = 0xFF8EC9E8.toInt()
         val argb = picture.image.argb
-        return Render3dBitmap(toBitmap(width, height, IntArray(argb.size) { if (argb[it] ushr 24 != 0) argb[it] else sky }), picture)
+        return Render3dBitmap(toBitmap(width, height, IntArray(argb.size) { Rasterizer3d.blend(argb[it], sky) }), picture)
     }
 
-    /** The scene of map file [index] as a `.glb` file: terrain and [buildings] as they are now; null when the map has no scene. */
-    fun glb(index: Int, buildings: List<Building>): ByteArray? = synchronized(lock) { scenes.scene(index, buildings) }?.let { scene ->
+    /** The scene of map file [index] as a `.glb` file: terrain and [buildings] as they are now, in the light of [time]; null when the map has no scene. */
+    fun glb(index: Int, buildings: List<Building>, time: Int = MapScenes.NOON): ByteArray? = synchronized(lock) { scenes.scene(index, buildings, time) }?.let { scene ->
         GlbWriter.write(scene, { tag -> buildings.getOrNull(tag)?.let { "building ${tag + 1} (model ${it.modelId})" } ?: "terrain" }, ::png)
     }
 

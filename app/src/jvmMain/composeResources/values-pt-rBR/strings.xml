@@ -1263,6 +1263,9 @@
     <string name="map3d_view_collision">Colisão</string>
     <string name="map3d_view_walking_surface">Superfície de caminhada</string>
     <string name="map3d_view_events">Eventos</string>
+    <string name="map3d_view_light_day">Luz do dia</string>
+    <string name="map3d_view_light_evening">Luz do entardecer</string>
+    <string name="map3d_view_light_night">Luz da noite</string>
     <string name="flags_x_of_x_set_x">%1$s de %2$s ligadas; %3$s</string>
     <string name="flags_x_of_x_not_0_x">%1$s de %2$s diferentes de 0; %3$s</string>
     <string name="components_x_the_first_x_shown">%1$s, mostrando os primeiros %2$s</string>
